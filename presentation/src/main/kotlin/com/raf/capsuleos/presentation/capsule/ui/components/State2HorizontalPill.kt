@@ -1,7 +1,5 @@
 package com.raf.capsuleos.presentation.capsule.ui.components
 
-import android.graphics.Matrix
-import android.graphics.SweepGradient
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibilityScope
 import androidx.compose.animation.SharedTransitionScope
@@ -34,12 +32,10 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.VolumeOff
 import androidx.compose.material.icons.automirrored.rounded.VolumeUp
@@ -68,15 +64,14 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
@@ -87,7 +82,6 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
-import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
@@ -108,9 +102,11 @@ import com.raf.capsuleos.domain.model.SatelliteSource
 import com.raf.capsuleos.domain.model.SystemStatusKind
 import com.raf.capsuleos.domain.model.UnlockMethod
 import com.raf.capsuleos.presentation.R
+import com.raf.capsuleos.presentation.capsule.ui.CapsuleBeatEnvelopeState
+import com.raf.capsuleos.presentation.capsule.ui.rememberCapsuleBeatEnvelope
 import com.raf.capsuleos.presentation.common.rememberCachedImageBitmap
+import com.raf.capsuleos.presentation.shader.AlbumGlowRingShader
 import com.raf.capsuleos.presentation.shader.NeuralBorderShader
-import kotlinx.coroutines.isActive
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.max
@@ -253,6 +249,7 @@ fun State2HorizontalPill(
     horizontalMediaGlowStyle: HorizontalMediaGlowStyle = HorizontalMediaGlowStyle.OFF,
     mediaAnimationColorMode: MediaAnimationColorMode = MediaAnimationColorMode.ALBUM_COLOR,
     audioBeatState: AudioBeatState = AudioBeatState.Silent,
+    beatEnvelope: CapsuleBeatEnvelopeState? = null,
     swipeDirection: Int,
     manualSwipeSeq: Int,
     enableAlbumSharedTransition: Boolean = true,
@@ -260,6 +257,12 @@ fun State2HorizontalPill(
     sharedTransitionScope: SharedTransitionScope,
     animatedVisibilityScope: AnimatedVisibilityScope,
 ) {
+    val isMediaPlaying = (content as? CapsuleContent.Media)?.isPlaying == true
+    val resolvedBeatEnvelope = beatEnvelope ?: rememberCapsuleBeatEnvelope(
+        isClockActive = isMediaPlaying,
+        isMediaPlaying = isMediaPlaying,
+        audioBeatState = audioBeatState,
+    )
     val primaryColor = MaterialTheme.colorScheme.primary
     val tertiaryColor = MaterialTheme.colorScheme.tertiary
     val targetGeom = computeSidePillGeometry(
@@ -332,7 +335,7 @@ fun State2HorizontalPill(
                 tertiaryColor = tertiaryColor,
                 horizontalMediaGlowStyle = horizontalMediaGlowStyle,
                 mediaAnimationColorMode = mediaAnimationColorMode,
-                audioBeatState = audioBeatState,
+                beatEnvelope = resolvedBeatEnvelope,
                 enableAlbumSharedTransition = enableAlbumSharedTransition,
                 sharedTransitionScope = sharedTransitionScope,
                 animatedVisibilityScope = animatedVisibilityScope,
@@ -357,7 +360,7 @@ private fun SymmetricSingleIconPillRow(
     tertiaryColor: Color,
     horizontalMediaGlowStyle: HorizontalMediaGlowStyle,
     mediaAnimationColorMode: MediaAnimationColorMode,
-    audioBeatState: AudioBeatState,
+    beatEnvelope: CapsuleBeatEnvelopeState,
     enableAlbumSharedTransition: Boolean,
     sharedTransitionScope: SharedTransitionScope,
     animatedVisibilityScope: AnimatedVisibilityScope,
@@ -412,7 +415,7 @@ private fun SymmetricSingleIconPillRow(
                         tertiaryColor = tertiaryColor,
                         horizontalMediaGlowStyle = horizontalMediaGlowStyle,
                         mediaAnimationColorMode = mediaAnimationColorMode,
-                        audioBeatState = audioBeatState,
+                        beatEnvelope = beatEnvelope,
                         enableAlbumSharedTransition = enableAlbumSharedTransition,
                         sharedTransitionScope = this@with,
                         animatedVisibilityScope = animatedVisibilityScope,
@@ -455,7 +458,7 @@ private fun SymmetricSingleIconPillRow(
                         active = liveRight,
                         primaryColor = primaryColor,
                         mediaAnimationColorMode = mediaAnimationColorMode,
-                        audioBeatState = audioBeatState,
+                        beatEnvelope = beatEnvelope,
                         sharedTransitionScope = this@with,
                         animatedVisibilityScope = animatedVisibilityScope,
                     )
@@ -480,7 +483,7 @@ private fun SymmetricSingleIconPillRow(
                         primaryColor = primaryColor,
                         tertiaryColor = tertiaryColor,
                         mediaAnimationColorMode = mediaAnimationColorMode,
-                        audioBeatState = audioBeatState,
+                        beatEnvelope = beatEnvelope,
                     )
                 }
             }
@@ -539,7 +542,7 @@ private fun PrimaryLeftIcon(
     tertiaryColor: Color,
     horizontalMediaGlowStyle: HorizontalMediaGlowStyle,
     mediaAnimationColorMode: MediaAnimationColorMode,
-    audioBeatState: AudioBeatState,
+    beatEnvelope: CapsuleBeatEnvelopeState,
     enableAlbumSharedTransition: Boolean,
     sharedTransitionScope: SharedTransitionScope,
     animatedVisibilityScope: AnimatedVisibilityScope,
@@ -559,44 +562,6 @@ private fun PrimaryLeftIcon(
             is CapsuleContent.Media -> {
                 val artBitmap = rememberDecodedBytes(active.artworkBytes)
                 val showAlbumRing = active.isPlaying && horizontalMediaGlowStyle == HorizontalMediaGlowStyle.ALBUM_ART_RING
-                val smoothBeat by animateFloatAsState(
-                    targetValue = if (showAlbumRing && audioBeatState.isLive) audioBeatState.beatPulse else 0f,
-                    animationSpec = tween(durationMillis = 55),
-                    label = "pillAlbumBeat",
-                )
-                val smoothBass by animateFloatAsState(
-                    targetValue = if (showAlbumRing && audioBeatState.isLive) audioBeatState.bass else 0f,
-                    animationSpec = tween(durationMillis = 65),
-                    label = "pillAlbumBass",
-                )
-                val smoothEnergy by animateFloatAsState(
-                    targetValue = if (showAlbumRing && audioBeatState.isLive) audioBeatState.energy else 0f,
-                    animationSpec = tween(durationMillis = 65),
-                    label = "pillAlbumEnergy",
-                )
-                val latestBeat by rememberUpdatedState(audioBeatState)
-                val angleDeg = remember { mutableFloatStateOf(0f) }
-                val fallbackPhase = remember { mutableFloatStateOf(0f) }
-                LaunchedEffect(showAlbumRing) {
-                    if (!showAlbumRing) return@LaunchedEffect
-                    var lastNanos = 0L
-                    while (isActive) {
-                        withFrameNanos { nowNanos ->
-                            if (lastNanos != 0L) {
-                                val dtSec = ((nowNanos - lastNanos) / 1_000_000_000f).coerceIn(0f, 0.05f)
-                                val beat = latestBeat
-                                val angularSpeed = if (beat.isLive) {
-                                    26f + beat.energy * 145f + beat.beatPulse * 195f
-                                } else {
-                                    95f
-                                }
-                                angleDeg.floatValue = (angleDeg.floatValue + dtSec * angularSpeed) % 360f
-                                fallbackPhase.floatValue = (fallbackPhase.floatValue + dtSec / 2.6f) % 1f
-                            }
-                            lastNanos = nowNanos
-                        }
-                    }
-                }
                 val glowModifier = if (showAlbumRing) {
                     val artA = if (mediaAnimationColorMode == MediaAnimationColorMode.PRIMARY_COLOR) {
                         primaryColor
@@ -608,58 +573,45 @@ private fun PrimaryLeftIcon(
                     } else {
                         Color(active.secondaryColorArgb)
                     }
-                    val highlight = lerp(artA, Color.White, 0.45f)
-                    val rotMatrix = remember { Matrix() }
-                    val albumPulseScale = if (audioBeatState.isLive) {
-                        0.95f + (smoothBeat * 0.06f + smoothBass * 0.03f)
-                    } else {
-                        1f
-                    }
+                    val ringShader = remember { AlbumGlowRingShader.create() }
+                    val density = LocalDensity.current.density
                     Modifier
+                        .size(28.dp)
                         .graphicsLayer {
-                            scaleX = albumPulseScale
-                            scaleY = albumPulseScale
-                        }
-                        .drawBehind {
-                            val baseRadius = size.minDimension * 0.5f
-                            rotMatrix.reset()
-                            rotMatrix.setRotate(angleDeg.floatValue, center.x, center.y)
-                            val drive = if (audioBeatState.isLive) {
-                                (smoothBeat * 0.65f + smoothBass * 0.45f + smoothEnergy * 0.18f).coerceIn(0f, 1f)
+                            val live = beatEnvelope.isAudioLive && active.isPlaying
+                            val scale = if (live) {
+                                0.96f + beatEnvelope.beatPulse * 0.06f + beatEnvelope.bass * 0.03f
                             } else {
-                                0.35f + 0.30f * sin(fallbackPhase.floatValue * 2f * PI.toFloat()).coerceAtLeast(0f)
+                                1f
                             }
-
-                            val haloExpandPx = drive * 3.4.dp.toPx()
-                            val haloAlpha = (drive * 0.62f).coerceIn(0f, 0.65f)
-                            if (haloAlpha > 0.02f) {
-                                drawCircle(
-                                    color = artA.copy(alpha = haloAlpha * 0.45f),
-                                    radius = baseRadius + haloExpandPx * 0.65f,
+                            scaleX = scale
+                            scaleY = scale
+                        }
+                        .drawWithCache {
+                            val brush = ShaderBrush(ringShader)
+                            onDrawBehind {
+                                val live = beatEnvelope.isAudioLive && active.isPlaying
+                                val drive = if (live) {
+                                    (beatEnvelope.beatPulse * 0.65f + beatEnvelope.bass * 0.42f + beatEnvelope.energy * 0.16f)
+                                        .coerceIn(0f, 1f)
+                                } else {
+                                    0.38f + 0.24f * sin(beatEnvelope.shaderTime * 2.2f).coerceAtLeast(0f)
+                                }
+                                AlbumGlowRingShader.updateUniforms(
+                                    shader = ringShader,
+                                    widthPx = size.width,
+                                    heightPx = size.height,
+                                    cornerRadiusPx = size.minDimension * 0.5f,
+                                    strokeWidthPx = (1.5f + drive * 1.4f) * density,
+                                    angleRad = (beatEnvelope.albumGlowAngleDeg * (PI / 180.0)).toFloat(),
+                                    drive = drive,
+                                    beatPulse = if (live) beatEnvelope.beatPulse else 0f,
+                                    alpha = 1f,
+                                    colorA = artA,
+                                    colorB = artB,
                                 )
+                                drawRect(brush = brush)
                             }
-
-                            val rimAlpha = (0.34f + drive * 0.66f).coerceIn(0.24f, 1f)
-                            val rimStrokePx = (1.35f + drive * 1.25f).dp.toPx()
-                            val borderShader = SweepGradient(
-                                center.x,
-                                center.y,
-                                intArrayOf(
-                                    artA.copy(alpha = rimAlpha).toArgb(),
-                                    artB.copy(alpha = rimAlpha).toArgb(),
-                                    highlight.copy(alpha = rimAlpha).toArgb(),
-                                    artB.copy(alpha = rimAlpha).toArgb(),
-                                    artA.copy(alpha = rimAlpha).toArgb(),
-                                ),
-                                floatArrayOf(0.0f, 0.28f, 0.52f, 0.76f, 1.0f),
-                            ).apply {
-                                setLocalMatrix(rotMatrix)
-                            }
-                            drawCircle(
-                                brush = ShaderBrush(borderShader),
-                                radius = baseRadius + haloExpandPx * 0.30f,
-                                style = Stroke(width = rimStrokePx),
-                            )
                         }
                 } else {
                     Modifier
@@ -799,7 +751,7 @@ private fun RightWingContent(
     active: CapsuleContent,
     primaryColor: Color,
     mediaAnimationColorMode: MediaAnimationColorMode,
-    audioBeatState: AudioBeatState,
+    beatEnvelope: CapsuleBeatEnvelopeState,
     sharedTransitionScope: SharedTransitionScope,
     animatedVisibilityScope: AnimatedVisibilityScope,
 ) {
@@ -814,7 +766,7 @@ private fun RightWingContent(
                 MiniEqualizerBars(
                     isPlaying = active.isPlaying,
                     tint = eqTint,
-                    audioBeatState = audioBeatState,
+                    beatEnvelope = beatEnvelope,
                     modifier = modifier,
                 )
             }
@@ -1176,61 +1128,10 @@ internal fun CameraCutoutMediaGlowRing(
     primaryColor: Color,
     tertiaryColor: Color,
     mediaAnimationColorMode: MediaAnimationColorMode,
-    audioBeatState: AudioBeatState = AudioBeatState.Silent,
+    beatEnvelope: CapsuleBeatEnvelopeState,
 ) {
-    val density = LocalDensity.current
+    val density = LocalDensity.current.density
     val shader = remember { NeuralBorderShader.create() }
-    val smoothBeat by animateFloatAsState(
-        targetValue = if (audioBeatState.isLive) audioBeatState.beatPulse else 0f,
-        animationSpec = tween(durationMillis = 55),
-        label = "cameraRingBeat",
-    )
-    val smoothBass by animateFloatAsState(
-        targetValue = if (audioBeatState.isLive) audioBeatState.bass else 0f,
-        animationSpec = tween(durationMillis = 65),
-        label = "cameraRingBass",
-    )
-    val smoothEnergy by animateFloatAsState(
-        targetValue = if (audioBeatState.isLive) audioBeatState.energy else 0f,
-        animationSpec = tween(durationMillis = 65),
-        label = "cameraRingEnergy",
-    )
-    val latestBeat by rememberUpdatedState(audioBeatState)
-    val shaderClockSec = remember { mutableFloatStateOf(0f) }
-    LaunchedEffect(Unit) {
-        var lastNanos = 0L
-        while (isActive) {
-            withFrameNanos { nowNanos ->
-                if (lastNanos != 0L) {
-                    val dtSec = ((nowNanos - lastNanos) / 1_000_000_000f).coerceIn(0f, 0.05f)
-                    val beat = latestBeat
-                    val speed = if (beat.isLive) {
-                        0.38f + beat.energy * 1.45f + beat.beatPulse * 1.95f
-                    } else {
-                        1f
-                    }
-                    shaderClockSec.floatValue += dtSec * speed
-                }
-                lastNanos = nowNanos
-            }
-        }
-    }
-    val strokeDp = if (audioBeatState.isLive) {
-        1.5f + smoothBass * 0.9f + smoothBeat * 1.3f
-    } else {
-        2.4f
-    }
-    val strokePx = with(density) { strokeDp.dp.toPx() }
-    val effectiveIntensity = if (audioBeatState.isLive) {
-        (0.28f + smoothEnergy * 0.44f + smoothBeat * 0.50f).coerceIn(0.24f, 1f)
-    } else {
-        0.96f
-    }
-    val effectiveDotIntensity = if (audioBeatState.isLive) {
-        (0.16f + smoothEnergy * 0.46f + smoothBeat * 0.56f).coerceIn(0.12f, 0.92f)
-    } else {
-        0.72f
-    }
     val artA = if (mediaAnimationColorMode == MediaAnimationColorMode.PRIMARY_COLOR) {
         primaryColor
     } else {
@@ -1245,25 +1146,48 @@ internal fun CameraCutoutMediaGlowRing(
     Box(
         modifier = modifier
             .size(ringDiameterDp.dp)
-            .drawBehind {
-                val cornerPx = size.minDimension * 0.5f
-                NeuralBorderShader.updateUniforms(
-                    shader = shader,
-                    widthPx = size.width,
-                    heightPx = size.height,
-                    timeSeconds = shaderClockSec.floatValue,
-                    cornerRadiusPx = cornerPx,
-                    strokeWidthPx = strokePx,
-                    intensity = effectiveIntensity,
-                    dotIntensity = effectiveDotIntensity,
-                    neuralMode = 1.0f,
-                    ringMix = 0f,
-                    ringProgress = 1f,
-                    ringGlow = 0f,
-                    colorA = artA,
-                    colorB = artB,
-                )
-                drawRect(brush = ShaderBrush(shader))
+            .drawWithCache {
+                val brush = ShaderBrush(shader)
+                onDrawBehind {
+                    val live = beatEnvelope.isAudioLive && media.isPlaying
+                    val smoothBeat = if (live) beatEnvelope.beatPulse else 0f
+                    val smoothBass = if (live) beatEnvelope.bass else 0f
+                    val smoothEnergy = if (live) beatEnvelope.energy else 0f
+                    val strokeDp = if (live) {
+                        1.5f + smoothBass * 0.9f + smoothBeat * 1.3f
+                    } else {
+                        2.4f
+                    }
+                    val effectiveIntensity = if (live) {
+                        (0.28f + smoothEnergy * 0.44f + smoothBeat * 0.50f).coerceIn(0.24f, 1f)
+                    } else {
+                        0.96f
+                    }
+                    val effectiveDotIntensity = if (live) {
+                        (0.16f + smoothEnergy * 0.46f + smoothBeat * 0.56f).coerceIn(0.12f, 0.92f)
+                    } else {
+                        0.72f
+                    }
+                    NeuralBorderShader.updateUniforms(
+                        shader = shader,
+                        widthPx = size.width,
+                        heightPx = size.height,
+                        timeSeconds = beatEnvelope.moodFlowTime,
+                        cornerRadiusPx = size.minDimension * 0.5f,
+                        strokeWidthPx = strokeDp * density,
+                        intensity = effectiveIntensity,
+                        dotIntensity = effectiveDotIntensity,
+                        neuralMode = 1.0f,
+                        ringMix = 0f,
+                        ringProgress = 1f,
+                        ringGlow = 0f,
+                        colorA = artA,
+                        colorB = artB,
+                        beatPulse = smoothBeat,
+                        beatRipple = if (live) beatEnvelope.beatRippleProgress else 0f,
+                    )
+                    drawRect(brush = brush)
+                }
             },
     )
 }
@@ -1455,10 +1379,10 @@ private fun MiniEqualizerBars(
     modifier: Modifier = Modifier,
     isPlaying: Boolean,
     tint: Color,
-    audioBeatState: AudioBeatState = AudioBeatState.Silent,
+    beatEnvelope: CapsuleBeatEnvelopeState,
 ) {
     val transition = rememberInfiniteTransition(label = "miniEq")
-    val fallback1 by transition.animateFloat(
+    val fallback1 = transition.animateFloat(
         initialValue = 0.28f,
         targetValue = 1f,
         animationSpec = infiniteRepeatable(
@@ -1467,7 +1391,7 @@ private fun MiniEqualizerBars(
         ),
         label = "eq1",
     )
-    val fallback2 by transition.animateFloat(
+    val fallback2 = transition.animateFloat(
         initialValue = 0.92f,
         targetValue = 0.3f,
         animationSpec = infiniteRepeatable(
@@ -1476,7 +1400,7 @@ private fun MiniEqualizerBars(
         ),
         label = "eq2",
     )
-    val fallback3 by transition.animateFloat(
+    val fallback3 = transition.animateFloat(
         initialValue = 0.38f,
         targetValue = 0.95f,
         animationSpec = infiniteRepeatable(
@@ -1485,52 +1409,47 @@ private fun MiniEqualizerBars(
         ),
         label = "eq3",
     )
-    val liveLow by animateFloatAsState(
-        targetValue = if (isPlaying && audioBeatState.isLive) {
-            (0.18f + audioBeatState.bass * 0.68f + audioBeatState.beatPulse * 0.24f).coerceIn(0.18f, 1f)
-        } else {
-            0.22f
-        },
-        animationSpec = tween(durationMillis = 55),
-        label = "eqLiveLow",
-    )
-    val liveMid by animateFloatAsState(
-        targetValue = if (isPlaying && audioBeatState.isLive) {
-            (0.18f + audioBeatState.mid * 0.62f + audioBeatState.beatPulse * 0.34f).coerceIn(0.18f, 1f)
-        } else {
-            0.22f
-        },
-        animationSpec = tween(durationMillis = 55),
-        label = "eqLiveMid",
-    )
-    val liveHigh by animateFloatAsState(
-        targetValue = if (isPlaying && audioBeatState.isLive) {
-            (0.18f + audioBeatState.high * 0.64f + audioBeatState.energy * 0.26f).coerceIn(0.18f, 1f)
-        } else {
-            0.22f
-        },
-        animationSpec = tween(durationMillis = 55),
-        label = "eqLiveHigh",
-    )
-
-    val heights = when {
-        !isPlaying -> listOf(0.24f, 0.24f, 0.24f)
-        audioBeatState.isLive -> listOf(liveLow, liveMid, liveHigh)
-        else -> listOf(fallback1, fallback2, fallback3)
-    }
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(2.5.dp),
-        modifier = modifier,
-    ) {
-        heights.forEach { fraction ->
-            Box(
-                modifier = Modifier
-                    .width(3.dp)
-                    .height((14f * fraction).dp)
-                    .clip(RoundedCornerShape(2.dp))
-                    .background(tint),
-            )
+    Canvas(modifier = modifier.size(width = 14.dp, height = 14.dp)) {
+        val barWidthPx = 3.dp.toPx()
+        val gapPx = 2.5.dp.toPx()
+        val cornerPx = 2.dp.toPx()
+        val live = isPlaying && beatEnvelope.isAudioLive
+        val h0 = when {
+            !isPlaying -> 0.24f
+            live -> (0.18f + beatEnvelope.bass * 0.68f + beatEnvelope.beatPulse * 0.24f).coerceIn(0.18f, 1f)
+            else -> fallback1.value
         }
+        val h1 = when {
+            !isPlaying -> 0.24f
+            live -> (0.18f + beatEnvelope.mid * 0.62f + beatEnvelope.beatPulse * 0.34f).coerceIn(0.18f, 1f)
+            else -> fallback2.value
+        }
+        val h2 = when {
+            !isPlaying -> 0.24f
+            live -> (0.18f + beatEnvelope.high * 0.64f + beatEnvelope.energy * 0.26f).coerceIn(0.18f, 1f)
+            else -> fallback3.value
+        }
+        val barH0 = (size.height * h0).coerceAtLeast(3.dp.toPx())
+        val barH1 = (size.height * h1).coerceAtLeast(3.dp.toPx())
+        val barH2 = (size.height * h2).coerceAtLeast(3.dp.toPx())
+        val cr = CornerRadius(cornerPx, cornerPx)
+        drawRoundRect(
+            color = tint,
+            topLeft = Offset(0f, (size.height - barH0) * 0.5f),
+            size = Size(barWidthPx, barH0),
+            cornerRadius = cr,
+        )
+        drawRoundRect(
+            color = tint,
+            topLeft = Offset(barWidthPx + gapPx, (size.height - barH1) * 0.5f),
+            size = Size(barWidthPx, barH1),
+            cornerRadius = cr,
+        )
+        drawRoundRect(
+            color = tint,
+            topLeft = Offset((barWidthPx + gapPx) * 2f, (size.height - barH2) * 0.5f),
+            size = Size(barWidthPx, barH2),
+            cornerRadius = cr,
+        )
     }
 }

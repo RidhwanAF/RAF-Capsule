@@ -216,6 +216,8 @@ fun State3PageDotsIndicator(
     content: CapsuleContent,
     mediaSessions: List<CapsuleContent.Media>,
     selectedMediaIndex: Int,
+    activeNotifications: List<CapsuleContent.NotificationAlert> = emptyList(),
+    selectedNotificationIndex: Int = 0,
     leftSatellite: CapsuleContent.LeftSatelliteItem?,
     isExpandedFromSatellite: Boolean,
     isLandscape: Boolean,
@@ -225,6 +227,11 @@ fun State3PageDotsIndicator(
         content is CapsuleContent.Media && mediaSessions.size > 1 -> Triple(
             mediaSessions.size,
             selectedMediaIndex.coerceIn(0, mediaSessions.lastIndex),
+            primary,
+        )
+        content is CapsuleContent.NotificationAlert && activeNotifications.size > 1 -> Triple(
+            activeNotifications.size,
+            selectedNotificationIndex.coerceIn(0, activeNotifications.lastIndex),
             primary,
         )
         else -> {
@@ -313,10 +320,12 @@ fun State3PageDotsIndicator(
 internal fun hasState3PageDots(
     content: CapsuleContent,
     mediaSessions: List<CapsuleContent.Media>,
+    activeNotifications: List<CapsuleContent.NotificationAlert> = emptyList(),
     leftSatellite: CapsuleContent.LeftSatelliteItem?,
     isExpandedFromSatellite: Boolean,
 ): Boolean {
     if (content is CapsuleContent.Media && mediaSessions.size > 1) return true
+    if (content is CapsuleContent.NotificationAlert && activeNotifications.size > 1) return true
     val contentSatSource = flankSatelliteSourceFor(content)
     return (isExpandedFromSatellite || contentSatSource != null) &&
         leftSatellite != null &&

@@ -23,15 +23,12 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.VolumeOff
 import androidx.compose.material.icons.automirrored.rounded.VolumeUp
@@ -56,25 +53,25 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.ShaderBrush
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
-import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -87,8 +84,10 @@ import com.raf.capsuleos.domain.model.CutoutGeometry
 import com.raf.capsuleos.domain.model.HorizontalMediaGlowStyle
 import com.raf.capsuleos.domain.model.MediaAnimationColorMode
 import com.raf.capsuleos.domain.model.SystemStatusKind
+import com.raf.capsuleos.presentation.capsule.ui.CapsuleBeatEnvelopeState
+import com.raf.capsuleos.presentation.capsule.ui.rememberCapsuleBeatEnvelope
 import com.raf.capsuleos.presentation.common.rememberCachedImageBitmap
-import kotlinx.coroutines.isActive
+import com.raf.capsuleos.presentation.shader.AlbumGlowRingShader
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.max
@@ -194,10 +193,17 @@ fun State2LandscapeVerticalPill(
     horizontalMediaGlowStyle: HorizontalMediaGlowStyle = HorizontalMediaGlowStyle.OFF,
     mediaAnimationColorMode: MediaAnimationColorMode = MediaAnimationColorMode.ALBUM_COLOR,
     audioBeatState: AudioBeatState = AudioBeatState.Silent,
+    beatEnvelope: CapsuleBeatEnvelopeState? = null,
     swipeDirection: Int,
     manualSwipeSeq: Int,
     showWaterWave: Boolean = true,
 ) {
+    val isMediaPlaying = (content as? CapsuleContent.Media)?.isPlaying == true
+    val resolvedBeatEnvelope = beatEnvelope ?: rememberCapsuleBeatEnvelope(
+        isClockActive = isMediaPlaying,
+        isMediaPlaying = isMediaPlaying,
+        audioBeatState = audioBeatState,
+    )
     val geom = computeLandscapeVerticalPillGeometry(
         cutout = cutout,
         anchorPosition = anchorPosition,
@@ -254,7 +260,7 @@ fun State2LandscapeVerticalPill(
                             primaryColor = primaryColor,
                             tertiaryColor = tertiaryColor,
                             mediaAnimationColorMode = mediaAnimationColorMode,
-                            audioBeatState = audioBeatState,
+                            beatEnvelope = resolvedBeatEnvelope,
                         )
                     }
                 }
@@ -280,7 +286,7 @@ fun State2LandscapeVerticalPill(
                                     tertiaryColor = tertiaryColor,
                                     horizontalMediaGlowStyle = horizontalMediaGlowStyle,
                                     mediaAnimationColorMode = mediaAnimationColorMode,
-                                    audioBeatState = audioBeatState,
+                                    beatEnvelope = resolvedBeatEnvelope,
                                 )
                             }
                         }
@@ -299,7 +305,7 @@ fun State2LandscapeVerticalPill(
                                     tertiaryColor = tertiaryColor,
                                     horizontalMediaGlowStyle = horizontalMediaGlowStyle,
                                     mediaAnimationColorMode = mediaAnimationColorMode,
-                                    audioBeatState = audioBeatState,
+                                    beatEnvelope = resolvedBeatEnvelope,
                                 )
                             }
                             cutoutSlot()
@@ -320,7 +326,7 @@ fun State2LandscapeVerticalPill(
                                     tertiaryColor = tertiaryColor,
                                     horizontalMediaGlowStyle = horizontalMediaGlowStyle,
                                     mediaAnimationColorMode = mediaAnimationColorMode,
-                                    audioBeatState = audioBeatState,
+                                    beatEnvelope = resolvedBeatEnvelope,
                                 )
                             }
                             cutoutSlot()
@@ -335,7 +341,7 @@ fun State2LandscapeVerticalPill(
                                     content = liveActive,
                                     primaryColor = primaryColor,
                                     mediaAnimationColorMode = mediaAnimationColorMode,
-                                    audioBeatState = audioBeatState,
+                                    beatEnvelope = resolvedBeatEnvelope,
                                 )
                             }
                         }
@@ -353,7 +359,7 @@ fun State2LandscapeVerticalPill(
                                     tertiaryColor = tertiaryColor,
                                     horizontalMediaGlowStyle = horizontalMediaGlowStyle,
                                     mediaAnimationColorMode = mediaAnimationColorMode,
-                                    audioBeatState = audioBeatState,
+                                    beatEnvelope = resolvedBeatEnvelope,
                                 )
                             }
                             Box(
@@ -367,7 +373,7 @@ fun State2LandscapeVerticalPill(
                                     content = liveActive,
                                     primaryColor = primaryColor,
                                     mediaAnimationColorMode = mediaAnimationColorMode,
-                                    audioBeatState = audioBeatState,
+                                    beatEnvelope = resolvedBeatEnvelope,
                                 )
                             }
                             cutoutSlot()
@@ -387,7 +393,7 @@ fun State2LandscapeVerticalPill(
                                     tertiaryColor = tertiaryColor,
                                     horizontalMediaGlowStyle = horizontalMediaGlowStyle,
                                     mediaAnimationColorMode = mediaAnimationColorMode,
-                                    audioBeatState = audioBeatState,
+                                    beatEnvelope = resolvedBeatEnvelope,
                                 )
                             }
                             Box(
@@ -401,7 +407,7 @@ fun State2LandscapeVerticalPill(
                                     content = liveActive,
                                     primaryColor = primaryColor,
                                     mediaAnimationColorMode = mediaAnimationColorMode,
-                                    audioBeatState = audioBeatState,
+                                    beatEnvelope = resolvedBeatEnvelope,
                                 )
                             }
                         }
@@ -570,7 +576,7 @@ private fun LandscapeTopWingIcon(
     tertiaryColor: Color,
     horizontalMediaGlowStyle: HorizontalMediaGlowStyle,
     mediaAnimationColorMode: MediaAnimationColorMode,
-    audioBeatState: AudioBeatState = AudioBeatState.Silent,
+    beatEnvelope: CapsuleBeatEnvelopeState,
 ) {
     when (content) {
         is CapsuleContent.Media -> {
@@ -586,67 +592,45 @@ private fun LandscapeTopWingIcon(
                 tertiaryColor
             }
             val showAlbumRing = horizontalMediaGlowStyle == HorizontalMediaGlowStyle.ALBUM_ART_RING && content.isPlaying
-            val smoothBeat by animateFloatAsState(
-                targetValue = if (showAlbumRing && audioBeatState.isLive) audioBeatState.beatPulse else 0f,
-                animationSpec = tween(durationMillis = 55),
-                label = "landscapeAlbumBeat",
-            )
-            val smoothBass by animateFloatAsState(
-                targetValue = if (showAlbumRing && audioBeatState.isLive) audioBeatState.bass else 0f,
-                animationSpec = tween(durationMillis = 65),
-                label = "landscapeAlbumBass",
-            )
-            val latestBeat by rememberUpdatedState(audioBeatState)
-            val angleDeg = remember { mutableFloatStateOf(0f) }
-            LaunchedEffect(showAlbumRing) {
-                if (!showAlbumRing) return@LaunchedEffect
-                var lastNanos = 0L
-                while (isActive) {
-                    withFrameNanos { nowNanos ->
-                        if (lastNanos != 0L) {
-                            val dtSec = ((nowNanos - lastNanos) / 1_000_000_000f).coerceIn(0f, 0.05f)
-                            val beat = latestBeat
-                            val speed = if (beat.isLive) 26f + beat.energy * 145f + beat.beatPulse * 195f else 90f
-                            angleDeg.floatValue = (angleDeg.floatValue + dtSec * speed) % 360f
-                        }
-                        lastNanos = nowNanos
-                    }
-                }
-            }
-            val albumScale = if (showAlbumRing && audioBeatState.isLive) {
-                0.94f + smoothBeat * 0.06f + smoothBass * 0.03f
-            } else {
-                1f
-            }
+            val ringShader = remember { AlbumGlowRingShader.create() }
+            val density = LocalDensity.current.density
             Box(
                 contentAlignment = Alignment.Center,
-                modifier = Modifier.size(32.dp),
+                modifier = Modifier
+                    .size(32.dp)
+                    .then(
+                        if (showAlbumRing) {
+                            Modifier.drawWithCache {
+                                val brush = ShaderBrush(ringShader)
+                                onDrawBehind {
+                                    val live = beatEnvelope.isAudioLive && content.isPlaying
+                                    val drive = if (live) {
+                                        (beatEnvelope.beatPulse * 0.65f + beatEnvelope.bass * 0.44f + beatEnvelope.energy * 0.14f)
+                                            .coerceIn(0f, 1f)
+                                    } else {
+                                        0.48f
+                                    }
+                                    AlbumGlowRingShader.updateUniforms(
+                                        shader = ringShader,
+                                        widthPx = size.width,
+                                        heightPx = size.height,
+                                        cornerRadiusPx = size.minDimension * 0.5f,
+                                        strokeWidthPx = (1.4f + drive * 1.25f) * density,
+                                        angleRad = (beatEnvelope.albumGlowAngleDeg * (PI / 180.0)).toFloat(),
+                                        drive = drive,
+                                        beatPulse = if (live) beatEnvelope.beatPulse else 0f,
+                                        alpha = 1f,
+                                        colorA = accent,
+                                        colorB = secondaryAccent,
+                                    )
+                                    drawRect(brush = brush)
+                                }
+                            }
+                        } else {
+                            Modifier
+                        },
+                    ),
             ) {
-                if (showAlbumRing) {
-                    val drive = if (audioBeatState.isLive) {
-                        (smoothBeat * 0.65f + smoothBass * 0.48f).coerceIn(0f, 1f)
-                    } else {
-                        0.55f
-                    }
-                    val rimAlpha = (0.36f + drive * 0.64f).coerceIn(0.28f, 1f)
-                    val highlight = lerp(accent, Color.White, 0.45f)
-                    Canvas(modifier = Modifier.fillMaxSize()) {
-                        val strokePx = (1.35f + drive * 1.15f).dp.toPx()
-                        rotate(degrees = angleDeg.floatValue, pivot = center) {
-                            drawCircle(
-                                brush = Brush.sweepGradient(
-                                    0f to accent.copy(alpha = rimAlpha),
-                                    0.32f to secondaryAccent.copy(alpha = rimAlpha),
-                                    0.58f to highlight.copy(alpha = rimAlpha),
-                                    1f to accent.copy(alpha = rimAlpha),
-                                    center = center,
-                                ),
-                                radius = (size.minDimension * 0.5f) - strokePx * 0.5f,
-                                style = Stroke(width = strokePx),
-                            )
-                        }
-                    }
-                }
                 if (bitmap != null) {
                     Image(
                         bitmap = bitmap,
@@ -655,8 +639,14 @@ private fun LandscapeTopWingIcon(
                         modifier = Modifier
                             .size(26.dp)
                             .graphicsLayer {
-                                scaleX = albumScale
-                                scaleY = albumScale
+                                val live = showAlbumRing && beatEnvelope.isAudioLive
+                                val scale = if (live) {
+                                    0.95f + beatEnvelope.beatPulse * 0.06f + beatEnvelope.bass * 0.03f
+                                } else {
+                                    1f
+                                }
+                                scaleX = scale
+                                scaleY = scale
                             }
                             .clip(CircleShape),
                     )
@@ -790,7 +780,7 @@ private fun LandscapeBottomWingTelemetry(
     content: CapsuleContent,
     primaryColor: Color,
     mediaAnimationColorMode: MediaAnimationColorMode,
-    audioBeatState: AudioBeatState = AudioBeatState.Silent,
+    beatEnvelope: CapsuleBeatEnvelopeState,
 ) {
     when (content) {
         is CapsuleContent.Media -> {
@@ -802,7 +792,7 @@ private fun LandscapeBottomWingTelemetry(
             LandscapeCompactEqualizer(
                 isPlaying = content.isPlaying,
                 accent = accent,
-                audioBeatState = audioBeatState,
+                beatEnvelope = beatEnvelope,
             )
         }
         is CapsuleContent.Charging -> CompactVerticalBadgeText(
@@ -879,73 +869,71 @@ private fun CompactVerticalBadgeText(
 private fun LandscapeCompactEqualizer(
     isPlaying: Boolean,
     accent: Color,
-    audioBeatState: AudioBeatState = AudioBeatState.Silent,
+    beatEnvelope: CapsuleBeatEnvelopeState,
 ) {
     val transition = rememberInfiniteTransition(label = "landscapeEq")
-    val barA by transition.animateFloat(
+    val barA = transition.animateFloat(
         initialValue = 0.35f,
         targetValue = if (isPlaying) 1f else 0.35f,
         animationSpec = infiniteRepeatable(tween(420, easing = FastOutSlowInEasing), RepeatMode.Reverse),
         label = "eqA",
     )
-    val barB by transition.animateFloat(
+    val barB = transition.animateFloat(
         initialValue = 0.85f,
         targetValue = if (isPlaying) 0.30f else 0.45f,
         animationSpec = infiniteRepeatable(tween(520, easing = FastOutSlowInEasing), RepeatMode.Reverse),
         label = "eqB",
     )
-    val barC by transition.animateFloat(
+    val barC = transition.animateFloat(
         initialValue = 0.45f,
         targetValue = if (isPlaying) 0.95f else 0.35f,
         animationSpec = infiniteRepeatable(tween(380, easing = FastOutSlowInEasing), RepeatMode.Reverse),
         label = "eqC",
     )
-    val liveLow by animateFloatAsState(
-        targetValue = if (isPlaying && audioBeatState.isLive) {
-            (0.18f + audioBeatState.bass * 0.68f + audioBeatState.beatPulse * 0.24f).coerceIn(0.18f, 1f)
-        } else {
-            0.22f
-        },
-        animationSpec = tween(durationMillis = 55),
-        label = "landscapeEqLow",
-    )
-    val liveMid by animateFloatAsState(
-        targetValue = if (isPlaying && audioBeatState.isLive) {
-            (0.18f + audioBeatState.mid * 0.62f + audioBeatState.beatPulse * 0.34f).coerceIn(0.18f, 1f)
-        } else {
-            0.22f
-        },
-        animationSpec = tween(durationMillis = 55),
-        label = "landscapeEqMid",
-    )
-    val liveHigh by animateFloatAsState(
-        targetValue = if (isPlaying && audioBeatState.isLive) {
-            (0.18f + audioBeatState.high * 0.64f + audioBeatState.energy * 0.26f).coerceIn(0.18f, 1f)
-        } else {
-            0.22f
-        },
-        animationSpec = tween(durationMillis = 55),
-        label = "landscapeEqHigh",
-    )
-    val bars = when {
-        !isPlaying -> listOf(0.24f, 0.24f, 0.24f)
-        audioBeatState.isLive -> listOf(liveLow, liveMid, liveHigh)
-        else -> listOf(barA, barB, barC)
-    }
-    Row(
-        horizontalArrangement = Arrangement.spacedBy(2.5.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier.height(16.dp),
-    ) {
-        bars.forEach { level ->
-            Box(
-                modifier = Modifier
-                    .width(3.dp)
-                    .height((14f * level).coerceAtLeast(4f).dp)
-                    .clip(RoundedCornerShape(2.dp))
-                    .background(accent),
-            )
+    Canvas(modifier = Modifier.size(width = 14.dp, height = 16.dp)) {
+        val barWidthPx = 3.dp.toPx()
+        val gapPx = 2.5.dp.toPx()
+        val cornerPx = 2.dp.toPx()
+        val maxBarPx = 14.dp.toPx()
+        val minBarPx = 4.dp.toPx()
+        val live = isPlaying && beatEnvelope.isAudioLive
+        val h0 = when {
+            !isPlaying -> 0.24f
+            live -> (0.18f + beatEnvelope.bass * 0.68f + beatEnvelope.beatPulse * 0.24f).coerceIn(0.18f, 1f)
+            else -> barA.value
         }
+        val h1 = when {
+            !isPlaying -> 0.24f
+            live -> (0.18f + beatEnvelope.mid * 0.62f + beatEnvelope.beatPulse * 0.34f).coerceIn(0.18f, 1f)
+            else -> barB.value
+        }
+        val h2 = when {
+            !isPlaying -> 0.24f
+            live -> (0.18f + beatEnvelope.high * 0.64f + beatEnvelope.energy * 0.26f).coerceIn(0.18f, 1f)
+            else -> barC.value
+        }
+        val bh0 = (maxBarPx * h0).coerceAtLeast(minBarPx)
+        val bh1 = (maxBarPx * h1).coerceAtLeast(minBarPx)
+        val bh2 = (maxBarPx * h2).coerceAtLeast(minBarPx)
+        val cr = CornerRadius(cornerPx, cornerPx)
+        drawRoundRect(
+            color = accent,
+            topLeft = Offset(0f, (size.height - bh0) * 0.5f),
+            size = Size(barWidthPx, bh0),
+            cornerRadius = cr,
+        )
+        drawRoundRect(
+            color = accent,
+            topLeft = Offset(barWidthPx + gapPx, (size.height - bh1) * 0.5f),
+            size = Size(barWidthPx, bh1),
+            cornerRadius = cr,
+        )
+        drawRoundRect(
+            color = accent,
+            topLeft = Offset((barWidthPx + gapPx) * 2f, (size.height - bh2) * 0.5f),
+            size = Size(barWidthPx, bh2),
+            cornerRadius = cr,
+        )
     }
 }
 

@@ -285,4 +285,23 @@
     <string name="msg_xiaomi_popup_bg_desc">Включите Отображать всплывающие окна в фоновом режиме в Других разрешениях.</string>
     <string name="label_audio_visualizer_permission">Визуализатор медиа в такт (Аудио)</string>
     <string name="msg_audio_visualizer_permission_desc">Считывает общий спектр FFT через Android Visualizer, чтобы анимации плеера пульсировали в такт.</string>
+    <string name="label_enable_wavy_media_seekbar">Волнистая полоса медиа</string>
+    <string name="label_bt_audio_sync_offset">Смещение синхронизации Bluetooth-аудио</string>
+    <string name="label_bt_audio_sync_auto">Авто (130 мс BT)</string>
+    <string name="label_throttle_shaders_battery_saver">Пауза шейдеров в энергосбережении</string>
+    <string name="label_muted_notification_apps">Заглушенные приложения</string>
+    <string name="msg_muted_notification_apps_none">Нет заглушенных</string>
+    <plurals name="msg_muted_notification_apps_count">
+        <item quantity="one">%1$d приложение заглушено</item>
+        <item quantity="few">%1$d приложения заглушены</item>
+        <item quantity="many">%1$d приложений заглушены</item>
+        <item quantity="other">%1$d приложения заглушены</item>
+    </plurals>
+    <string name="title_muted_notification_apps_dialog">Заглушить уведомления приложений</string>
+    <string name="action_done">Готово</string>
+    <string name="label_sim_audio_mood">Настроение аудио-бита</string>
+    <string name="label_sim_mood_off">Выкл.</string>
+    <string name="label_sim_mood_calm">Спокойно</string>
+    <string name="label_sim_mood_vocal">Вокал</string>
+    <string name="label_sim_mood_edm">EDM</string>
 </resources>

@@ -6,6 +6,7 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.floatPreferencesKey
+import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
@@ -91,6 +92,13 @@ class CapsuleSettingsRepositoryImpl @Inject constructor(
             prefs[KEY_CARD_GESTURES] = encodeCardGestures(updated.cardGestures)
             prefs[KEY_APP_THEME_MODE] = updated.appThemeMode.name
             prefs[KEY_USE_DYNAMIC_COLOR] = updated.useDynamicColor
+            prefs[KEY_ENABLE_WAVY_MEDIA_SEEKBAR] = updated.enableWavyMediaSeekbar
+            prefs[KEY_BT_AUDIO_SYNC_OFFSET_MS] = updated.bluetoothAudioSyncOffsetMs.coerceIn(0, 300)
+            prefs[KEY_THROTTLE_SHADERS_BATTERY_SAVER] = updated.throttleShadersOnBatterySaver
+            prefs[KEY_MUTED_NOTIFICATION_PACKAGES] = updated.mutedNotificationPackages
+                .filter(String::isNotBlank)
+                .sorted()
+                .joinToString(separator = ",")
         }
     }
 
@@ -162,6 +170,16 @@ class CapsuleSettingsRepositoryImpl @Inject constructor(
             ?.let { raw -> runCatching { AppThemeMode.valueOf(raw) }.getOrNull() }
             ?: DEFAULT_PREFS.appThemeMode,
         useDynamicColor = prefs[KEY_USE_DYNAMIC_COLOR] ?: DEFAULT_PREFS.useDynamicColor,
+        enableWavyMediaSeekbar = prefs[KEY_ENABLE_WAVY_MEDIA_SEEKBAR] ?: DEFAULT_PREFS.enableWavyMediaSeekbar,
+        bluetoothAudioSyncOffsetMs = (prefs[KEY_BT_AUDIO_SYNC_OFFSET_MS]
+            ?: DEFAULT_PREFS.bluetoothAudioSyncOffsetMs).coerceIn(0, 300),
+        throttleShadersOnBatterySaver = prefs[KEY_THROTTLE_SHADERS_BATTERY_SAVER]
+            ?: DEFAULT_PREFS.throttleShadersOnBatterySaver,
+        mutedNotificationPackages = prefs[KEY_MUTED_NOTIFICATION_PACKAGES]
+            ?.split(",")
+            ?.mapNotNull { pkg -> pkg.trim().takeIf(String::isNotEmpty) }
+            ?.toSet()
+            ?: DEFAULT_PREFS.mutedNotificationPackages,
     )
 
     private fun encodeCardGestures(map: Map<GestureCardTarget, CardGestureConfig>): String =
@@ -257,5 +275,9 @@ class CapsuleSettingsRepositoryImpl @Inject constructor(
         val KEY_CARD_GESTURES = stringPreferencesKey("v5_card_gestures")
         val KEY_APP_THEME_MODE = stringPreferencesKey("v6_app_theme_mode")
         val KEY_USE_DYNAMIC_COLOR = booleanPreferencesKey("v6_use_dynamic_color")
+        val KEY_ENABLE_WAVY_MEDIA_SEEKBAR = booleanPreferencesKey("v19_enable_wavy_media_seekbar")
+        val KEY_BT_AUDIO_SYNC_OFFSET_MS = intPreferencesKey("v19_bt_audio_sync_offset_ms")
+        val KEY_THROTTLE_SHADERS_BATTERY_SAVER = booleanPreferencesKey("v19_throttle_shaders_battery_saver")
+        val KEY_MUTED_NOTIFICATION_PACKAGES = stringPreferencesKey("v19_muted_notification_packages")
     }
 }

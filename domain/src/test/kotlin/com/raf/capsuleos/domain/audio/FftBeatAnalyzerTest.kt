@@ -99,4 +99,87 @@ class FftBeatAnalyzerTest {
         val analyzer = FftBeatAnalyzer()
         assertEquals(AudioBeatState.Silent, analyzer.analyze(ByteArray(4), 48_000_000))
     }
+
+    @Test
+    fun `given loud steady mellow harmonic with high crest, when analyzed over 20 frames, then stays calm with zero hits`() {
+        val analyzer = FftBeatAnalyzer()
+        // Sustained warm bass/mid pad normalized high (-14 LUFS loudness) without sudden kick onset
+        val mellowFrame = ByteArray(1024).apply {
+            this[2] = 75
+            this[3] = 20
+            this[4] = 80
+            this[5] = 22
+            this[16] = 60
+            this[17] = 18
+        }
+
+        var latest = AudioBeatState.Silent
+        repeat(20) { idx ->
+            latest = analyzer.analyze(
+                fft = mellowFrame,
+                samplingRateMilliHz = 48_000_000,
+                loudnessGain = 0.85f,
+                transientCrest = 0.70f,
+                nowElapsedMs = (idx + 1) * 50L,
+            )
+        }
+
+        assertEquals("Steady mellow track must not emit beat hits", 0, latest.beatHitSeq)
+        assertTrue("Expected beatPulse < 0.05 but was ${latest.beatPulse}", latest.beatPulse < 0.05f)
+        assertTrue("Expected moodIntensity < 0.15 but was ${latest.moodIntensity}", latest.moodIntensity < 0.15f)
+    }
+
+    @Test
+    fun `given rhythmic kicks every 450ms, when analyzed, then increments beatHitSeq cleanly and raises moodIntensity`() {
+        val analyzer = FftBeatAnalyzer()
+        val silent = ByteArray(1024)
+        val kick = ByteArray(1024).apply {
+            this[2] = 110
+            this[3] = 55
+            this[4] = 115
+            this[5] = 60
+        }
+
+        var latest = AudioBeatState.Silent
+        var elapsedMs = 0L
+        var expectedHits = 0
+        repeat(10) {
+            repeat(8) {
+                elapsedMs += 50L
+                latest = analyzer.analyze(silent, 48_000_000, loudnessGain = 0.65f, nowElapsedMs = elapsedMs)
+            }
+            elapsedMs += 50L
+            latest = analyzer.analyze(kick, 48_000_000, loudnessGain = 0.95f, nowElapsedMs = elapsedMs)
+            expectedHits++
+        }
+
+        assertEquals("Expected one beatHitSeq increment per kick", expectedHits, latest.beatHitSeq)
+        assertTrue("Expected moodIntensity > 0.35 but was ${latest.moodIntensity}", latest.moodIntensity > 0.35f)
+    }
+
+    @Test
+    fun `given rapid second kick within 190ms refractory window, when analyzed, then does not double-trigger`() {
+        val analyzer = FftBeatAnalyzer()
+        val silent = ByteArray(1024)
+        val kick = ByteArray(1024).apply {
+            this[2] = 110
+            this[3] = 55
+            this[4] = 115
+            this[5] = 60
+        }
+
+        repeat(5) { idx ->
+            analyzer.analyze(silent, 48_000_000, loudnessGain = 0.0f, nowElapsedMs = (idx + 1) * 50L)
+        }
+        val firstHit = analyzer.analyze(kick, 48_000_000, loudnessGain = 0.95f, nowElapsedMs = 300L)
+        assertEquals(1, firstHit.beatHitSeq)
+
+        analyzer.analyze(silent, 48_000_000, loudnessGain = 0.0f, nowElapsedMs = 350L)
+        val rapidSecond = analyzer.analyze(kick, 48_000_000, loudnessGain = 0.95f, nowElapsedMs = 420L)
+        assertEquals("Kick within 190ms refractory window must be ignored", 1, rapidSecond.beatHitSeq)
+
+        analyzer.analyze(silent, 48_000_000, loudnessGain = 0.0f, nowElapsedMs = 470L)
+        val validNext = analyzer.analyze(kick, 48_000_000, loudnessGain = 0.95f, nowElapsedMs = 520L)
+        assertEquals("Kick after 190ms refractory window should trigger", 2, validNext.beatHitSeq)
+    }
 }

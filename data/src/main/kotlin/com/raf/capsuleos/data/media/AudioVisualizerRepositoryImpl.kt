@@ -8,7 +8,6 @@ import android.media.AudioDeviceInfo
 import android.media.AudioManager
 import android.media.AudioPlaybackConfiguration
 import android.media.audiofx.Visualizer
-import android.os.Build
 import android.os.Handler
 import android.os.HandlerThread
 import android.os.SystemClock
@@ -71,6 +70,30 @@ class AudioVisualizerRepositoryImpl @Inject constructor(
     private var lastLogElapsedMs = 0L
     private var consecutiveInvalidFrames = 0
 
+    @Volatile
+    private var configuredBluetoothDelayMs = 0
+
+    @Volatile
+    private var autoBluetoothDelayEnabled = true
+
+    private val pendingDelayedFrames = ArrayDeque<Pair<Long, AudioBeatState>>()
+
+    private val deliverDelayedRunnable = object : Runnable {
+        override fun run() {
+            val now = SystemClock.elapsedRealtime()
+            while (pendingDelayedFrames.isNotEmpty() && pendingDelayedFrames.first().first <= now) {
+                val (_, state) = pendingDelayedFrames.removeFirst()
+                if (playbackActive) {
+                    _beatState.value = state
+                }
+            }
+            if (pendingDelayedFrames.isNotEmpty()) {
+                val waitMs = (pendingDelayedFrames.first().first - now).coerceAtLeast(4L)
+                workerHandler.postDelayed(this, waitMs)
+            }
+        }
+    }
+
     private data class LoudnessMetrics(
         val measurementValid: Boolean,
         val gain: Float,
@@ -111,11 +134,19 @@ class AudioVisualizerRepositoryImpl @Inject constructor(
         ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) ==
             PackageManager.PERMISSION_GRANTED
 
+    override fun setAudioSyncConfig(bluetoothDelayMs: Int, autoBluetoothDelay: Boolean) {
+        workerHandler.post {
+            configuredBluetoothDelayMs = bluetoothDelayMs.coerceIn(0, MAX_BLUETOOTH_SYNC_DELAY_MS)
+            autoBluetoothDelayEnabled = autoBluetoothDelay
+        }
+    }
+
     override fun setCaptureSession(shouldAttach: Boolean, isPlaying: Boolean) {
         workerHandler.post {
             val wasPlaying = playbackActive
             playbackActive = isPlaying
             if (!isPlaying) {
+                clearDelayedQueueOnWorker()
                 analyzer.reset()
                 _beatState.value = AudioBeatState.Silent
             }
@@ -164,6 +195,11 @@ class AudioVisualizerRepositoryImpl @Inject constructor(
             lastSignalElapsedMs = SystemClock.elapsedRealtime()
             scheduleProactiveCheckOnWorker(PROACTIVE_RECOVERY_DELAY_MS)
         }
+    }
+
+    private fun clearDelayedQueueOnWorker() {
+        workerHandler.removeCallbacks(deliverDelayedRunnable)
+        pendingDelayedFrames.clear()
     }
 
     private fun scheduleWatchdogOnWorker() {
@@ -305,9 +341,32 @@ class AudioVisualizerRepositoryImpl @Inject constructor(
                                 samplingRateMilliHz = samplingRate,
                                 loudnessGain = metrics.gain,
                                 transientCrest = metrics.crestFactor,
+                                nowElapsedMs = tickMs,
                             )
-                            _beatState.value = state
-                            logThrottled(state, metrics)
+                            val activeType = resolveActiveOutputDeviceType()
+                            val isBluetoothOutput = isBluetoothDeviceType(activeType)
+                            val effectiveDelayMs = when {
+                                !isBluetoothOutput -> 0
+                                configuredBluetoothDelayMs > 0 ->
+                                    configuredBluetoothDelayMs.coerceIn(0, MAX_BLUETOOTH_SYNC_DELAY_MS)
+                                autoBluetoothDelayEnabled -> DEFAULT_BLUETOOTH_SYNC_DELAY_MS
+                                else -> 0
+                            }
+                            if (effectiveDelayMs <= 0) {
+                                if (pendingDelayedFrames.isNotEmpty()) {
+                                    clearDelayedQueueOnWorker()
+                                }
+                                _beatState.value = state
+                            } else {
+                                while (pendingDelayedFrames.size >= MAX_DELAY_QUEUE_SIZE) {
+                                    pendingDelayedFrames.removeFirst()
+                                }
+                                pendingDelayedFrames.addLast((tickMs + effectiveDelayMs) to state)
+                                workerHandler.removeCallbacks(deliverDelayedRunnable)
+                                val waitMs = (pendingDelayedFrames.first().first - tickMs).coerceAtLeast(4L)
+                                workerHandler.postDelayed(deliverDelayedRunnable, waitMs)
+                            }
+                            logThrottled(state, metrics, effectiveDelayMs)
                         }
                     },
                     targetRate,
@@ -344,7 +403,6 @@ class AudioVisualizerRepositoryImpl @Inject constructor(
 
         val status = runCatching { vis.getMeasurementPeakRms(peakRms) }.getOrDefault(Visualizer.ERROR)
         if (status != Visualizer.SUCCESS) {
-            // Only use fallback gain if real non-zero FFT bins arrived; otherwise flag broken HAL sub-effect
             val fallbackGain = if (hasFftEnergy) 0.55f else 0f
             return LoudnessMetrics(
                 measurementValid = false,
@@ -375,14 +433,19 @@ class AudioVisualizerRepositoryImpl @Inject constructor(
         )
     }
 
+    private fun resolveActiveOutputDeviceType(): Int =
+        runCatching {
+            audioManager.getAudioDevicesForAttributes(MUSIC_ATTRIBUTES).firstOrNull()?.type
+        }.getOrNull() ?: AudioDeviceInfo.TYPE_BUILTIN_SPEAKER
+
+    private fun isBluetoothDeviceType(deviceType: Int): Boolean =
+        deviceType == AudioDeviceInfo.TYPE_BLUETOOTH_A2DP ||
+            deviceType == AudioDeviceInfo.TYPE_BLE_HEADSET ||
+            deviceType == AudioDeviceInfo.TYPE_BLE_SPEAKER ||
+            deviceType == AudioDeviceInfo.TYPE_BLE_BROADCAST
+
     private fun resolveCurrentMusicVolumeDb(curVol: Int): Float {
-        val activeDeviceType = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            runCatching {
-                audioManager.getAudioDevicesForAttributes(MUSIC_ATTRIBUTES).firstOrNull()?.type
-            }.getOrNull()
-        } else {
-            null
-        } ?: AudioDeviceInfo.TYPE_BUILTIN_SPEAKER
+        val activeDeviceType = resolveActiveOutputDeviceType()
 
         val hwDb = runCatching {
             audioManager.getStreamVolumeDb(AudioManager.STREAM_MUSIC, curVol, activeDeviceType)
@@ -397,7 +460,7 @@ class AudioVisualizerRepositoryImpl @Inject constructor(
         return 20f * log10(ratio)
     }
 
-    private fun logThrottled(state: AudioBeatState, metrics: LoudnessMetrics) {
+    private fun logThrottled(state: AudioBeatState, metrics: LoudnessMetrics, delayMs: Int) {
         val now = SystemClock.elapsedRealtime()
         if (now - lastLogElapsedMs >= 2000L) {
             lastLogElapsedMs = now
@@ -405,16 +468,18 @@ class AudioVisualizerRepositoryImpl @Inject constructor(
                 TAG,
                 String.format(
                     Locale.US,
-                    "rms=%dmB peak=%dmB volDb=%.1f srcDb=%.1f gain=%.2f crest=%.2f bass=%.2f energy=%.2f pulse=%.2f",
+                    "rms=%dmB peak=%dmB volDb=%.1f srcDb=%.1f gain=%.2f bass=%.2f energy=%.2f pulse=%.2f mood=%.2f hitSeq=%d delayMs=%d",
                     peakRms.mRms,
                     peakRms.mPeak,
                     metrics.volDb,
                     metrics.srcDb,
                     metrics.gain,
-                    metrics.crestFactor,
                     state.bass,
                     state.energy,
                     state.beatPulse,
+                    state.moodIntensity,
+                    state.beatHitSeq,
+                    delayMs,
                 ),
             )
         }
@@ -429,6 +494,7 @@ class AudioVisualizerRepositoryImpl @Inject constructor(
             runCatching { current.release() }
         }
         if (clearState) {
+            clearDelayedQueueOnWorker()
             analyzer.reset()
             _beatState.value = AudioBeatState.Silent
         }
@@ -455,6 +521,9 @@ class AudioVisualizerRepositoryImpl @Inject constructor(
         const val DEAD_SIGNAL_THRESHOLD_MS = 750L
         const val INVALID_FRAME_RECOVERY_COUNT = 3
         const val FAST_REATTACH_COOLDOWN_MS = 320L
+        const val DEFAULT_BLUETOOTH_SYNC_DELAY_MS = 130
+        const val MAX_BLUETOOTH_SYNC_DELAY_MS = 300
+        const val MAX_DELAY_QUEUE_SIZE = 24
         val MUSIC_ATTRIBUTES: AudioAttributes = AudioAttributes.Builder()
             .setUsage(AudioAttributes.USAGE_MEDIA)
             .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)

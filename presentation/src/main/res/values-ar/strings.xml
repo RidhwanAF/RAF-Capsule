@@ -289,4 +289,25 @@
     <string name="msg_xiaomi_popup_bg_desc">فعّل عرض النوافذ المنبثقة أثناء التشغيل في الخلفية من الأذونات الأخرى.</string>
     <string name="label_audio_visualizer_permission">مُصوّر الوسائط المتفاعل مع الإيقاع (الصوت)</string>
     <string name="msg_audio_visualizer_permission_desc">يقرأ طيف FFT لصوت النظام عبر Android Visualizer لتنبض رسوم المشغّل الموسّع مع الإيقاع.</string>
+    <string name="label_enable_wavy_media_seekbar">شريط تقدم وسائط متموج</string>
+    <string name="label_bt_audio_sync_offset">تعويض تأخير صوت البلوتوث</string>
+    <string name="label_bt_audio_sync_auto">تلقائي (130 مللي ثانية BT)</string>
+    <string name="label_throttle_shaders_battery_saver">إيقاف التظليلات عند توفير البطارية</string>
+    <string name="label_muted_notification_apps">التطبيقات المكتومة الإشعارات</string>
+    <string name="msg_muted_notification_apps_none">لا يوجد تطبيقات مكتومة</string>
+    <plurals name="msg_muted_notification_apps_count">
+        <item quantity="zero">لا توجد تطبيقات مكتومة</item>
+        <item quantity="one">تطبيق واحد مكتوم (%1$d)</item>
+        <item quantity="two">تطبيقان مكتومان (%1$d)</item>
+        <item quantity="few">%1$d تطبيقات مكتومة</item>
+        <item quantity="many">%1$d تطبيقاً مكتوماً</item>
+        <item quantity="other">%1$d تطبيق مكتوم</item>
+    </plurals>
+    <string name="title_muted_notification_apps_dialog">كتم إشعارات التطبيقات</string>
+    <string name="action_done">تم</string>
+    <string name="label_sim_audio_mood">إيقاع الصوت التجريبي</string>
+    <string name="label_sim_mood_off">إيقاف</string>
+    <string name="label_sim_mood_calm">هادئ</string>
+    <string name="label_sim_mood_vocal">صوتي</string>
+    <string name="label_sim_mood_edm">EDM</string>
 </resources>

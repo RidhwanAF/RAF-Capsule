@@ -279,4 +279,20 @@
     <string name="msg_xiaomi_popup_bg_desc">Aktifkan Tampilkan jendela pop-up saat berjalan di latar belakang di Perizinan Lainnya.</string>
     <string name="label_audio_visualizer_permission">Visualizer Media Mengikuti Beat (Audio)</string>
     <string name="msg_audio_visualizer_permission_desc">Membaca FFT audio global via Android Visualizer agar animasi pemutar media berdenyut mengikuti beat.</string>
+    <string name="label_enable_wavy_media_seekbar">Seekbar Media Bergelombang</string>
+    <string name="label_bt_audio_sync_offset">Offset Sinkronisasi Audio Bluetooth</string>
+    <string name="label_bt_audio_sync_auto">Otomatis (130 ms BT)</string>
+    <string name="label_throttle_shaders_battery_saver">Jeda Shader saat Penghemat Baterai</string>
+    <string name="label_muted_notification_apps">Aplikasi Notifikasi Dibisukan</string>
+    <string name="msg_muted_notification_apps_none">Tidak ada yang dibisukan</string>
+    <plurals name="msg_muted_notification_apps_count">
+        <item quantity="other">%1$d aplikasi dibisukan</item>
+    </plurals>
+    <string name="title_muted_notification_apps_dialog">Bisukan Notifikasi Aplikasi</string>
+    <string name="action_done">Selesai</string>
+    <string name="label_sim_audio_mood">Suasana Beat Audio</string>
+    <string name="label_sim_mood_off">Mati</string>
+    <string name="label_sim_mood_calm">Tenang</string>
+    <string name="label_sim_mood_vocal">Vokal</string>
+    <string name="label_sim_mood_edm">EDM</string>
 </resources>

@@ -18,7 +18,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import com.raf.capsuleos.domain.model.AudioBeatState
 import com.raf.capsuleos.domain.model.AudioStreamType
 import com.raf.capsuleos.domain.model.CameraAnchorPosition
 import com.raf.capsuleos.domain.model.CapsuleContent
@@ -28,12 +27,11 @@ import com.raf.capsuleos.domain.model.LandscapeCameraSide
 import com.raf.capsuleos.domain.model.MediaAnimationColorMode
 import com.raf.capsuleos.domain.model.RingerModeState
 import com.raf.capsuleos.domain.model.SystemStatusKind
+import com.raf.capsuleos.presentation.capsule.ui.CapsuleBeatEnvelopeState
 
 /**
  * Dispatches State 3 full-expanded content to the matching interactive control card with pure
- * crossfade + [SharedTransitionScope] morphing (e.g. Now Brief's Flashlight icon & label flying
- * seamlessly into the dedicated Flashlight square box without fighting scale transforms) and a
- * unified [State3CameraFlankBar] utilizing the space beside the camera in both portrait & landscape.
+ * crossfade + [SharedTransitionScope] morphing and a unified [State3CameraFlankBar].
  */
 @Composable
 fun State3ExpandedCard(
@@ -41,6 +39,8 @@ fun State3ExpandedCard(
     content: CapsuleContent,
     mediaSessions: List<CapsuleContent.Media> = emptyList(),
     selectedMediaIndex: Int = 0,
+    activeNotifications: List<CapsuleContent.NotificationAlert> = emptyList(),
+    selectedNotificationIndex: Int = 0,
     leftSatellite: CapsuleContent.LeftSatelliteItem? = null,
     isExpandedFromSatellite: Boolean = false,
     swipeDirection: Int = 1,
@@ -53,17 +53,18 @@ fun State3ExpandedCard(
         ExpandedMediaGlowEffect.ALBUM_ART_RING,
     ),
     mediaAnimationColorMode: MediaAnimationColorMode = MediaAnimationColorMode.ALBUM_COLOR,
+    enableWavySeekbar: Boolean = true,
     topClearanceDp: Float,
     isLandscape: Boolean = false,
     contentPaddingDp: Float = 18f,
-    timeSeconds: Float,
-    audioBeatState: AudioBeatState = AudioBeatState.Silent,
+    beatEnvelope: CapsuleBeatEnvelopeState,
     interactionsEnabled: Boolean = true,
     showMediaBackdrop: Boolean = true,
     enableAlbumSharedTransition: Boolean = true,
     sharedTransitionScope: SharedTransitionScope,
     animatedVisibilityScope: AnimatedVisibilityScope,
     onUserInteraction: () -> Unit,
+    onSelectNotification: (Int) -> Unit = {},
     onOpenNotification: (CapsuleContent.NotificationAlert) -> Unit,
     onTriggerNotificationAction: (CapsuleContent.NotificationAlert, Int, String?) -> Unit,
     onDismissNotification: (CapsuleContent.NotificationAlert) -> Unit,
@@ -110,6 +111,7 @@ fun State3ExpandedCard(
     val hasPageDots = hasState3PageDots(
         content = content,
         mediaSessions = mediaSessions,
+        activeNotifications = activeNotifications,
         leftSatellite = leftSatellite,
         isExpandedFromSatellite = isExpandedFromSatellite,
     )
@@ -167,14 +169,14 @@ fun State3ExpandedCard(
                     selectedMediaIndex = selectedMediaIndex,
                     expandedMediaGlowEffects = expandedMediaGlowEffects,
                     mediaAnimationColorMode = mediaAnimationColorMode,
+                    enableWavySeekbar = enableWavySeekbar,
                     topClearanceDp = effectiveTopClearanceDp,
                     startClearanceDp = cardStartClearDp,
                     endClearanceDp = cardEndClearDp,
                     bottomDotsClearanceDp = portraitBottomDotsDp,
                     isLandscape = isLandscape,
                     contentPaddingDp = contentPaddingDp,
-                    timeSeconds = timeSeconds,
-                    audioBeatState = audioBeatState,
+                    beatEnvelope = beatEnvelope,
                     interactionsEnabled = interactionsEnabled,
                     showBackdrop = showMediaBackdrop,
                     enableAlbumSharedTransition = enableAlbumSharedTransition,
@@ -192,11 +194,14 @@ fun State3ExpandedCard(
                 )
                 is CapsuleContent.NotificationAlert -> NotificationExpandedContent(
                     notification = active,
+                    notifications = activeNotifications,
+                    selectedNotificationIndex = selectedNotificationIndex,
                     topClearanceDp = effectiveTopClearanceDp,
                     contentPaddingDp = contentPaddingDp,
                     sharedTransitionScope = sharedTransitionScope,
                     animatedVisibilityScope = animatedVisibilityScope,
                     onUserInteraction = onUserInteraction,
+                    onSelectNotification = { index -> if (interactionsEnabled) onSelectNotification(index) },
                     onOpenNotification = { if (interactionsEnabled) onOpenNotification(active) },
                     onTriggerAction = { actionId, replyText ->
                         if (interactionsEnabled) onTriggerNotificationAction(active, actionId, replyText)
@@ -366,6 +371,8 @@ fun State3ExpandedCard(
             content = content,
             mediaSessions = mediaSessions,
             selectedMediaIndex = selectedMediaIndex,
+            activeNotifications = activeNotifications,
+            selectedNotificationIndex = selectedNotificationIndex,
             leftSatellite = leftSatellite,
             isExpandedFromSatellite = isExpandedFromSatellite,
             isLandscape = isLandscape,

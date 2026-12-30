@@ -283,4 +283,22 @@
     <string name="msg_xiaomi_popup_bg_desc">Ative Exibir janelas pop-up em segundo plano em Outras permissões.</string>
     <string name="label_audio_visualizer_permission">Visualizador de mídia no ritmo (Áudio)</string>
     <string name="msg_audio_visualizer_permission_desc">Lê o espectro FFT do áudio global via Android Visualizer para que as animações pulsem no ritmo.</string>
+    <string name="label_enable_wavy_media_seekbar">Barra de mídia ondulada</string>
+    <string name="label_bt_audio_sync_offset">Compensação de áudio Bluetooth</string>
+    <string name="label_bt_audio_sync_auto">Auto (130 ms BT)</string>
+    <string name="label_throttle_shaders_battery_saver">Pausar shaders na Economia de bateria</string>
+    <string name="label_muted_notification_apps">Apps com notificações silenciadas</string>
+    <string name="msg_muted_notification_apps_none">Nenhum silenciado</string>
+    <plurals name="msg_muted_notification_apps_count">
+        <item quantity="one">%1$d app silenciado</item>
+        <item quantity="many">%1$d apps silenciados</item>
+        <item quantity="other">%1$d apps silenciados</item>
+    </plurals>
+    <string name="title_muted_notification_apps_dialog">Silenciar notificações de apps</string>
+    <string name="action_done">Concluído</string>
+    <string name="label_sim_audio_mood">Clima da batida de áudio</string>
+    <string name="label_sim_mood_off">Desl.</string>
+    <string name="label_sim_mood_calm">Calmo</string>
+    <string name="label_sim_mood_vocal">Vocal</string>
+    <string name="label_sim_mood_edm">EDM</string>
 </resources>

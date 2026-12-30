@@ -37,6 +37,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.graphics.shapes.Morph
+import com.raf.capsuleos.presentation.shader.rememberGeminiSparkleRipple
 
 /**
  * Convenience Material 3 Expressive press-morphing [ButtonShapes] factory transitioning smoothly
@@ -66,8 +67,8 @@ fun capsuleExpressiveIconButtonShapes(
 
 /**
  * Lightweight M3 Expressive clickable surface for compact capsule tiles and pills that spring-morphs
- * corner geometry ([restCornerDp] -> [pressedCornerDp]) and scale on press without enforcing chunky
- * full-screen touch-target padding inside tight camera overlays.
+ * corner geometry ([restCornerDp] -> [pressedCornerDp]), scales slightly on press, and blooms an
+ * AGSL Gemini sparkle touch ripple from the finger contact point.
  */
 @Composable
 fun CapsuleExpressiveSurface(
@@ -79,10 +80,12 @@ fun CapsuleExpressiveSurface(
     pressedScale: Float = 0.95f,
     backgroundColor: Color = Color.Transparent,
     border: BorderStroke? = null,
+    rippleColor: Color = Color.White,
     contentAlignment: Alignment = Alignment.Center,
     content: @Composable BoxScope.() -> Unit,
 ) {
     val interactionSource = remember { MutableInteractionSource() }
+    val sparkleRipple = rememberGeminiSparkleRipple(color = rippleColor, bounded = true)
     val isPressed by interactionSource.collectIsPressedAsState()
     val pressProgress by animateFloatAsState(
         targetValue = if (isPressed && enabled) 1f else 0f,
@@ -106,7 +109,7 @@ fun CapsuleExpressiveSurface(
             .clickable(
                 enabled = enabled,
                 interactionSource = interactionSource,
-                indication = null,
+                indication = sparkleRipple,
                 onClick = onClick,
             ),
         content = content,
