@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -25,6 +26,8 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -74,23 +77,27 @@ import androidx.compose.ui.viewinterop.AndroidView
 import com.raf.capsuleos.domain.model.CapsuleContent
 import com.raf.capsuleos.presentation.R
 import com.raf.capsuleos.presentation.common.CapsuleExpressiveSurface
+import com.raf.capsuleos.presentation.common.rememberCachedImageBitmap
 import com.raf.capsuleos.presentation.common.rememberCapsuleHaptics
 import kotlinx.coroutines.flow.drop
 import java.nio.ByteBuffer
 
 /**
- * State 3 expanded notification card displaying shared icon & title, body text,
- * quick Reply (with inline `RemoteInput` field), extracted app actions, Open, and Dismiss.
+ * State 3 expanded notification card displaying shared icon & title, optional stacked notification
+ * app switcher, body text, inline `RemoteInput` reply, extracted app actions, Open, and Dismiss.
  */
 @Composable
 fun NotificationExpandedContent(
     modifier: Modifier = Modifier,
     notification: CapsuleContent.NotificationAlert,
+    notifications: List<CapsuleContent.NotificationAlert> = emptyList(),
+    selectedNotificationIndex: Int = 0,
     topClearanceDp: Float,
     contentPaddingDp: Float = 18f,
     sharedTransitionScope: SharedTransitionScope,
     animatedVisibilityScope: AnimatedVisibilityScope,
     onUserInteraction: () -> Unit,
+    onSelectNotification: (Int) -> Unit = {},
     onOpenNotification: () -> Unit,
     onTriggerAction: (actionId: Int, replyText: String?) -> Unit,
     onDismissNotification: () -> Unit,
@@ -98,11 +105,7 @@ fun NotificationExpandedContent(
 ) {
     val haptics = rememberCapsuleHaptics()
     val primary = MaterialTheme.colorScheme.primary
-    val iconBitmap = remember(notification.iconBytes) {
-        notification.iconBytes?.let { bytes ->
-            BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.asImageBitmap()
-        }
-    }
+    val iconBitmap = rememberCachedImageBitmap(notification.iconBytes)
 
     var replyingAction by remember(notification.key) {
         mutableStateOf<CapsuleContent.NotificationActionItem?>(null)
@@ -163,7 +166,9 @@ fun NotificationExpandedContent(
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .capsuleEnterReveal(tier = 0),
             ) {
                 Box(
                     contentAlignment = Alignment.Center,
@@ -213,6 +218,83 @@ fun NotificationExpandedContent(
                 }
             }
 
+            if (notifications.size > 1) {
+                LazyRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    contentPadding = PaddingValues(top = 8.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .capsuleEnterReveal(tier = 0),
+                ) {
+                    itemsIndexed(
+                        items = notifications,
+                        key = { _, item -> item.key },
+                    ) { index, item ->
+                        val isSelected = index == selectedNotificationIndex || item.key == notification.key
+                        val badgeBitmap = rememberCachedImageBitmap(item.iconBytes)
+                        CapsuleExpressiveSurface(
+                            onClick = {
+                                haptics.tick()
+                                onUserInteraction()
+                                onSelectNotification(index)
+                            },
+                            restCornerDp = 16f,
+                            pressedCornerDp = 9f,
+                            backgroundColor = if (isSelected) {
+                                primary.copy(alpha = 0.26f)
+                            } else {
+                                Color.White.copy(alpha = 0.09f)
+                            },
+                            modifier = Modifier
+                                .height(28.dp)
+                                .then(
+                                    if (isSelected) {
+                                        Modifier.border(
+                                            width = 1.dp,
+                                            color = primary.copy(alpha = 0.72f),
+                                            shape = RoundedCornerShape(16.dp),
+                                        )
+                                    } else {
+                                        Modifier
+                                    },
+                                ),
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(5.dp),
+                                modifier = Modifier.padding(horizontal = 8.dp),
+                            ) {
+                                if (badgeBitmap != null) {
+                                    Image(
+                                        bitmap = badgeBitmap,
+                                        contentDescription = item.appName,
+                                        contentScale = ContentScale.Crop,
+                                        modifier = Modifier
+                                            .size(16.dp)
+                                            .clip(CircleShape),
+                                    )
+                                } else {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Notifications,
+                                        contentDescription = item.appName,
+                                        tint = if (isSelected) primary else Color.White.copy(alpha = 0.72f),
+                                        modifier = Modifier.size(14.dp),
+                                    )
+                                }
+                                Text(
+                                    text = item.appName,
+                                    color = if (isSelected) Color.White else Color.White.copy(alpha = 0.74f),
+                                    fontSize = 11.sp,
+                                    fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
             if (notification.text.isNotBlank() || notification.attachmentImageBytes != null) {
                 val bodyScrollState = rememberScrollState()
                 val bodyContainerShape = RoundedCornerShape(16.dp)
@@ -235,6 +317,7 @@ fun NotificationExpandedContent(
                         .fillMaxWidth()
                         .weight(1f)
                         .padding(top = 10.dp, bottom = 10.dp)
+                        .capsuleEnterReveal(tier = 1)
                         .clip(bodyContainerShape)
                         .background(Color.White.copy(alpha = 0.08f))
                         .border(
@@ -280,6 +363,7 @@ fun NotificationExpandedContent(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     modifier = Modifier
                         .fillMaxWidth()
+                        .capsuleEnterReveal(tier = 2)
                         .clip(RoundedCornerShape(18.dp))
                         .background(Color.White.copy(alpha = 0.12f))
                         .padding(horizontal = 12.dp, vertical = 6.dp),
@@ -367,6 +451,7 @@ fun NotificationExpandedContent(
                         haptics.click()
                         onDismissNotification()
                     },
+                    modifier = Modifier.capsuleEnterReveal(tier = 2),
                 )
             }
         }

@@ -1,0 +1,118 @@
+name: Build APK
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android SDK 37.2 and Build-Tools 37.0.0
+        run: |
+          yes | sdkmanager --licenses > /dev/null || true
+          sdkmanager "platforms;android-37.2" "build-tools;37.0.0"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Read app versionName
+        id: meta
+        run: |
+          VERSION_NAME=$(grep -E 'versionName\s*=' app/build.gradle.kts | head -n 1 | sed -E 's/.*"([^"]+)".*/\1/')
+          echo "version_name=$VERSION_NAME" >> "$GITHUB_OUTPUT"
+          echo "Detected versionName: $VERSION_NAME"
+
+      - name: Run domain tests and lintDebug
+        run: ./gradlew :domain:test lintDebug --stacktrace
+
+      - name: Build Debug APK
+        run: |
+          ./gradlew assembleDebug --stacktrace
+          mkdir -p build-artifacts
+          cp app/build/outputs/apk/debug/app-debug.apk "build-artifacts/RAF-Capsule-v${{ steps.meta.outputs.version_name }}-debug.apk"
+
+      - name: Check release signing secrets
+        id: signing
+        if: github.event_name == 'push' || github.event_name == 'workflow_dispatch' || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository)
+        env:
+          KEYSTORE_B64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
+          STORE_PASS: ${{ secrets.RELEASE_STORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
+          KEY_PASS: ${{ secrets.RELEASE_KEY_PASSWORD }}
+        run: |
+          if [ -n "$KEYSTORE_B64" ] && [ -n "$STORE_PASS" ] && [ -n "$KEY_ALIAS" ] && [ -n "$KEY_PASS" ]; then
+            echo "has_signing=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "has_signing=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Decode keystore and build signed Release APK
+        if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch' || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository)) && steps.signing.outputs.has_signing == 'true'
+        env:
+          RELEASE_KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
+          RELEASE_STORE_PASSWORD: ${{ secrets.RELEASE_STORE_PASSWORD }}
+          RELEASE_KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
+          RELEASE_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
+        run: |
+          KEYSTORE_PATH="$RUNNER_TEMP/release.keystore"
+          printf '%s' "$RELEASE_KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE_PATH"
+          RELEASE_STORE_FILE="$KEYSTORE_PATH" ./gradlew assembleRelease --stacktrace
+          cp app/build/outputs/apk/release/app-release.apk "build-artifacts/RAF-Capsule-v${{ steps.meta.outputs.version_name }}-release.apk"
+
+      - name: Clean up temporary keystore
+        if: always()
+        run: rm -f "$RUNNER_TEMP/release.keystore"
+
+      - name: Notice when signing secrets are missing
+        if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch' || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository)) && steps.signing.outputs.has_signing != 'true'
+        run: |
+          echo "::notice::Release signing secrets are not configured yet; uploaded debug APK artifact only."
+
+      - name: Upload APK artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: RAF-Capsule-v${{ steps.meta.outputs.version_name }}-apks
+          path: build-artifacts/*.apk
+          retention-days: 30
+
+      - name: Publish GitHub Release
+        if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && steps.signing.outputs.has_signing == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VERSION_NAME: ${{ steps.meta.outputs.version_name }}
+        run: |
+          TAG="v${VERSION_NAME}"
+          RELEASE_APK="build-artifacts/RAF-Capsule-v${VERSION_NAME}-release.apk"
+          DEBUG_APK="build-artifacts/RAF-Capsule-v${VERSION_NAME}-debug.apk"
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            gh release upload "$TAG" "$RELEASE_APK" "$DEBUG_APK" --clobber
+          else
+            gh release create "$TAG" "$RELEASE_APK" "$DEBUG_APK" \
+              --title "RAF Capsule OS $TAG" \
+              --generate-notes
+          fi

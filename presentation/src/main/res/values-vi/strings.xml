@@ -279,4 +279,20 @@
     <string name="msg_xiaomi_popup_bg_desc">Bật Hiển thị cửa sổ bật lên khi chạy trong nền ở mục Quyền khác.</string>
     <string name="label_audio_visualizer_permission">Trình trực quan media theo nhịp (Âm thanh)</string>
     <string name="msg_audio_visualizer_permission_desc">Đọc phổ FFT âm thanh toàn hệ thống qua Android Visualizer để hoạt ảnh media nhấp nháy theo nhịp.</string>
+    <string name="label_enable_wavy_media_seekbar">Thanh tua nhạc dạng sóng</string>
+    <string name="label_bt_audio_sync_offset">Độ trễ đồng bộ âm thanh Bluetooth</string>
+    <string name="label_bt_audio_sync_auto">Tự động (130 ms BT)</string>
+    <string name="label_throttle_shaders_battery_saver">Tạm dừng shader khi Tiết kiệm pin</string>
+    <string name="label_muted_notification_apps">Ứng dụng đã tắt thông báo</string>
+    <string name="msg_muted_notification_apps_none">Chưa tắt ứng dụng nào</string>
+    <plurals name="msg_muted_notification_apps_count">
+        <item quantity="other">Đã tắt %1$d ứng dụng</item>
+    </plurals>
+    <string name="title_muted_notification_apps_dialog">Tắt thông báo ứng dụng</string>
+    <string name="action_done">Xong</string>
+    <string name="label_sim_audio_mood">Nhịp điệu âm thanh</string>
+    <string name="label_sim_mood_off">Tắt</string>
+    <string name="label_sim_mood_calm">Êm dịu</string>
+    <string name="label_sim_mood_vocal">Giọng hát</string>
+    <string name="label_sim_mood_edm">EDM</string>
 </resources>

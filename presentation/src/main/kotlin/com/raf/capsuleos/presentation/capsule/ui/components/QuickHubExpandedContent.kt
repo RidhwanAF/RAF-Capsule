@@ -332,6 +332,7 @@ fun QuickHubExpandedContent(
                 verticalArrangement = Arrangement.spacedBy(8.dp),
                 modifier = Modifier
                     .fillMaxWidth()
+                    .capsuleEnterReveal(tier = 0)
                     .clip(RoundedCornerShape(18.dp))
                     .background(Color.White.copy(alpha = 0.08f))
                     .padding(horizontal = 12.dp, vertical = 10.dp),
@@ -475,7 +476,9 @@ fun QuickHubExpandedContent(
             // 2. Single-Column Full-Width Quick Actions (Flashlight + Lock Screen)
             Column(
                 verticalArrangement = Arrangement.spacedBy(8.dp),
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .capsuleEnterReveal(tier = 1),
             ) {
                 CapsuleExpressiveSurface(
                     onClick = {
@@ -605,6 +608,7 @@ fun QuickHubExpandedContent(
                 verticalArrangement = Arrangement.spacedBy(10.dp),
                 modifier = Modifier
                     .fillMaxWidth()
+                    .capsuleEnterReveal(tier = 2)
                     .clip(RoundedCornerShape(18.dp))
                     .background(Color.White.copy(alpha = 0.07f))
                     .padding(horizontal = 12.dp, vertical = 10.dp),
@@ -629,7 +633,9 @@ fun QuickHubExpandedContent(
             Row(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .capsuleEnterReveal(tier = 0),
             ) {
                 Box(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
                     AtAGlanceSummaryRow(
@@ -679,7 +685,9 @@ fun QuickHubExpandedContent(
             Row(
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .capsuleEnterReveal(tier = 1),
             ) {
                 CapsuleExpressiveSurface(
                     onClick = {
@@ -791,8 +799,12 @@ fun QuickHubExpandedContent(
                 }
             }
 
-            volumeRowContent()
-            brightnessRowContent()
+            Box(modifier = Modifier.capsuleEnterReveal(tier = 2)) {
+                volumeRowContent()
+            }
+            Box(modifier = Modifier.capsuleEnterReveal(tier = 2)) {
+                brightnessRowContent()
+            }
         }
     }
 }

@@ -54,6 +54,7 @@ fun SimulationScreen(
         onSelectPreviewPosition = { pos ->
             viewModel.updateSandboxPreferences { it.copy(cameraPosition = pos) }
         },
+        onSelectAudioMood = viewModel::setAudioMood,
         onTogglePlayPause = viewModel::toggleMediaPlaying,
         onSkipNext = { key -> viewModel.skipTrack(1, key) },
         onSkipPrevious = { key -> viewModel.skipTrack(-1, key) },

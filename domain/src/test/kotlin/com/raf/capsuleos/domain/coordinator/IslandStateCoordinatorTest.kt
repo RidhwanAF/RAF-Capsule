@@ -1912,6 +1912,124 @@ class IslandStateCoordinatorTest {
             assertEquals(CapsuleContent.Idle, coordinator.uiState.value.content)
         }
 
+    @Test
+    fun `given multiple notifications posted, when expanded and selected or removed, then switches cleanly and advances without collapsing`() =
+        testScope.runTest {
+            val coordinator = createCoordinator()
+            val n1 = CapsuleContent.NotificationAlert(
+                key = "n1",
+                packageName = "com.app.one",
+                appName = "One",
+                title = "First",
+                text = "Body 1",
+                iconBytes = null,
+                timestampMs = 100L,
+            )
+            val n2 = CapsuleContent.NotificationAlert(
+                key = "n2",
+                packageName = "com.app.two",
+                appName = "Two",
+                title = "Second",
+                text = "Body 2",
+                iconBytes = null,
+                timestampMs = 200L,
+            )
+
+            coordinator.onEvent(CapsuleEvent.NotificationPosted(n1))
+            runCurrent()
+            advanceTimeBy(100.milliseconds)
+            coordinator.onEvent(CapsuleEvent.NotificationPosted(n2))
+            runCurrent()
+
+            assertEquals(listOf(n2, n1), coordinator.uiState.value.activeNotifications)
+
+            coordinator.onEvent(CapsuleEvent.TapCapsule)
+            runCurrent()
+            assertEquals(CapsuleVisualState.STATE3_FULL_EXPANDED, coordinator.uiState.value.visualState)
+            assertEquals(0, coordinator.uiState.value.selectedNotificationIndex)
+            assertEquals(n2, coordinator.uiState.value.content)
+
+            coordinator.onEvent(CapsuleEvent.SelectNotification(1))
+            runCurrent()
+            assertEquals(1, coordinator.uiState.value.selectedNotificationIndex)
+            assertEquals(n1, coordinator.uiState.value.content)
+
+            coordinator.onEvent(CapsuleEvent.NotificationRemoved("n1"))
+            runCurrent()
+            assertEquals(CapsuleVisualState.STATE3_FULL_EXPANDED, coordinator.uiState.value.visualState)
+            assertEquals(listOf(n2), coordinator.uiState.value.activeNotifications)
+            assertEquals(n2, coordinator.uiState.value.content)
+        }
+
+    @Test
+    fun `given muted notification packages, when posted or updated, then ignores new muted items and prunes existing ones`() =
+        testScope.runTest {
+            val coordinator = createCoordinator()
+            val allowed = CapsuleContent.NotificationAlert(
+                key = "allowed_1",
+                packageName = "com.chat.allowed",
+                appName = "Allowed",
+                title = "Hi",
+                text = "Hello",
+                iconBytes = null,
+                timestampMs = 100L,
+            )
+            val noisy = CapsuleContent.NotificationAlert(
+                key = "noisy_1",
+                packageName = "com.promo.noisy",
+                appName = "Noisy",
+                title = "Sale",
+                text = "Buy now",
+                iconBytes = null,
+                timestampMs = 200L,
+            )
+
+            coordinator.onEvent(CapsuleEvent.NotificationPosted(allowed))
+            coordinator.onEvent(CapsuleEvent.NotificationPosted(noisy))
+            runCurrent()
+            assertEquals(2, coordinator.uiState.value.activeNotifications.size)
+
+            coordinator.updatePreferences(CapsulePreferences(mutedNotificationPackages = setOf("com.promo.noisy")))
+            runCurrent()
+            assertEquals(listOf(allowed), coordinator.uiState.value.activeNotifications)
+
+            val noisyLater = noisy.copy(key = "noisy_2", timestampMs = 300L)
+            coordinator.onEvent(CapsuleEvent.NotificationPosted(noisyLater))
+            runCurrent()
+            assertEquals(listOf(allowed), coordinator.uiState.value.activeNotifications)
+        }
+
+    @Test
+    fun `given system battery saver status event, when toggled, then updates isBatterySaverActive`() =
+        testScope.runTest {
+            val coordinator = createCoordinator()
+            assertFalse(coordinator.uiState.value.isBatterySaverActive)
+
+            coordinator.onEvent(
+                CapsuleEvent.SystemStatusUpdated(
+                    status = CapsuleContent.SystemStatus(
+                        kind = SystemStatusKind.BATTERY_SAVER,
+                        isActive = true,
+                        detailLabel = "On",
+                    ),
+                ),
+            )
+            runCurrent()
+            assertTrue(coordinator.uiState.value.isBatterySaverActive)
+
+            coordinator.onEvent(
+                CapsuleEvent.SystemStatusUpdated(
+                    status = CapsuleContent.SystemStatus(
+                        kind = SystemStatusKind.BATTERY_SAVER,
+                        isActive = false,
+                        detailLabel = "Off",
+                    ),
+                ),
+            )
+            runCurrent()
+            assertFalse(coordinator.uiState.value.isBatterySaverActive)
+        }
+
     private fun sampleMedia(): CapsuleContent.Media =
         CapsuleContent.Media(
             packageName = "com.spotify.music",

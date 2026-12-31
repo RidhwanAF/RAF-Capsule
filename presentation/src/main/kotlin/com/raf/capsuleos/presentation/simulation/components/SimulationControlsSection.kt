@@ -15,6 +15,9 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -23,11 +26,13 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.raf.capsuleos.domain.model.CameraAnchorPosition
 import com.raf.capsuleos.presentation.R
 import com.raf.capsuleos.presentation.common.CapsuleExpressiveSurface
 import com.raf.capsuleos.presentation.common.capsuleExpressiveButtonShapes
+import com.raf.capsuleos.presentation.simulation.SimulationAudioMood
 import com.raf.capsuleos.presentation.simulation.SimulationUiState
 
 /**
@@ -53,6 +58,7 @@ fun SimulationControlsSection(
     onTriggerUnlock: () -> Unit,
     onResetRing: () -> Unit,
     onSelectPreviewPosition: (CameraAnchorPosition) -> Unit,
+    onSelectAudioMood: (SimulationAudioMood) -> Unit = {},
 ) {
     val haptics = LocalHapticFeedback.current
     val currentPos = uiState.capsuleUiState.preferences.cameraPosition
@@ -320,6 +326,40 @@ fun SimulationControlsSection(
                                 },
                             )
                         }
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(6.dp))
+
+                Text(
+                    text = stringResource(R.string.label_sim_audio_mood),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+
+                val moodOptions = listOf(
+                    SimulationAudioMood.OFF to stringResource(R.string.label_sim_mood_off),
+                    SimulationAudioMood.CALM_LOFI to stringResource(R.string.label_sim_mood_calm),
+                    SimulationAudioMood.ACOUSTIC_VOCAL to stringResource(R.string.label_sim_mood_vocal),
+                    SimulationAudioMood.HEAVY_EDM to stringResource(R.string.label_sim_mood_edm),
+                )
+                SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+                    moodOptions.forEachIndexed { index, (mood, label) ->
+                        SegmentedButton(
+                            selected = uiState.audioMood == mood,
+                            onClick = {
+                                haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                                onSelectAudioMood(mood)
+                            },
+                            shape = SegmentedButtonDefaults.itemShape(index = index, count = moodOptions.size),
+                            label = {
+                                Text(
+                                    text = label,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            },
+                        )
                     }
                 }
             }

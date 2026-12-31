@@ -28,4 +28,14 @@ interface AudioVisualizerRepository {
      * OEM Audio HAL migrated output mixer handles (`ioHandle`).
      */
     fun notifyMediaTransportHint() = Unit
+
+    /**
+     * Configures Bluetooth A2DP/BLE audio-to-visual sync compensation delay in milliseconds.
+     *
+     * @param bluetoothDelayMs Custom delay in ms (`0` = automatic when [autoBluetoothDelay] is true,
+     *   `1..300` = explicit override).
+     * @param autoBluetoothDelay When true and [bluetoothDelayMs] is `0`, applies a default delay
+     *   while routing media to Bluetooth audio outputs.
+     */
+    fun setAudioSyncConfig(bluetoothDelayMs: Int, autoBluetoothDelay: Boolean = true) = Unit
 }

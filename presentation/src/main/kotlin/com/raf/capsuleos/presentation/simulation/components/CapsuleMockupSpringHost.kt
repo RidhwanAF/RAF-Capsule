@@ -11,6 +11,10 @@ import com.raf.capsuleos.domain.model.CapsuleContent
 import com.raf.capsuleos.domain.model.CapsuleEvent
 import com.raf.capsuleos.domain.model.CapsuleUiState
 import com.raf.capsuleos.domain.model.CapsuleVisualState
+import com.raf.capsuleos.presentation.capsule.ui.CAPSULE_COLLAPSE_DAMPING
+import com.raf.capsuleos.presentation.capsule.ui.CAPSULE_COLLAPSE_STIFFNESS
+import com.raf.capsuleos.presentation.capsule.ui.CAPSULE_EXPAND_DAMPING
+import com.raf.capsuleos.presentation.capsule.ui.CAPSULE_EXPAND_STIFFNESS
 import com.raf.capsuleos.presentation.capsule.ui.CAPSULE_JIGGLE_DAMPING
 import com.raf.capsuleos.presentation.capsule.ui.CAPSULE_JIGGLE_DURATION_MS
 import com.raf.capsuleos.presentation.capsule.ui.CAPSULE_JIGGLE_STIFFNESS
@@ -64,6 +68,8 @@ internal class CapsuleMockupSpringHost(
     private var minClampWPx = 100f
     private var minClampHPx = 100f
     private var lastFrameNanos = 0L
+    private var activeMotionStiffness = CAPSULE_SPRING_STIFFNESS
+    private var activeMotionDamping = CAPSULE_SPRING_DAMPING
     private var isSpringLoopRunning = false
     private var jiggleUntilMs = 0L
     private var state3EnteredAtMs = if (initialState.visualState == CapsuleVisualState.STATE3_FULL_EXPANDED) {
@@ -170,6 +176,8 @@ internal class CapsuleMockupSpringHost(
             collapseStageJob = null
             forceCameraCircleStage = false
             suppressSatelliteStage = false
+            activeMotionStiffness = CAPSULE_EXPAND_STIFFNESS
+            activeMotionDamping = CAPSULE_EXPAND_DAMPING
             updateSpringTargets()
             return
         }
@@ -179,6 +187,8 @@ internal class CapsuleMockupSpringHost(
             collapseStageJob = null
             forceCameraCircleStage = false
             suppressSatelliteStage = false
+            activeMotionStiffness = CAPSULE_SPRING_STIFFNESS
+            activeMotionDamping = CAPSULE_SPRING_DAMPING
             return
         }
 
@@ -187,6 +197,8 @@ internal class CapsuleMockupSpringHost(
             collapseStageJob = null
             forceCameraCircleStage = false
             suppressSatelliteStage = false
+            activeMotionStiffness = CAPSULE_SPRING_STIFFNESS
+            activeMotionDamping = CAPSULE_SPRING_DAMPING
             snapSpringsTo(computePixelSpec(state, density))
             return
         }
@@ -196,11 +208,15 @@ internal class CapsuleMockupSpringHost(
             collapseStageJob = null
             forceCameraCircleStage = false
             suppressSatelliteStage = false
+            activeMotionStiffness = CAPSULE_COLLAPSE_STIFFNESS
+            activeMotionDamping = CAPSULE_COLLAPSE_DAMPING
             updateSpringTargets()
             return
         }
 
         if (wasState3) {
+            activeMotionStiffness = CAPSULE_COLLAPSE_STIFFNESS
+            activeMotionDamping = CAPSULE_COLLAPSE_DAMPING
             collapseStageJob?.cancel()
             if (state.leftSatellite != null) {
                 forceCameraCircleStage = false
@@ -225,6 +241,8 @@ internal class CapsuleMockupSpringHost(
                         !finalState.isQsRingOnlyActive
                     ) {
                         suppressSatelliteStage = false
+                        activeMotionStiffness = CAPSULE_SPRING_STIFFNESS
+                        activeMotionDamping = CAPSULE_SPRING_DAMPING
                         updateSpringTargets()
                     }
                 }
@@ -422,6 +440,13 @@ internal class CapsuleMockupSpringHost(
         if (hideSatUntilSettled) {
             suppressSatelliteStage = true
         }
+        if (commitExpanded) {
+            activeMotionStiffness = CAPSULE_EXPAND_STIFFNESS
+            activeMotionDamping = CAPSULE_EXPAND_DAMPING
+        } else {
+            activeMotionStiffness = CAPSULE_COLLAPSE_STIFFNESS
+            activeMotionDamping = CAPSULE_COLLAPSE_DAMPING
+        }
         minClampWPx = targetSpec.minWidthPx
         minClampHPx = targetSpec.minHeightPx
 
@@ -569,15 +594,15 @@ internal class CapsuleMockupSpringHost(
 
         val halfDt = dtSec * 0.5f
         val isJiggling = SystemClock.uptimeMillis() < jiggleUntilMs
-        val xStiffness = if (isJiggling) CAPSULE_JIGGLE_STIFFNESS else CAPSULE_SPRING_STIFFNESS
-        val xDamping = if (isJiggling) CAPSULE_JIGGLE_DAMPING else CAPSULE_SPRING_DAMPING
+        val xStiffness = if (isJiggling) CAPSULE_JIGGLE_STIFFNESS else activeMotionStiffness
+        val xDamping = if (isJiggling) CAPSULE_JIGGLE_DAMPING else activeMotionDamping
         var active = false
         repeat(2) {
-            val wMoving = widthSpring.step(halfDt, stiffness = CAPSULE_SPRING_STIFFNESS, dampingRatio = CAPSULE_SPRING_DAMPING)
-            val hMoving = heightSpring.step(halfDt, stiffness = CAPSULE_SPRING_STIFFNESS, dampingRatio = CAPSULE_SPRING_DAMPING)
+            val wMoving = widthSpring.step(halfDt, stiffness = activeMotionStiffness, dampingRatio = activeMotionDamping)
+            val hMoving = heightSpring.step(halfDt, stiffness = activeMotionStiffness, dampingRatio = activeMotionDamping)
             val xMoving = offsetXSpring.step(halfDt, stiffness = xStiffness, dampingRatio = xDamping)
-            val yMoving = topYSpring.step(halfDt, stiffness = CAPSULE_SPRING_STIFFNESS, dampingRatio = CAPSULE_SPRING_DAMPING)
-            val cMoving = cornerDpSpring.step(halfDt, stiffness = CAPSULE_SPRING_STIFFNESS, dampingRatio = CAPSULE_SPRING_DAMPING)
+            val yMoving = topYSpring.step(halfDt, stiffness = activeMotionStiffness, dampingRatio = activeMotionDamping)
+            val cMoving = cornerDpSpring.step(halfDt, stiffness = activeMotionStiffness, dampingRatio = activeMotionDamping)
             active = wMoving || hMoving || xMoving || yMoving || cMoving
         }
 

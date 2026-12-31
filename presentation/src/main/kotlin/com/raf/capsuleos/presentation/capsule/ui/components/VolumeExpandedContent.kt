@@ -117,7 +117,7 @@ fun VolumeExpandedContent(
             verticalArrangement = Arrangement.spacedBy(if (isLandscape) 10.dp else 6.dp),
             modifier = Modifier.fillMaxWidth(),
         ) {
-            displayedStreams.forEach { stream ->
+            displayedStreams.forEachIndexed { index, stream ->
                 VolumeStreamCard(
                     stream = stream,
                     isActiveStream = stream.streamType == volume.activeStream,
@@ -126,6 +126,7 @@ fun VolumeExpandedContent(
                     interactionsEnabled = interactionsEnabled,
                     onUserInteraction = onUserInteraction,
                     onSetStreamVolume = onSetStreamVolume,
+                    modifier = Modifier.capsuleEnterReveal(tier = index.coerceAtMost(2)),
                 )
             }
         }
@@ -143,6 +144,7 @@ fun VolumeExpandedContent(
                 onUserInteraction()
                 onSetRingerMode(mode)
             },
+            modifier = Modifier.capsuleEnterReveal(tier = 2),
         )
     }
 }

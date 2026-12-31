@@ -43,6 +43,7 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.compose.ui.unit.dp
@@ -53,6 +54,7 @@ import androidx.lifecycle.setViewTreeViewModelStoreOwner
 import androidx.savedstate.setViewTreeSavedStateRegistryOwner
 import com.raf.capsuleos.domain.coordinator.IslandStateCoordinator
 import com.raf.capsuleos.domain.model.AudioStreamType
+import com.raf.capsuleos.domain.model.CameraAnchorPosition
 import com.raf.capsuleos.domain.model.CapsuleContent
 import com.raf.capsuleos.domain.model.CapsuleEffect
 import com.raf.capsuleos.domain.model.CapsuleEvent
@@ -74,6 +76,10 @@ import com.raf.capsuleos.domain.repository.TorchRepository
 import com.raf.capsuleos.domain.repository.VolumeRepository
 import com.raf.capsuleos.presentation.capsule.ui.CAPSULE_BLUR_SPRING_DAMPING
 import com.raf.capsuleos.presentation.capsule.ui.CAPSULE_BLUR_SPRING_STIFFNESS
+import com.raf.capsuleos.presentation.capsule.ui.CAPSULE_COLLAPSE_DAMPING
+import com.raf.capsuleos.presentation.capsule.ui.CAPSULE_COLLAPSE_STIFFNESS
+import com.raf.capsuleos.presentation.capsule.ui.CAPSULE_EXPAND_DAMPING
+import com.raf.capsuleos.presentation.capsule.ui.CAPSULE_EXPAND_STIFFNESS
 import com.raf.capsuleos.presentation.capsule.ui.CAPSULE_JIGGLE_DAMPING
 import com.raf.capsuleos.presentation.capsule.ui.CAPSULE_JIGGLE_DURATION_MS
 import com.raf.capsuleos.presentation.capsule.ui.CAPSULE_JIGGLE_STIFFNESS
@@ -189,6 +195,9 @@ class CapsuleOverlayController @Inject constructor(
     private val cornerDpSpring = CapsuleSpringAxis()
     private val blurRadiusSpring = CapsuleSpringAxis()
     private var lastFrameNanos = 0L
+    private var activeMotionStiffness = CAPSULE_SPRING_STIFFNESS
+    private var activeMotionDamping = CAPSULE_SPRING_DAMPING
+    private val reusableWindowParams = WindowManager.LayoutParams()
     private var isSpringLoopRunning = false
     private val isHoldingCapsuleState = mutableStateOf(false)
     private val forceCameraCircleStageState = mutableStateOf(false)
@@ -467,6 +476,8 @@ class CapsuleOverlayController @Inject constructor(
                         scrubPresentation = scrubPresentationState.value,
                         isForceCameraCircleStage = forceCamera,
                         isSatelliteDelayedStage = suppressSatellite,
+                        isBatterySaverThrottled = effectiveUiState.isBatterySaverActive &&
+                            effectiveUiState.preferences.throttleShadersOnBatterySaver,
                         audioBeatState = audioBeat,
                         onHoldingStateChanged = { holding ->
                             if (isHoldingCapsuleState.value != holding) {
@@ -508,6 +519,9 @@ class CapsuleOverlayController @Inject constructor(
                         onVerticalScrubStart = ::startVerticalScrub,
                         onVerticalScrubProgress = ::updateVerticalScrub,
                         onVerticalScrubEnd = ::endVerticalScrub,
+                        onSelectNotification = { index ->
+                            coordinator.onEvent(CapsuleEvent.SelectNotification(index))
+                        },
                         onOpenNotification = { alert ->
                             setOverlayKeyboardFocus(false)
                             notificationRepository.openNotificationOrApp(alert.key, alert.packageName)
@@ -782,6 +796,22 @@ class CapsuleOverlayController @Inject constructor(
                             auraState.cutout.landscapeCameraSide == LandscapeCameraSide.RIGHT -> 2
                             else -> 1
                         }
+                        val cutoutOriginNormalized = if (auraState.isLandscape) {
+                            Offset(if (edgeMode == 2) 1f else 0f, 0.5f)
+                        } else {
+                            Offset(
+                                x = when (auraState.preferences.cameraPosition) {
+                                    CameraAnchorPosition.LEFT -> 0.16f
+                                    CameraAnchorPosition.RIGHT -> 0.84f
+                                    CameraAnchorPosition.CENTER -> 0.5f
+                                },
+                                y = 0f,
+                            )
+                        }
+                        val isAuraMediaPlaying = (auraState.content as? CapsuleContent.Media)?.isPlaying == true ||
+                            auraState.mediaSessions.any { it.isPlaying }
+                        val isAuraBatteryThrottled = auraState.isBatterySaverActive &&
+                            auraState.preferences.throttleShadersOnBatterySaver
                         Box(modifier = Modifier.fillMaxSize()) {
                             if (auraState.isLandscape) {
                                 val outerAuraWidthDp = (auraState.cutout.landscapeHoleEdgeInsetDp + layoutSpec.widthDp + 44f)
@@ -794,7 +824,10 @@ class CapsuleOverlayController @Inject constructor(
                                     screenCornerRadiusDp = auraState.cutout.screenTopCornerRadiusDp.coerceIn(28f, 52f),
                                     spreadDp = 72f,
                                     edgeMode = edgeMode,
+                                    cutoutOriginNormalized = cutoutOriginNormalized,
                                     audioBeatState = audioBeat,
+                                    isMediaPlaying = isAuraMediaPlaying,
+                                    isBatterySaverThrottled = isAuraBatteryThrottled,
                                     modifier = Modifier
                                         .align(
                                             if (edgeMode == 2) Alignment.CenterEnd else Alignment.CenterStart,
@@ -813,7 +846,10 @@ class CapsuleOverlayController @Inject constructor(
                                     screenCornerRadiusDp = auraState.cutout.screenTopCornerRadiusDp.coerceIn(28f, 52f),
                                     spreadDp = 72f,
                                     edgeMode = 0,
+                                    cutoutOriginNormalized = cutoutOriginNormalized,
                                     audioBeatState = audioBeat,
+                                    isMediaPlaying = isAuraMediaPlaying,
+                                    isBatterySaverThrottled = isAuraBatteryThrottled,
                                     modifier = Modifier
                                         .align(Alignment.TopCenter)
                                         .fillMaxWidth()
@@ -944,6 +980,10 @@ class CapsuleOverlayController @Inject constructor(
     private fun collectDomainStreams() {
         scope.launch {
             settingsRepository.observePreferences().collectLatest { prefs ->
+                audioVisualizerRepository.setAudioSyncConfig(
+                    bluetoothDelayMs = prefs.bluetoothAudioSyncOffsetMs,
+                    autoBluetoothDelay = true,
+                )
                 coordinator.updatePreferences(prefs)
             }
         }
@@ -1034,6 +1074,8 @@ class CapsuleOverlayController @Inject constructor(
                     !state.isQsRingOnlyActive
                 statusBarIconController.setSystemHeadsUpSuppressed(shouldSuppressHeadsUp)
 
+                val isBatterySaverThrottled = state.isBatterySaverActive &&
+                    state.preferences.throttleShadersOnBatterySaver
                 val activeMedia = state.content as? CapsuleContent.Media
                 val anySessionPlaying = activeMedia?.isPlaying == true || state.mediaSessions.any { it.isPlaying }
                 val isMediaSurfaceVisible = !_isUserPaused.value &&
@@ -1047,8 +1089,8 @@ class CapsuleOverlayController @Inject constructor(
                         CapsuleVisualState.HIDDEN_SYSTEM -> false
                     }
                 audioVisualizerRepository.setCaptureSession(
-                    shouldAttach = isMediaSurfaceVisible,
-                    isPlaying = isMediaSurfaceVisible && anySessionPlaying,
+                    shouldAttach = isMediaSurfaceVisible && !isBatterySaverThrottled,
+                    isPlaying = isMediaSurfaceVisible && anySessionPlaying && !isBatterySaverThrottled,
                 )
 
                 val container = activeContainer ?: return@collect
@@ -1108,6 +1150,8 @@ class CapsuleOverlayController @Inject constructor(
                     holdPillBeforeRingState.value = null
                     forceCameraCircleStageState.value = false
                     suppressSatelliteStageState.value = false
+                    activeMotionStiffness = CAPSULE_EXPAND_STIFFNESS
+                    activeMotionDamping = CAPSULE_EXPAND_DAMPING
                     updateSpringTargets()
                     return@collect
                 }
@@ -1119,6 +1163,8 @@ class CapsuleOverlayController @Inject constructor(
                     forceCameraCircleStageState.value = false
                     suppressSatelliteStageState.value = false
                     skipNextCollapseStaging = false
+                    activeMotionStiffness = CAPSULE_SPRING_STIFFNESS
+                    activeMotionDamping = CAPSULE_SPRING_DAMPING
                     return@collect
                 }
 
@@ -1129,9 +1175,14 @@ class CapsuleOverlayController @Inject constructor(
                     forceCameraCircleStageState.value = false
                     suppressSatelliteStageState.value = false
                     skipNextCollapseStaging = false
+                    activeMotionStiffness = CAPSULE_SPRING_STIFFNESS
+                    activeMotionDamping = CAPSULE_SPRING_DAMPING
                     val spec = computeTargetWindowSpec(host, state)
                     snapSpringsTo(spec)
                     applySpringsToWindow(host, win)
+                    container.animate().cancel()
+                    container.alpha = 0f
+                    container.animate().alpha(1f).setDuration(140L).start()
                     return@collect
                 }
 
@@ -1144,6 +1195,8 @@ class CapsuleOverlayController @Inject constructor(
                     holdPillBeforeRingState.value = null
                     forceCameraCircleStageState.value = false
                     suppressSatelliteStageState.value = false
+                    activeMotionStiffness = CAPSULE_COLLAPSE_STIFFNESS
+                    activeMotionDamping = CAPSULE_COLLAPSE_DAMPING
                     updateSpringTargets()
                     return@collect
                 }
@@ -1151,6 +1204,8 @@ class CapsuleOverlayController @Inject constructor(
                 val suppressStaging = skipNextCollapseStaging
                 skipNextCollapseStaging = false
                 if (wasState3) {
+                    activeMotionStiffness = CAPSULE_COLLAPSE_STIFFNESS
+                    activeMotionDamping = CAPSULE_COLLAPSE_DAMPING
                     collapseStageJob?.cancel()
                     val hasSatellite = state.leftSatellite != null
                     if (hasSatellite) {
@@ -1179,6 +1234,8 @@ class CapsuleOverlayController @Inject constructor(
                                 !finalState.isQsRingOnlyActive
                             ) {
                                 suppressSatelliteStageState.value = false
+                                activeMotionStiffness = CAPSULE_SPRING_STIFFNESS
+                                activeMotionDamping = CAPSULE_SPRING_DAMPING
                                 updateSpringTargets()
                             }
                         }
@@ -1318,15 +1375,15 @@ class CapsuleOverlayController @Inject constructor(
         // Sub-step twice per frame with matched geometric spring constants so camera cutout stays 1:1 anchored
         val halfDt = dtSec * 0.5f
         val isJiggling = SystemClock.uptimeMillis() < jiggleUntilMs
-        val xStiffness = if (isJiggling) CAPSULE_JIGGLE_STIFFNESS else CAPSULE_SPRING_STIFFNESS
-        val xDamping = if (isJiggling) CAPSULE_JIGGLE_DAMPING else CAPSULE_SPRING_DAMPING
+        val xStiffness = if (isJiggling) CAPSULE_JIGGLE_STIFFNESS else activeMotionStiffness
+        val xDamping = if (isJiggling) CAPSULE_JIGGLE_DAMPING else activeMotionDamping
         var active = false
         repeat(2) {
-            val wMoving = widthSpring.step(halfDt, stiffness = CAPSULE_SPRING_STIFFNESS, dampingRatio = CAPSULE_SPRING_DAMPING)
-            val hMoving = heightSpring.step(halfDt, stiffness = CAPSULE_SPRING_STIFFNESS, dampingRatio = CAPSULE_SPRING_DAMPING)
+            val wMoving = widthSpring.step(halfDt, stiffness = activeMotionStiffness, dampingRatio = activeMotionDamping)
+            val hMoving = heightSpring.step(halfDt, stiffness = activeMotionStiffness, dampingRatio = activeMotionDamping)
             val xMoving = offsetXSpring.step(halfDt, stiffness = xStiffness, dampingRatio = xDamping)
-            val yMoving = topYSpring.step(halfDt, stiffness = CAPSULE_SPRING_STIFFNESS, dampingRatio = CAPSULE_SPRING_DAMPING)
-            val cMoving = cornerDpSpring.step(halfDt, stiffness = CAPSULE_SPRING_STIFFNESS, dampingRatio = CAPSULE_SPRING_DAMPING)
+            val yMoving = topYSpring.step(halfDt, stiffness = activeMotionStiffness, dampingRatio = activeMotionDamping)
+            val cMoving = cornerDpSpring.step(halfDt, stiffness = activeMotionStiffness, dampingRatio = activeMotionDamping)
             val bMoving = blurRadiusSpring.step(halfDt, stiffness = CAPSULE_BLUR_SPRING_STIFFNESS, dampingRatio = CAPSULE_BLUR_SPRING_DAMPING)
             active = wMoving || hMoving || xMoving || yMoving || cMoving || bMoving
         }
@@ -1489,6 +1546,13 @@ class CapsuleOverlayController @Inject constructor(
         }
         if (hideSatUntilSettled) {
             suppressSatelliteStageState.value = true
+        }
+        if (commitExpanded) {
+            activeMotionStiffness = CAPSULE_EXPAND_STIFFNESS
+            activeMotionDamping = CAPSULE_EXPAND_DAMPING
+        } else {
+            activeMotionStiffness = CAPSULE_COLLAPSE_STIFFNESS
+            activeMotionDamping = CAPSULE_COLLAPSE_DAMPING
         }
         minClampWPx = targetSpec.minWidthPx
         minClampHPx = targetSpec.minHeightPx
@@ -1663,14 +1727,12 @@ class CapsuleOverlayController @Inject constructor(
         if (current.width != clampedW || current.height != clampedH ||
             current.x != targetX || current.y != targetY
         ) {
-            val freshParams = WindowManager.LayoutParams().apply {
-                copyFrom(current)
-                x = targetX
-                y = targetY
-                width = clampedW
-                height = clampedH
-            }
-            runCatching { window.attributes = freshParams }
+            reusableWindowParams.copyFrom(current)
+            reusableWindowParams.x = targetX
+            reusableWindowParams.y = targetY
+            reusableWindowParams.width = clampedW
+            reusableWindowParams.height = clampedH
+            runCatching { window.attributes = reusableWindowParams }
         }
     }
 

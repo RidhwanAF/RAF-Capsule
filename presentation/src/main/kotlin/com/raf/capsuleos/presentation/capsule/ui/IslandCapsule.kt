@@ -1,7 +1,6 @@
 package com.raf.capsuleos.presentation.capsule.ui
 
 import android.os.SystemClock
-import android.view.View
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.SharedTransitionLayout
@@ -16,15 +15,12 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.offset
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.shape.CircleShape
@@ -42,33 +38,26 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
-import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.ShaderBrush
 import androidx.compose.ui.graphics.TransformOrigin
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.input.pointer.AwaitPointerEventScope
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalView
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.raf.capsuleos.domain.model.AudioBeatState
 import com.raf.capsuleos.domain.model.AudioStreamType
+import com.raf.capsuleos.domain.model.CameraAnchorPosition
 import com.raf.capsuleos.domain.model.CapsuleContent
 import com.raf.capsuleos.domain.model.CapsuleGestureAction
 import com.raf.capsuleos.domain.model.CapsuleUiState
@@ -81,7 +70,6 @@ import com.raf.capsuleos.domain.model.RingerModeState
 import com.raf.capsuleos.domain.model.SystemStatusKind
 import com.raf.capsuleos.presentation.capsule.ui.components.ChargingWaterWaveFill
 import com.raf.capsuleos.presentation.capsule.ui.components.LandscapeChargingWaterWaveFill
-import com.raf.capsuleos.presentation.capsule.ui.components.LeftSatelliteBubbleIcon
 import com.raf.capsuleos.presentation.capsule.ui.components.MediaBackdropLayer
 import com.raf.capsuleos.presentation.capsule.ui.components.State2HorizontalPill
 import com.raf.capsuleos.presentation.capsule.ui.components.State2LandscapeVerticalPill
@@ -93,16 +81,13 @@ import com.raf.capsuleos.presentation.common.LocalCapsuleSliderTouchCount
 import com.raf.capsuleos.presentation.common.OemCompatibilityHelper
 import com.raf.capsuleos.presentation.common.rememberCapsuleHaptics
 import com.raf.capsuleos.presentation.shader.NeuralBorderShader
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.hypot
-import kotlin.math.roundToInt
 import kotlin.math.sin
 import kotlin.time.Duration.Companion.milliseconds
 
@@ -156,6 +141,7 @@ fun IslandCapsule(
     scrubPresentation: CapsuleScrubPresentation?,
     isForceCameraCircleStage: Boolean = false,
     isSatelliteDelayedStage: Boolean = false,
+    isBatterySaverThrottled: Boolean = false,
     audioBeatState: AudioBeatState = AudioBeatState.Silent,
     onHoldingStateChanged: (Boolean) -> Unit,
     onHoldPeekStart: () -> Unit,
@@ -173,6 +159,7 @@ fun IslandCapsule(
     onVerticalScrubStart: () -> Pair<Float, Float>,
     onVerticalScrubProgress: (Float) -> Unit,
     onVerticalScrubEnd: (commitExpanded: Boolean, velocityYPxPerSec: Float, isFastDirectSwipe: Boolean) -> Unit,
+    onSelectNotification: (Int) -> Unit = {},
     onOpenNotification: (CapsuleContent.NotificationAlert) -> Unit,
     onTriggerNotificationAction: (CapsuleContent.NotificationAlert, Int, String?) -> Unit,
     onDismissNotification: (CapsuleContent.NotificationAlert) -> Unit,
@@ -269,13 +256,7 @@ fun IslandCapsule(
             stageKey == CapsuleStageKey.STATE1_RING
         var isHolding by remember { mutableStateOf(false) }
 
-        var isStageAnimating by remember { mutableStateOf(false) }
-        LaunchedEffect(stageKey) {
-            isStageAnimating = true
-            delay(260.milliseconds)
-            isStageAnimating = false
-        }
-        val interactionsEnabled = !isScrubbing && !isStageAnimating && !uiState.isQsRingOnlyActive
+        val interactionsEnabled = !isScrubbing && !uiState.isQsRingOnlyActive
 
         var lastExpandedFromSatellite by remember { mutableStateOf(false) }
         LaunchedEffect(uiState.isExpandedFromSatellite, isExpandedCard) {
@@ -487,71 +468,49 @@ fun IslandCapsule(
             keepMediaExpandedGlow ||
             ((isExpandedCard || (scrubFractionClamped ?: 0f) > 0.1f) &&
                 (uiState.content is CapsuleContent.Media || scrubPresentation?.expandedContent is CapsuleContent.Media))
-        val shaderTime by rememberShaderTimeSeconds(isAnimating = isShaderClockActive)
+        val beatEnvelope = rememberCapsuleBeatEnvelope(
+            isClockActive = isShaderClockActive,
+            isMediaPlaying = isMediaPlaying,
+            audioBeatState = audioBeatState,
+            isBatterySaverThrottled = isBatterySaverThrottled,
+        )
         val neuralShader = remember { NeuralBorderShader.create() }
 
-        val isMediaSurfaceBeatLive = audioBeatState.isLive && isMediaPlaying && (
+        val isMediaSurfaceBeatLive = isMediaPlaying && (
             (isExpandedCard && isMediaContext) ||
                 pillMediaGlow ||
                 cameraRingMediaGlow
             )
-        val latestAudioBeat by rememberUpdatedState(audioBeatState)
-        val smoothBorderBeat by animateFloatAsState(
-            targetValue = if (isMediaSurfaceBeatLive) audioBeatState.beatPulse else 0f,
-            animationSpec = tween(durationMillis = 60),
-            label = "borderBeatPulse",
-        )
-        val smoothBorderBass by animateFloatAsState(
-            targetValue = if (isMediaSurfaceBeatLive) audioBeatState.bass else 0f,
-            animationSpec = tween(durationMillis = 70),
-            label = "borderBass",
-        )
-        val smoothBorderEnergy by animateFloatAsState(
-            targetValue = if (isMediaSurfaceBeatLive) audioBeatState.energy else 0f,
-            animationSpec = tween(durationMillis = 70),
-            label = "borderEnergy",
-        )
-        val beatShaderTime = remember { mutableFloatStateOf(0f) }
-        LaunchedEffect(isMediaSurfaceBeatLive) {
-            if (!isMediaSurfaceBeatLive) return@LaunchedEffect
-            beatShaderTime.floatValue = shaderTime
-            var lastNanos = 0L
-            while (isActive) {
-                withFrameNanos { nowNanos ->
-                    if (lastNanos != 0L) {
-                        val dtSec = ((nowNanos - lastNanos) / 1_000_000_000f).coerceIn(0f, 0.05f)
-                        val beat = latestAudioBeat
-                        // Calm 0.35x drift during relaxing music; surges up to 3.4x on strong beats
-                        val speed = 0.35f + beat.energy * 1.45f + beat.beatPulse * 1.95f
-                        beatShaderTime.floatValue += dtSec * speed
-                    }
-                    lastNanos = nowNanos
+        val revealProgress = remember { Animatable(if (isExpandedCard) 1f else 0f) }
+        LaunchedEffect(isExpandedCard, isBatterySaverThrottled) {
+            if (isExpandedCard) {
+                if (isBatterySaverThrottled) {
+                    revealProgress.snapTo(1f)
+                } else {
+                    revealProgress.snapTo(0f)
+                    revealProgress.animateTo(
+                        targetValue = 1f,
+                        animationSpec = tween(durationMillis = 360),
+                    )
                 }
+            } else {
+                revealProgress.snapTo(0f)
             }
         }
-        val effectiveShaderTime = if (isMediaSurfaceBeatLive) beatShaderTime.floatValue else shaderTime
-        val effectiveBorderStrokeDp = if (isMediaSurfaceBeatLive) {
-            1.4f + smoothBorderBass * 1.3f + smoothBorderBeat * 2.0f
-        } else {
-            2.2f + 0.4f * effectiveRingMix
-        }
-        val effectiveBorderIntensity = if (isMediaSurfaceBeatLive && animatedIntensity > 0.01f) {
-            (animatedIntensity * (0.24f + smoothBorderEnergy * 0.46f + smoothBorderBeat * 0.50f))
-                .coerceIn(0.18f, 1f)
-        } else {
-            animatedIntensity
-        }
-        val effectiveBorderDotIntensity = if (isMediaSurfaceBeatLive && animatedDotIntensity > 0.01f) {
-            (animatedDotIntensity * (0.15f + smoothBorderEnergy * 0.55f + smoothBorderBeat * 0.65f))
-                .coerceIn(0.08f, 1f)
-        } else {
-            animatedDotIntensity
-        }
-        val effectiveRingGlow = if (cameraRingMediaGlow && audioBeatState.isLive && animatedRingGlow > 0.01f) {
-            (animatedRingGlow * (0.28f + smoothBorderEnergy * 0.44f + smoothBorderBeat * 0.50f))
-                .coerceIn(0.22f, 1f)
-        } else {
-            animatedRingGlow
+        val cutoutTransformOrigin = remember(uiState.isLandscape, uiState.cutout.landscapeCameraSide, prefs.cameraPosition) {
+            if (uiState.isLandscape) {
+                if (uiState.cutout.landscapeCameraSide == LandscapeCameraSide.RIGHT) {
+                    TransformOrigin(0.92f, 0.5f)
+                } else {
+                    TransformOrigin(0.08f, 0.5f)
+                }
+            } else {
+                when (prefs.cameraPosition) {
+                    CameraAnchorPosition.LEFT -> TransformOrigin(0.14f, 0.06f)
+                    CameraAnchorPosition.RIGHT -> TransformOrigin(0.86f, 0.06f)
+                    CameraAnchorPosition.CENTER -> TransformOrigin(0.5f, 0.06f)
+                }
+            }
         }
 
         val capsuleShape = if (!isExpandedCard && scrubPresentation == null) {
@@ -560,7 +519,7 @@ fun IslandCapsule(
             RoundedCornerShape(cornerRadiusDp.dp)
         }
         val cornerPx = with(density) { cornerRadiusDp.dp.toPx() }
-        val strokePx = with(density) { effectiveBorderStrokeDp.dp.toPx() }
+        val baseStrokePx = with(density) { (2.2f + 0.4f * effectiveRingMix).dp.toPx() }
 
         val contentPaddingDp = prefs.expandedContentPaddingDp.coerceIn(8f, 32f)
         val targetTopClearanceDp = if (prefs.belowStatusBar || uiState.isLandscape) {
@@ -699,26 +658,60 @@ fun IslandCapsule(
                     }
                     .clip(capsuleShape)
                     .then(cardBackgroundModifier)
-                    .drawWithContent {
-                        drawContent()
-                        if (animatedIntensity > 0.01f || animatedDotIntensity > 0.01f || effectiveRingMix > 0.01f || animatedRingGlow > 0.01f) {
-                            NeuralBorderShader.updateUniforms(
-                                shader = neuralShader,
-                                widthPx = size.width,
-                                heightPx = size.height,
-                                timeSeconds = effectiveShaderTime,
-                                cornerRadiusPx = cornerPx,
-                                strokeWidthPx = strokePx,
-                                intensity = effectiveBorderIntensity,
-                                dotIntensity = effectiveBorderDotIntensity,
-                                neuralMode = animatedNeuralMode,
-                                ringMix = effectiveRingMix,
-                                ringProgress = animatedRingProgress,
-                                ringGlow = effectiveRingGlow,
-                                colorA = activeShaderColorA,
-                                colorB = baseColorB,
-                            )
-                            drawRect(brush = ShaderBrush(neuralShader))
+                    .drawWithCache {
+                        val neuralBrush = ShaderBrush(neuralShader)
+                        onDrawWithContent {
+                            drawContent()
+                            if (animatedIntensity > 0.01f || animatedDotIntensity > 0.01f || effectiveRingMix > 0.01f || animatedRingGlow > 0.01f) {
+                                val live = isMediaSurfaceBeatLive && beatEnvelope.isAudioLive
+                                val smoothBeat = if (live) beatEnvelope.beatPulse else 0f
+                                val smoothBass = if (live) beatEnvelope.bass else 0f
+                                val smoothEnergy = if (live) beatEnvelope.energy else 0f
+                                val strokePx = if (live) {
+                                    (1.4f + smoothBass * 1.3f + smoothBeat * 2.0f) * density.density
+                                } else {
+                                    baseStrokePx
+                                }
+                                val effectiveIntensity = if (live && animatedIntensity > 0.01f) {
+                                    (animatedIntensity * (0.24f + smoothEnergy * 0.46f + smoothBeat * 0.50f))
+                                        .coerceIn(0.18f, 1f)
+                                } else {
+                                    animatedIntensity
+                                }
+                                val effectiveDotIntensity = if (live && animatedDotIntensity > 0.01f) {
+                                    (animatedDotIntensity * (0.15f + smoothEnergy * 0.55f + smoothBeat * 0.65f))
+                                        .coerceIn(0.08f, 1f)
+                                } else {
+                                    animatedDotIntensity
+                                }
+                                val effectiveRingGlow = if (cameraRingMediaGlow && beatEnvelope.isAudioLive && animatedRingGlow > 0.01f) {
+                                    (animatedRingGlow * (0.28f + smoothEnergy * 0.44f + smoothBeat * 0.50f))
+                                        .coerceIn(0.22f, 1f)
+                                } else {
+                                    animatedRingGlow
+                                }
+                                val clockTime = if (isMediaSurfaceBeatLive) beatEnvelope.moodFlowTime else beatEnvelope.shaderTime
+                                NeuralBorderShader.updateUniforms(
+                                    shader = neuralShader,
+                                    widthPx = size.width,
+                                    heightPx = size.height,
+                                    timeSeconds = clockTime,
+                                    cornerRadiusPx = cornerPx,
+                                    strokeWidthPx = strokePx,
+                                    intensity = effectiveIntensity,
+                                    dotIntensity = effectiveDotIntensity,
+                                    neuralMode = animatedNeuralMode,
+                                    ringMix = effectiveRingMix,
+                                    ringProgress = animatedRingProgress,
+                                    ringGlow = effectiveRingGlow,
+                                    colorA = activeShaderColorA,
+                                    colorB = baseColorB,
+                                    revealProgress = revealProgress.value,
+                                    beatPulse = smoothBeat,
+                                    beatRipple = if (live) beatEnvelope.beatRippleProgress else 0f,
+                                )
+                                drawRect(brush = neuralBrush)
+                            }
                         }
                     }
                     .pointerInput(Unit) {
@@ -1094,7 +1087,7 @@ fun IslandCapsule(
                     alpha = alphaVal
                     scaleX = scaleVal
                     scaleY = scaleVal
-                    transformOrigin = TransformOrigin.Center
+                    transformOrigin = cutoutTransformOrigin
                 }
 
             fun resolvePillScrubScale(geomSpanDp: Float): Float = if (scrubPresentation != null) {
@@ -1158,9 +1151,8 @@ fun IslandCapsule(
                 if (useScrubCroppedMediaBg) {
                     MediaBackdropLayer(
                         media = scrubMedia,
-                        timeSeconds = shaderTime,
+                        beatEnvelope = beatEnvelope,
                         mediaAnimationColorMode = prefs.mediaAnimationColorMode,
-                        audioBeatState = audioBeatState,
                         modifier = Modifier
                             .fillMaxSize()
                             .graphicsLayer { alpha = expandedAlpha },
@@ -1199,7 +1191,7 @@ fun IslandCapsule(
                         )
                     }
                 }
-                // Single unified stage tree with center-aligned smooth fadeIn + scaleIn across all states
+                // Single unified stage tree with cutout-origin smooth fadeIn + scaleIn across all states
                 SharedTransitionLayout(modifier = Modifier.fillMaxSize()) {
                     AnimatedContent(
                         targetState = stageKey,
@@ -1207,17 +1199,17 @@ fun IslandCapsule(
                         transitionSpec = {
                             val isBigCardTransition = targetState == CapsuleStageKey.STATE3_BIG_CARD ||
                                 initialState == CapsuleStageKey.STATE3_BIG_CARD
-                            val initialScaleVal = if (isBigCardTransition) 0.78f else 0.86f
+                            val initialScaleVal = if (isBigCardTransition) 0.84f else 0.90f
                             (fadeIn(animationSpec = tween(210)) +
                                 scaleIn(
                                     initialScale = initialScaleVal,
-                                    transformOrigin = TransformOrigin.Center,
-                                    animationSpec = spring(dampingRatio = 0.84f, stiffness = 390f),
+                                    transformOrigin = cutoutTransformOrigin,
+                                    animationSpec = spring(dampingRatio = 0.82f, stiffness = 390f),
                                 )) togetherWith
                                 (fadeOut(animationSpec = tween(150)) +
                                     scaleOut(
                                         targetScale = initialScaleVal,
-                                        transformOrigin = TransformOrigin.Center,
+                                        transformOrigin = cutoutTransformOrigin,
                                         animationSpec = tween(165),
                                     )) using SizeTransform(clip = false)
                         },
@@ -1261,6 +1253,7 @@ fun IslandCapsule(
                                             horizontalMediaGlowStyle = prefs.horizontalMediaGlowStyle,
                                             mediaAnimationColorMode = prefs.mediaAnimationColorMode,
                                             audioBeatState = audioBeatState,
+                                            beatEnvelope = beatEnvelope,
                                             swipeDirection = uiState.swipeDirection,
                                             manualSwipeSeq = uiState.manualSwipeSeq,
                                             showWaterWave = false,
@@ -1297,6 +1290,7 @@ fun IslandCapsule(
                                             horizontalMediaGlowStyle = prefs.horizontalMediaGlowStyle,
                                             mediaAnimationColorMode = prefs.mediaAnimationColorMode,
                                             audioBeatState = audioBeatState,
+                                            beatEnvelope = beatEnvelope,
                                             swipeDirection = uiState.swipeDirection,
                                             manualSwipeSeq = uiState.manualSwipeSeq,
                                             enableAlbumSharedTransition = enableAlbumSharedTransition,
@@ -1324,6 +1318,8 @@ fun IslandCapsule(
                                         content = uiState.content,
                                         mediaSessions = uiState.mediaSessions,
                                         selectedMediaIndex = uiState.selectedMediaIndex,
+                                        activeNotifications = uiState.activeNotifications,
+                                        selectedNotificationIndex = uiState.selectedNotificationIndex,
                                         leftSatellite = uiState.leftSatellite,
                                         isExpandedFromSatellite = uiState.isExpandedFromSatellite,
                                         swipeDirection = uiState.swipeDirection,
@@ -1332,17 +1328,18 @@ fun IslandCapsule(
                                         belowStatusBar = prefs.belowStatusBar,
                                         expandedMediaGlowEffects = prefs.expandedMediaGlowEffects,
                                         mediaAnimationColorMode = prefs.mediaAnimationColorMode,
+                                        enableWavySeekbar = prefs.enableWavyMediaSeekbar,
                                         topClearanceDp = topClearanceDp,
                                         isLandscape = uiState.isLandscape,
                                         contentPaddingDp = contentPaddingDp,
-                                        timeSeconds = shaderTime,
-                                        audioBeatState = audioBeatState,
+                                        beatEnvelope = beatEnvelope,
                                         interactionsEnabled = interactionsEnabled,
                                         showMediaBackdrop = !useScrubCroppedMediaBg,
                                         enableAlbumSharedTransition = enableAlbumSharedTransition,
                                         sharedTransitionScope = this@SharedTransitionLayout,
                                         animatedVisibilityScope = this@AnimatedContent,
                                         onUserInteraction = onUserInteraction,
+                                        onSelectNotification = onSelectNotification,
                                         onOpenNotification = onOpenNotification,
                                         onTriggerNotificationAction = onTriggerNotificationAction,
                                         onDismissNotification = onDismissNotification,
@@ -1412,6 +1409,7 @@ fun IslandCapsule(
                                 horizontalMediaGlowStyle = prefs.horizontalMediaGlowStyle,
                                 mediaAnimationColorMode = prefs.mediaAnimationColorMode,
                                 audioBeatState = audioBeatState,
+                                beatEnvelope = beatEnvelope,
                                 swipeDirection = uiState.swipeDirection,
                                 manualSwipeSeq = uiState.manualSwipeSeq,
                                 showWaterWave = false,
@@ -1447,6 +1445,7 @@ fun IslandCapsule(
                                         horizontalMediaGlowStyle = prefs.horizontalMediaGlowStyle,
                                         mediaAnimationColorMode = prefs.mediaAnimationColorMode,
                                         audioBeatState = audioBeatState,
+                                        beatEnvelope = beatEnvelope,
                                         swipeDirection = uiState.swipeDirection,
                                         manualSwipeSeq = uiState.manualSwipeSeq,
                                         enableAlbumSharedTransition = false,
@@ -1477,6 +1476,8 @@ fun IslandCapsule(
                                     content = scrubPresentation.expandedContent,
                                     mediaSessions = uiState.mediaSessions,
                                     selectedMediaIndex = uiState.selectedMediaIndex,
+                                    activeNotifications = uiState.activeNotifications,
+                                    selectedNotificationIndex = uiState.selectedNotificationIndex,
                                     leftSatellite = uiState.leftSatellite,
                                     isExpandedFromSatellite = uiState.isExpandedFromSatellite,
                                     swipeDirection = uiState.swipeDirection,
@@ -1485,17 +1486,18 @@ fun IslandCapsule(
                                     belowStatusBar = prefs.belowStatusBar,
                                     expandedMediaGlowEffects = prefs.expandedMediaGlowEffects,
                                     mediaAnimationColorMode = prefs.mediaAnimationColorMode,
+                                    enableWavySeekbar = prefs.enableWavyMediaSeekbar,
                                     topClearanceDp = topClearanceDp,
                                     isLandscape = uiState.isLandscape,
                                     contentPaddingDp = contentPaddingDp,
-                                    timeSeconds = shaderTime,
-                                    audioBeatState = audioBeatState,
+                                    beatEnvelope = beatEnvelope,
                                     interactionsEnabled = false,
                                     showMediaBackdrop = !useScrubCroppedMediaBg,
                                     enableAlbumSharedTransition = false,
                                     sharedTransitionScope = this@SharedTransitionLayout,
                                     animatedVisibilityScope = this@AnimatedVisibility,
                                     onUserInteraction = onUserInteraction,
+                                    onSelectNotification = onSelectNotification,
                                     onOpenNotification = onOpenNotification,
                                     onTriggerNotificationAction = onTriggerNotificationAction,
                                     onDismissNotification = onDismissNotification,
@@ -1712,214 +1714,25 @@ fun IslandCapsule(
                 }
                 val outerPadDp = SATELLITE_OUTER_PAD_DP * sepFrac
 
-                // Gooey black liquid bridge between merging/separating satellite droplet and main capsule (horizontal or vertical)
-                Canvas(modifier = Modifier.fillMaxSize()) {
-                    val radiusPx = (satDimDp * 0.5f).dp.toPx()
-                    val leadPx = liveSatLeadDp.dp.toPx()
-                    val outerPadPx = outerPadDp.dp.toPx()
-                    val jigglePx = satJiggleOffsetDp.value.dp.toPx()
-
-                    if (isSatVertical) {
-                        val cx = size.width * 0.5f
-                        val satCenterY = if (satOnTop) {
-                            outerPadPx + radiusPx + jigglePx
-                        } else {
-                            size.height - outerPadPx - radiusPx + jigglePx
-                        }
-                        val mainNearCenterY = if (satOnTop) {
-                            leadPx + radiusPx
-                        } else {
-                            (mainBoxHeightDp.dp.toPx() - radiusPx).coerceAtLeast(radiusPx)
-                        }
-
-                        drawCircle(
-                            color = Color.Black,
-                            radius = radiusPx,
-                            center = Offset(cx, satCenterY),
-                        )
-
-                        val meniscusFactor = (1f - abs(sepFrac - 0.38f) / 0.62f).coerceIn(0f, 1f)
-                        if (meniscusFactor > 0.02f) {
-                            val bulgeShiftY = (if (satOnTop) -1f else 1f) * radiusPx * 0.24f * meniscusFactor
-                            drawCircle(
-                                color = Color.Black,
-                                radius = radiusPx * (0.94f + 0.09f * meniscusFactor),
-                                center = Offset(cx, mainNearCenterY + bulgeShiftY),
-                            )
-                        }
-
-                        if (sepFrac in 0.02f..0.92f) {
-                            val neckU = ((sepFrac - 0.02f) / 0.90f).coerceIn(0f, 1f)
-                            val waistHalfW = radiusPx * (0.92f * (1f - neckU * neckU))
-                            val attachOffsetY = radiusPx * 0.34f
-                            val yStart = if (satOnTop) satCenterY + attachOffsetY else mainNearCenterY + attachOffsetY
-                            val yEnd = if (satOnTop) mainNearCenterY - attachOffsetY else satCenterY - attachOffsetY
-                            val midY = (yStart + yEnd) * 0.5f
-                            val anchorHalfW = radiusPx * 0.94f
-                            val path = Path().apply {
-                                moveTo(cx - anchorHalfW, yStart)
-                                quadraticTo(cx - waistHalfW, midY, cx - anchorHalfW, yEnd)
-                                lineTo(cx + anchorHalfW, yEnd)
-                                quadraticTo(cx + waistHalfW, midY, cx + anchorHalfW, yStart)
-                                close()
-                            }
-                            drawPath(path = path, color = Color.Black)
-                        }
-
-                        if (animatedSatGlow > 0.01f) {
-                            val glowAngle = (shaderTime * 190f) % 360f
-                            withTransform({ rotate(degrees = glowAngle, pivot = Offset(cx, satCenterY)) }) {
-                                drawCircle(
-                                    brush = Brush.sweepGradient(
-                                        0.0f to primaryColor.copy(alpha = 0.95f * animatedSatGlow),
-                                        0.35f to tertiaryColor.copy(alpha = 0.88f * animatedSatGlow),
-                                        0.70f to Color.White.copy(alpha = 0.92f * animatedSatGlow),
-                                        1.0f to primaryColor.copy(alpha = 0.95f * animatedSatGlow),
-                                        center = Offset(cx, satCenterY),
-                                    ),
-                                    radius = (radiusPx - 1.1.dp.toPx()).coerceAtLeast(4f),
-                                    center = Offset(cx, satCenterY),
-                                    style = Stroke(width = 2.2.dp.toPx()),
-                                )
-                            }
-                        }
-
-                        val dotFade = ((sepFrac - 0.55f) / 0.45f).coerceIn(0f, 1f)
-                        if (dotFade > 0.02f && activeSatellite.totalCount > 1) {
-                            val totalDots = activeSatellite.totalCount
-                            val activeDotIdx = activeSatellite.activeIndex.coerceIn(0, totalDots - 1)
-                            val stepDeg = if (totalDots <= 4) 22f else (240f / totalDots).coerceIn(18f, 42f)
-                            // Vertical arc on the screen-facing side (right side for standard LEFT camera bezel)
-                            val centerDeg = if (uiState.cutout.landscapeCameraSide == LandscapeCameraSide.RIGHT) {
-                                180f
-                            } else {
-                                0f
-                            }
-                            val startDeg = centerDeg - stepDeg * (totalDots - 1) * 0.5f
-                            val dotOrbitRadiusPx = (radiusPx - 1.55.dp.toPx()).coerceAtLeast(4f)
-                            for (i in 0 until totalDots) {
-                                val angleRad = Math.toRadians((startDeg + i * stepDeg).toDouble())
-                                val dotX = cx + (cos(angleRad) * dotOrbitRadiusPx).toFloat()
-                                val dotY = satCenterY + (sin(angleRad) * dotOrbitRadiusPx).toFloat()
-                                val isCurrentDot = i == activeDotIdx
-                                val dotR = (if (isCurrentDot) 1.45.dp else 1.05.dp).toPx()
-                                val haloR = (if (isCurrentDot) 2.15.dp else 1.65.dp).toPx()
-                                drawCircle(
-                                    color = Color.Black.copy(alpha = 0.86f * dotFade),
-                                    radius = haloR,
-                                    center = Offset(dotX, dotY),
-                                )
-                                drawCircle(
-                                    color = if (isCurrentDot) {
-                                        primaryColor.copy(alpha = dotFade)
-                                    } else {
-                                        Color.White.copy(alpha = 0.46f * dotFade)
-                                    },
-                                    radius = dotR,
-                                    center = Offset(dotX, dotY),
-                                )
-                            }
-                        }
-                    } else {
-                        val satCenterX = if (satOnLeft) {
-                            outerPadPx + radiusPx + jigglePx
-                        } else {
-                            size.width - outerPadPx - radiusPx + jigglePx
-                        }
-                        val mainNearCenterX = if (satOnLeft) {
-                            leadPx + radiusPx + clampedReactionTxPx
-                        } else {
-                            (mainBoxWidthDp.dp.toPx() - radiusPx + clampedReactionTxPx).coerceAtLeast(radiusPx)
-                        }
-
-                        drawCircle(
-                            color = Color.Black,
-                            radius = radiusPx,
-                            center = Offset(satCenterX, radiusPx),
-                        )
-
-                        // Main capsule meniscus bulge reacting to the merging/separating droplet
-                        val meniscusFactor = (1f - abs(sepFrac - 0.38f) / 0.62f).coerceIn(0f, 1f)
-                        if (meniscusFactor > 0.02f) {
-                            val bulgeShiftX = (if (satOnLeft) -1f else 1f) * radiusPx * 0.24f * meniscusFactor
-                            drawCircle(
-                                color = Color.Black,
-                                radius = radiusPx * (0.94f + 0.09f * meniscusFactor),
-                                center = Offset(mainNearCenterX + bulgeShiftX, radiusPx),
-                            )
-                        }
-
-                        if (sepFrac in 0.02f..0.92f) {
-                            val neckU = ((sepFrac - 0.02f) / 0.90f).coerceIn(0f, 1f)
-                            val waistHalfH = radiusPx * (0.92f * (1f - neckU * neckU))
-                            val attachOffsetX = radiusPx * 0.34f
-                            val xStart = if (satOnLeft) satCenterX + attachOffsetX else mainNearCenterX + attachOffsetX
-                            val xEnd = if (satOnLeft) mainNearCenterX - attachOffsetX else satCenterX - attachOffsetX
-                            val midX = (xStart + xEnd) * 0.5f
-                            val anchorHalfH = radiusPx * 0.94f
-                            val path = Path().apply {
-                                moveTo(xStart, radiusPx - anchorHalfH)
-                                quadraticTo(midX, radiusPx - waistHalfH, xEnd, radiusPx - anchorHalfH)
-                                lineTo(xEnd, radiusPx + anchorHalfH)
-                                quadraticTo(midX, radiusPx + waistHalfH, xStart, radiusPx + anchorHalfH)
-                                close()
-                            }
-                            drawPath(path = path, color = Color.Black)
-                        }
-
-                        if (animatedSatGlow > 0.01f) {
-                            val glowAngle = (shaderTime * 190f) % 360f
-                            withTransform({
-                                rotate(degrees = glowAngle, pivot = Offset(satCenterX, radiusPx))
-                            }) {
-                                drawCircle(
-                                    brush = Brush.sweepGradient(
-                                        0.0f to primaryColor.copy(alpha = 0.95f * animatedSatGlow),
-                                        0.35f to tertiaryColor.copy(alpha = 0.88f * animatedSatGlow),
-                                        0.70f to Color.White.copy(alpha = 0.92f * animatedSatGlow),
-                                        1.0f to primaryColor.copy(alpha = 0.95f * animatedSatGlow),
-                                        center = Offset(satCenterX, radiusPx),
-                                    ),
-                                    radius = (radiusPx - 1.1.dp.toPx()).coerceAtLeast(4f),
-                                    center = Offset(satCenterX, radiusPx),
-                                    style = Stroke(width = 2.2.dp.toPx()),
-                                )
-                            }
-                        }
-
-                        // Ultra-small border dot indicators centered at bottom of left satellite circle (only when >1 state)
-                        val dotFade = ((sepFrac - 0.55f) / 0.45f).coerceIn(0f, 1f)
-                        if (dotFade > 0.02f && activeSatellite.totalCount > 1) {
-                            val totalDots = activeSatellite.totalCount
-                            val activeDotIdx = activeSatellite.activeIndex.coerceIn(0, totalDots - 1)
-                            val stepDeg = if (totalDots <= 4) 22f else (240f / totalDots).coerceIn(18f, 42f)
-                            val startDeg = 90f - stepDeg * (totalDots - 1) * 0.5f
-                            val dotOrbitRadiusPx = (radiusPx - 1.55.dp.toPx()).coerceAtLeast(4f)
-                            (0 until totalDots).forEach { i ->
-                                val angleRad = Math.toRadians((startDeg + i * stepDeg).toDouble())
-                                val dotX = satCenterX + (cos(angleRad) * dotOrbitRadiusPx).toFloat()
-                                val dotY = radiusPx + (sin(angleRad) * dotOrbitRadiusPx).toFloat()
-                                val isCurrentDot = i == activeDotIdx
-                                val dotR = (if (isCurrentDot) 1.45.dp else 1.05.dp).toPx()
-                                val haloR = (if (isCurrentDot) 2.15.dp else 1.65.dp).toPx()
-                                drawCircle(
-                                    color = Color.Black.copy(alpha = 0.86f * dotFade),
-                                    radius = haloR,
-                                    center = Offset(dotX, dotY),
-                                )
-                                drawCircle(
-                                    color = if (isCurrentDot) {
-                                        primaryColor.copy(alpha = dotFade)
-                                    } else {
-                                        Color.White.copy(alpha = 0.46f * dotFade)
-                                    },
-                                    radius = dotR,
-                                    center = Offset(dotX, dotY),
-                                )
-                            }
-                        }
-                    }
-                }
+                CapsuleSatelliteMetaballCanvas(
+                    uiState = uiState,
+                    activeSatellite = activeSatellite,
+                    isSatVertical = isSatVertical,
+                    satOnTop = satOnTop,
+                    satOnLeft = satOnLeft,
+                    satDimDp = satDimDp,
+                    liveSatLeadDp = liveSatLeadDp,
+                    sepFrac = sepFrac,
+                    outerPadDp = outerPadDp,
+                    mainBoxWidthDp = mainBoxWidthDp,
+                    mainBoxHeightDp = mainBoxHeightDp,
+                    clampedReactionTxPx = clampedReactionTxPx,
+                    jiggleOffsetDpProvider = { satJiggleOffsetDp.value },
+                    satGlowProvider = { animatedSatGlow },
+                    beatEnvelope = beatEnvelope,
+                    primaryColor = primaryColor,
+                    tertiaryColor = tertiaryColor,
+                )
             }
 
             // Single permanent mainCapsuleBox so pointerInput never unmounts/cancels when satellite appears or hides
@@ -1950,206 +1763,26 @@ fun IslandCapsule(
                     totalHeightDp.coerceAtMost(circleDp + 4f)
                 }
                 val outerPadDp = SATELLITE_OUTER_PAD_DP * sepFrac
-                val iconProgress = ((sepFrac - 0.25f) / 0.75f).coerceIn(0f, 1f)
-                val satInteractAlign = when {
-                    isSatVertical && satOnTop -> Alignment.TopCenter
-                    isSatVertical -> Alignment.BottomCenter
-                    satOnLeft -> Alignment.TopStart
-                    else -> Alignment.TopEnd
-                }
-                Box(
-                    contentAlignment = Alignment.Center,
-                    modifier = Modifier
-                        .align(satInteractAlign)
-                        .padding(
-                            start = if (!isSatVertical && satOnLeft) outerPadDp.dp else 0.dp,
-                            end = if (!isSatVertical && !satOnLeft) outerPadDp.dp else 0.dp,
-                            top = if (isSatVertical && satOnTop) outerPadDp.dp else 0.dp,
-                            bottom = if (isSatVertical && !satOnTop) outerPadDp.dp else 0.dp,
-                        )
-                        .offset {
-                            val px = (satJiggleOffsetDp.value * density.density).roundToInt()
-                            if (isSatVertical) IntOffset(0, px) else IntOffset(px, 0)
-                        }
-                        .size(
-                            width = if (isSatVertical) satDimDp.dp else circleDp.dp,
-                            height = if (isSatVertical) circleDp.dp else satDimDp.dp,
-                        )
-                        .clip(CircleShape)
-                        .pointerInput(Unit) {
-                            awaitEachGesture {
-                                val down = awaitFirstDown(requireUnconsumed = false)
-                                if (!latestInteractionsEnabled || latestUiState.isQsRingOnlyActive) return@awaitEachGesture
-                                down.consume()
-                                val isVerticalSwipe = latestUiState.isLandscape
-                                var swiped = false
-                                var holdTriggered = false
-                                var totalDx = 0f
-                                var totalDy = 0f
-                                val holdJob = coroutineScope.launch {
-                                    delay(320.milliseconds)
-                                    if (!swiped && !isMergingSatelliteIntoMain && !isMergingToCameraBeforeExpand && hypot(totalDx, totalDy) < 22f) {
-                                        holdTriggered = true
-                                        composeHaptics.performHapticFeedback(HapticFeedbackType.Confirm)
-                                        triggerSatelliteMergeThenExpand()
-                                    }
-                                }
-                                do {
-                                    val event = awaitPointerEvent()
-                                    val change = event.changes.firstOrNull()
-                                    if (change != null) {
-                                        if (holdTriggered) {
-                                            change.consume()
-                                            continue
-                                        }
-                                        totalDx = change.position.x - down.position.x
-                                        totalDy = change.position.y - down.position.y
-                                        val primaryAxis = if (isVerticalSwipe) totalDy else totalDx
-                                        val crossAxis = if (isVerticalSwipe) totalDx else totalDy
-                                        if (!swiped && abs(primaryAxis) > 26f && abs(primaryAxis) > abs(crossAxis) * 1.15f) {
-                                            swiped = true
-                                            holdJob.cancel()
-                                            change.consume()
-                                            composeHaptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
-                                            latestCycleSatellite(if (primaryAxis < 0f) 1 else -1)
-                                        }
-                                    }
-                                } while (event.changes.any { it.pressed })
-                                holdJob.cancel()
-
-                                if (!swiped && !holdTriggered && !isMergingSatelliteIntoMain && !isMergingToCameraBeforeExpand && hypot(totalDx, totalDy) < 22f) {
-                                    composeHaptics.performHapticFeedback(HapticFeedbackType.Confirm)
-                                    triggerSatelliteMergeThenExpand()
-                                }
-                            }
-                        },
-                ) {
-                    if (iconProgress > 0.02f) {
-                        Box(
-                            modifier = Modifier.graphicsLayer {
-                                alpha = iconProgress
-                                val sc = 0.45f + 0.55f * iconProgress
-                                scaleX = sc
-                                scaleY = sc
-                            },
-                        ) {
-                            LeftSatelliteBubbleIcon(
-                                satellite = activeSatellite,
-                                primaryColor = primaryColor,
-                                swipeSeq = uiState.satelliteSwipeSeq,
-                                swipeDirection = uiState.satelliteSwipeDirection,
-                            )
-                        }
-                    }
-                }
+                CapsuleSatelliteTouchTarget(
+                    uiState = uiState,
+                    activeSatellite = activeSatellite,
+                    isSatVertical = isSatVertical,
+                    satOnTop = satOnTop,
+                    satOnLeft = satOnLeft,
+                    satDimDp = satDimDp,
+                    circleDp = circleDp,
+                    outerPadDp = outerPadDp,
+                    sepFrac = sepFrac,
+                    jiggleOffsetDpProvider = { satJiggleOffsetDp.value },
+                    interactionsEnabledProvider = { latestInteractionsEnabled },
+                    isMergingProvider = { isMergingSatelliteIntoMain || isMergingToCameraBeforeExpand },
+                    primaryColor = primaryColor,
+                    coroutineScope = coroutineScope,
+                    onCycleSatellite = latestCycleSatellite,
+                    onTriggerExpand = triggerSatelliteMergeThenExpand,
+                )
             }
         }
     }
     }
-}
-
-private suspend fun AwaitPointerEventScope.trackExpandCollapseScrub(
-    startFraction: Float,
-    travelPx: Float,
-    engageCoord: Float,
-    axisHorizontal: Boolean,
-    expandSign: Float,
-    initiallyFromExpanded: Boolean,
-    rootView: View,
-    screenLoc: IntArray,
-    coroutineScope: CoroutineScope,
-    onProgress: (Float) -> Unit,
-    onInteractionPulse: () -> Unit,
-    onSlideMove: () -> Unit = {},
-    onSlideStop: () -> Unit = {},
-    onComplete: (commitExpanded: Boolean, velocityPxPerSec: Float, isFastDirectSwipe: Boolean) -> Unit,
-) {
-    val scrubStartedAtMs = SystemClock.uptimeMillis()
-    var currentFraction = startFraction
-    var lastMovedFraction = startFraction
-    var lastSampleCoord = engageCoord
-    var lastSampleTimeMs = scrubStartedAtMs
-    var smoothedV = 0f
-    var lastPulseTimeMs = lastSampleTimeMs
-    var slideIdleJob: Job? = null
-
-    try {
-        do {
-            val event = awaitPointerEvent()
-            val change = event.changes.firstOrNull()
-            if (change != null) {
-                change.consume()
-                rootView.getLocationOnScreen(screenLoc)
-                val currentCoord = if (axisHorizontal) {
-                    screenLoc[0] + change.position.x
-                } else {
-                    screenLoc[1] + change.position.y
-                }
-                val effectiveDelta = (currentCoord - engageCoord) * expandSign
-                val raw = startFraction + effectiveDelta / travelPx
-                currentFraction = applyScrubRubberBand(raw)
-                if (abs(currentFraction - lastMovedFraction) > 0.004f) {
-                    lastMovedFraction = currentFraction
-                    onSlideMove()
-                    slideIdleJob?.cancel()
-                    slideIdleJob = coroutineScope.launch {
-                        delay(85.milliseconds)
-                        onSlideStop()
-                    }
-                }
-                onProgress(currentFraction)
-
-                val dtMs = change.uptimeMillis - lastSampleTimeMs
-                if (dtMs in 4L..120L) {
-                    val instantV = ((currentCoord - lastSampleCoord) * expandSign) / (dtMs / 1000f)
-                    smoothedV = if (smoothedV == 0f) instantV else smoothedV * 0.55f + instantV * 0.45f
-                    lastSampleCoord = currentCoord
-                    lastSampleTimeMs = change.uptimeMillis
-                } else if (dtMs > 120L) {
-                    smoothedV = 0f
-                    lastSampleCoord = currentCoord
-                    lastSampleTimeMs = change.uptimeMillis
-                }
-
-                if (change.uptimeMillis - lastPulseTimeMs >= 350L) {
-                    lastPulseTimeMs = change.uptimeMillis
-                    onInteractionPulse()
-                }
-            }
-        } while (event.changes.any { it.pressed })
-    } finally {
-        slideIdleJob?.cancel()
-        onSlideStop()
-    }
-
-    val gestureDurationMs = SystemClock.uptimeMillis() - scrubStartedAtMs
-    val isFastDirectSwipe = (abs(smoothedV) >= 560f && gestureDurationMs <= 340L) ||
-        (gestureDurationMs <= 180L && abs(smoothedV) >= 340f)
-    val commitExpanded = if (initiallyFromExpanded) {
-        (currentFraction >= 0.75f && smoothedV > -600f) || smoothedV > 380f
-    } else {
-        (currentFraction >= 0.25f && smoothedV >= -350f) || smoothedV > 620f
-    }
-    onComplete(commitExpanded, smoothedV, isFastDirectSwipe)
-}
-
-private fun applyScrubRubberBand(raw: Float): Float = when {
-    raw > 1f -> {
-        val over = raw - 1f
-        1f + (over / (1f + over * 3.2f)) * 0.14f
-    }
-    raw < 0f -> {
-        val under = -raw
-        -(under / (1f + under * 4f)) * 0.04f
-    }
-    else -> raw
-}
-
-private fun isSatelliteCardContent(content: CapsuleContent): Boolean = when (content) {
-    is CapsuleContent.Torch,
-    is CapsuleContent.Hotspot,
-    is CapsuleContent.LiveActivity,
-    is CapsuleContent.SystemStatus,
-    -> true
-    else -> false
 }

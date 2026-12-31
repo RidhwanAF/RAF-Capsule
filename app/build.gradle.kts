@@ -27,20 +27,24 @@ android {
         applicationId = "com.raf.capsuleos"
         minSdk = 33
         targetSdk = 37
-        versionCode = 11
-        versionName = "1.4.0"
+        versionCode = 12
+        versionName = "1.5.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
+    fun resolveSigningProp(key: String): String? =
+        localProperties.getProperty(key)?.takeIf { it.isNotBlank() }
+            ?: System.getenv(key)?.takeIf { it.isNotBlank() }
+
     signingConfigs {
         create("release") {
-            val storePath = localProperties.getProperty("RELEASE_STORE_FILE")
+            val storePath = resolveSigningProp("RELEASE_STORE_FILE")
             if (!storePath.isNullOrBlank()) {
                 storeFile = file(storePath)
-                storePassword = localProperties.getProperty("RELEASE_STORE_PASSWORD")
-                keyAlias = localProperties.getProperty("RELEASE_KEY_ALIAS")
-                keyPassword = localProperties.getProperty("RELEASE_KEY_PASSWORD")
+                storePassword = resolveSigningProp("RELEASE_STORE_PASSWORD")
+                keyAlias = resolveSigningProp("RELEASE_KEY_ALIAS")
+                keyPassword = resolveSigningProp("RELEASE_KEY_PASSWORD")
             }
         }
     }

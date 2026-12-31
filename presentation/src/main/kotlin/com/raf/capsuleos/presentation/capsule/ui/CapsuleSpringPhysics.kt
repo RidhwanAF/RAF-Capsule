@@ -5,6 +5,10 @@ import kotlin.math.sqrt
 
 internal const val CAPSULE_SPRING_STIFFNESS = 410f
 internal const val CAPSULE_SPRING_DAMPING = 0.82f
+internal const val CAPSULE_EXPAND_STIFFNESS = 385f
+internal const val CAPSULE_EXPAND_DAMPING = 0.80f
+internal const val CAPSULE_COLLAPSE_STIFFNESS = 510f
+internal const val CAPSULE_COLLAPSE_DAMPING = 0.92f
 internal const val CAPSULE_BLUR_SPRING_STIFFNESS = 460f
 internal const val CAPSULE_BLUR_SPRING_DAMPING = 0.96f
 internal const val CAPSULE_JIGGLE_STIFFNESS = 520f

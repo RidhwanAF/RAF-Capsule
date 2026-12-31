@@ -2,6 +2,7 @@ package com.raf.capsuleos.presentation.navigation
 
 import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -26,7 +27,8 @@ import com.raf.capsuleos.presentation.simulation.SimulationScreen
  * Top-level Jetpack Navigation 3 host managing [CapsuleRoute.Setup], separate customization screens
  * ([CapsuleRoute.CameraPosition], [CapsuleRoute.BehaviorLayout], [CapsuleRoute.IndicatorsMedia],
  * [CapsuleRoute.GesturesActions]), [CapsuleRoute.Simulation], and [CapsuleRoute.AppSettings]
- * with scaleIn/scaleOut (1.0 <-> 1.15) + fade transitions and [SharedTransitionLayout] morphing.
+ * with Material 3 Expressive depth scaling (`0.94 -> 1.0` forward, `1.0 -> 0.90` pop) and
+ * [SharedTransitionLayout] morphing.
  *
  * @param modifier Applied to the root [SharedTransitionLayout] container.
  */
@@ -51,30 +53,30 @@ fun CapsuleNavHost(
             ),
             transitionSpec = {
                 (scaleIn(
-                    initialScale = 1.15f,
-                    animationSpec = tween(320, easing = FastOutSlowInEasing),
-                ) + fadeIn(tween(240))) togetherWith (scaleOut(
-                    targetScale = 1.15f,
-                    animationSpec = tween(260, easing = FastOutSlowInEasing),
-                ) + fadeOut(tween(180)))
+                    initialScale = 0.94f,
+                    animationSpec = spring(dampingRatio = 0.86f, stiffness = 420f),
+                ) + fadeIn(tween(220))) togetherWith (scaleOut(
+                    targetScale = 1.04f,
+                    animationSpec = tween(200, easing = FastOutSlowInEasing),
+                ) + fadeOut(tween(150)))
             },
             popTransitionSpec = {
                 (scaleIn(
-                    initialScale = 1.15f,
-                    animationSpec = tween(300, easing = FastOutSlowInEasing),
-                ) + fadeIn(tween(220))) togetherWith (scaleOut(
-                    targetScale = 1.15f,
-                    animationSpec = tween(240, easing = FastOutSlowInEasing),
-                ) + fadeOut(tween(170)))
+                    initialScale = 0.95f,
+                    animationSpec = spring(dampingRatio = 0.88f, stiffness = 440f),
+                ) + fadeIn(tween(200))) togetherWith (scaleOut(
+                    targetScale = 0.90f,
+                    animationSpec = tween(220, easing = FastOutSlowInEasing),
+                ) + fadeOut(tween(160)))
             },
             predictivePopTransitionSpec = {
                 (scaleIn(
-                    initialScale = 1.15f,
-                    animationSpec = tween(300, easing = FastOutSlowInEasing),
-                ) + fadeIn(tween(220))) togetherWith (scaleOut(
-                    targetScale = 1.15f,
-                    animationSpec = tween(240, easing = FastOutSlowInEasing),
-                ) + fadeOut(tween(170)))
+                    initialScale = 0.95f,
+                    animationSpec = spring(dampingRatio = 0.88f, stiffness = 440f),
+                ) + fadeIn(tween(200))) togetherWith (scaleOut(
+                    targetScale = 0.90f,
+                    animationSpec = tween(220, easing = FastOutSlowInEasing),
+                ) + fadeOut(tween(160)))
             },
             entryProvider = entryProvider {
                 entry<CapsuleRoute.Setup> {

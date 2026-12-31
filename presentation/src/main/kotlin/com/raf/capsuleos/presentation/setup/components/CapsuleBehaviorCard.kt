@@ -131,6 +131,19 @@ fun CapsuleBehaviorCard(
                     },
                     modifier = itemMod,
                 )
+
+                BehaviorSwitchRow(
+                    label = stringResource(R.string.label_throttle_shaders_battery_saver),
+                    checked = preferences.throttleShadersOnBatterySaver,
+                    enabled = true,
+                    onCheckedChange = { checked ->
+                        haptics.performHapticFeedback(
+                            if (checked) HapticFeedbackType.ToggleOn else HapticFeedbackType.ToggleOff,
+                        )
+                        onUpdatePreferences { it.copy(throttleShadersOnBatterySaver = checked) }
+                    },
+                    modifier = itemMod,
+                )
             }
         }
 

@@ -1,26 +1,35 @@
 package com.raf.capsuleos.presentation.setup.components
 
+import android.content.Intent
+import android.graphics.Bitmap
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AirplanemodeActive
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.BatterySaver
 import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.DataSaverOn
 import androidx.compose.material.icons.rounded.DoNotDisturbOn
 import androidx.compose.material.icons.rounded.FlashlightOn
@@ -28,39 +37,53 @@ import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.NotificationsOff
 import androidx.compose.material.icons.rounded.RadioButtonChecked
+import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material.icons.rounded.VpnKey
 import androidx.compose.material.icons.rounded.WifiTethering
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.graphics.drawable.toBitmap
 import com.raf.capsuleos.domain.model.CapsulePreferences
 import com.raf.capsuleos.domain.model.ExpandedMediaGlowEffect
 import com.raf.capsuleos.domain.model.HorizontalMediaGlowStyle
 import com.raf.capsuleos.domain.model.MediaAnimationColorMode
 import com.raf.capsuleos.domain.model.SatellitePosition
 import com.raf.capsuleos.presentation.R
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlin.math.roundToInt
 
 /**
@@ -79,6 +102,7 @@ fun IndicatorsAndMediaCard(
 ) {
     val haptics = LocalHapticFeedback.current
     var expanded by rememberSaveable { mutableStateOf(initiallyExpanded) }
+    var showMutedAppsDialog by rememberSaveable { mutableStateOf(false) }
     val isBodyVisible = !collapsible || expanded
 
     ExpandableCategoryCard(
@@ -165,6 +189,63 @@ fun IndicatorsAndMediaCard(
                         onUpdatePreferences { it.copy(enableCallAutoExpand = checked) }
                     },
                     modifier = itemMod,
+                )
+            }
+
+            HorizontalDivider(
+                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f),
+                modifier = Modifier.padding(vertical = 4.dp),
+            )
+
+            val mutedCount = preferences.mutedNotificationPackages.size
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(10.dp))
+                    .clickable {
+                        haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                        showMutedAppsDialog = true
+                    }
+                    .padding(vertical = 6.dp, horizontal = 2.dp),
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.weight(1f),
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.NotificationsOff,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(18.dp),
+                    )
+                    Spacer(modifier = Modifier.width(10.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = stringResource(R.string.label_muted_notification_apps),
+                            style = MaterialTheme.typography.bodyMedium,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.basicMarquee(),
+                        )
+                        Text(
+                            text = if (mutedCount == 0) {
+                                stringResource(R.string.msg_muted_notification_apps_none)
+                            } else {
+                                pluralStringResource(R.plurals.msg_muted_notification_apps_count, mutedCount, mutedCount)
+                            },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
+                Icon(
+                    imageVector = Icons.Rounded.ChevronRight,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
         }
@@ -462,7 +543,35 @@ fun IndicatorsAndMediaCard(
                         },
                         modifier = itemMod,
                     )
+                    IndicatorSwitchRow(
+                        label = stringResource(R.string.label_enable_wavy_media_seekbar),
+                        checked = preferences.enableWavyMediaSeekbar,
+                        onCheckedChange = { checked ->
+                            haptics.performHapticFeedback(
+                                if (checked) HapticFeedbackType.ToggleOn else HapticFeedbackType.ToggleOff,
+                            )
+                            onUpdatePreferences { it.copy(enableWavyMediaSeekbar = checked) }
+                        },
+                        modifier = itemMod,
+                    )
                 }
+
+                val btOffsetMs = preferences.bluetoothAudioSyncOffsetMs.coerceIn(0, 300)
+                PrecisionTuningSliderRow(
+                    label = stringResource(R.string.label_bt_audio_sync_offset),
+                    valueLabel = if (btOffsetMs == 0) {
+                        stringResource(R.string.label_bt_audio_sync_auto)
+                    } else {
+                        "$btOffsetMs ms"
+                    },
+                    value = btOffsetMs.toFloat(),
+                    valueRange = 0f..300f,
+                    stepSize = 10f,
+                    onValueChange = { nextMs ->
+                        val snappedMs = ((nextMs / 10f).roundToInt() * 10).coerceIn(0, 300)
+                        onUpdatePreferences { it.copy(bluetoothAudioSyncOffsetMs = snappedMs) }
+                    },
+                )
 
                 HorizontalDivider(
                     color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f),
@@ -553,6 +662,139 @@ fun IndicatorsAndMediaCard(
             }
         }
     }
+
+    if (showMutedAppsDialog) {
+        MutedNotificationAppsDialog(
+            mutedPackages = preferences.mutedNotificationPackages,
+            onTogglePackage = { pkg ->
+                haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                onUpdatePreferences { current ->
+                    val next = if (pkg in current.mutedNotificationPackages) {
+                        current.mutedNotificationPackages - pkg
+                    } else {
+                        current.mutedNotificationPackages + pkg
+                    }
+                    current.copy(mutedNotificationPackages = next)
+                }
+            },
+            onDismiss = { showMutedAppsDialog = false },
+        )
+    }
+}
+
+private data class MutedAppEntry(
+    val packageName: String,
+    val label: String,
+    val icon: ImageBitmap?,
+)
+
+@Composable
+private fun MutedNotificationAppsDialog(
+    mutedPackages: Set<String>,
+    onTogglePackage: (String) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val context = LocalContext.current
+    var query by remember { mutableStateOf("") }
+    var apps by remember { mutableStateOf<List<MutedAppEntry>>(emptyList()) }
+
+    LaunchedEffect(context) {
+        apps = withContext(Dispatchers.IO) {
+            val pm = context.packageManager
+            val launcherIntent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+            pm.queryIntentActivities(launcherIntent, 0)
+                .distinctBy { it.activityInfo.packageName }
+                .map { info ->
+                    val pkg = info.activityInfo.packageName
+                    val label = runCatching { info.loadLabel(pm).toString() }.getOrDefault(pkg)
+                    val bmp = runCatching {
+                        info.loadIcon(pm)
+                            .toBitmap(width = 64, height = 64, config = Bitmap.Config.ARGB_8888)
+                            .asImageBitmap()
+                    }.getOrNull()
+                    MutedAppEntry(packageName = pkg, label = label, icon = bmp)
+                }
+                .sortedBy { it.label.lowercase() }
+        }
+    }
+
+    val filtered = remember(apps, query) {
+        val needle = query.trim().lowercase()
+        if (needle.isEmpty()) {
+            apps
+        } else {
+            apps.filter { it.label.lowercase().contains(needle) || it.packageName.lowercase().contains(needle) }
+        }
+    }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(text = stringResource(R.string.title_muted_notification_apps_dialog)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedTextField(
+                    value = query,
+                    onValueChange = { query = it },
+                    placeholder = { Text(text = stringResource(R.string.hint_search_apps)) },
+                    leadingIcon = { Icon(imageVector = Icons.Rounded.Search, contentDescription = null) },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                LazyColumn(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = 320.dp),
+                ) {
+                    items(items = filtered, key = { it.packageName }) { item ->
+                        val isMuted = item.packageName in mutedPackages
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(10.dp))
+                                .clickable { onTogglePackage(item.packageName) }
+                                .padding(horizontal = 4.dp, vertical = 6.dp),
+                        ) {
+                            Checkbox(
+                                checked = isMuted,
+                                onCheckedChange = { onTogglePackage(item.packageName) },
+                            )
+                            item.icon?.let { bmp ->
+                                Image(
+                                    bitmap = bmp,
+                                    contentDescription = item.label,
+                                    modifier = Modifier
+                                        .size(28.dp)
+                                        .clip(RoundedCornerShape(7.dp)),
+                                )
+                            }
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = item.label,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                                Text(
+                                    text = item.packageName,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) {
+                Text(text = stringResource(R.string.action_done))
+            }
+        },
+    )
 }
 
 @Composable

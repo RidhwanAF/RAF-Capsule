@@ -39,6 +39,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
@@ -51,7 +52,9 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.raf.capsuleos.domain.model.AudioBeatState
 import com.raf.capsuleos.domain.model.AudioStreamType
+import com.raf.capsuleos.domain.model.CameraAnchorPosition
 import com.raf.capsuleos.domain.model.CapsuleContent
 import com.raf.capsuleos.domain.model.CapsuleEvent
 import com.raf.capsuleos.domain.model.CapsuleUiState
@@ -264,12 +267,25 @@ fun CapsulePhoneMockup(
         val outerAuraHeightDp = (staticTargetSpec.topYDp + staticTargetSpec.heightDp + 36f)
             .coerceAtLeast(180f)
             .dp
+        val cutoutOriginNormalized = Offset(
+            x = when (prefs.cameraPosition) {
+                CameraAnchorPosition.LEFT -> 0.16f
+                CameraAnchorPosition.RIGHT -> 0.84f
+                CameraAnchorPosition.CENTER -> 0.5f
+            },
+            y = 0f,
+        )
+        val isBatterySaverThrottled = capsuleState.isBatterySaverActive && prefs.throttleShadersOnBatterySaver
         OuterScreenExpansionAura(
             visible = shouldShowOuterExpansionAura(capsuleState),
             colorA = outerAuraColorA,
             colorB = outerAuraColorB,
             screenCornerRadiusDp = outerBezelRadius.value,
             spreadDp = 68f,
+            cutoutOriginNormalized = cutoutOriginNormalized,
+            audioBeatState = uiState.simulatedAudioBeat,
+            isMediaPlaying = uiState.isMediaPlaying,
+            isBatterySaverThrottled = isBatterySaverThrottled,
             modifier = Modifier
                 .align(Alignment.TopCenter)
                 .fillMaxWidth()
@@ -280,6 +296,8 @@ fun CapsulePhoneMockup(
         MockupAnimatedCapsuleLayer(
             springHost = springHost,
             capsuleState = capsuleState,
+            audioBeatState = uiState.simulatedAudioBeat,
+            isBatterySaverThrottled = isBatterySaverThrottled,
             onEvent = onEvent,
             onTogglePlayPause = onTogglePlayPause,
             onSkipNext = onSkipNext,
@@ -359,6 +377,8 @@ private fun MockupAnimatedCapsuleLayer(
     modifier: Modifier = Modifier,
     springHost: CapsuleMockupSpringHost,
     capsuleState: CapsuleUiState,
+    audioBeatState: AudioBeatState,
+    isBatterySaverThrottled: Boolean,
     onEvent: (CapsuleEvent) -> Unit,
     onTogglePlayPause: (String) -> Unit,
     onSkipNext: (String) -> Unit,
@@ -398,6 +418,8 @@ private fun MockupAnimatedCapsuleLayer(
                 scrubPresentation = springHost.scrubPresentation,
                 isForceCameraCircleStage = springHost.forceCameraCircleStage,
                 isSatelliteDelayedStage = springHost.suppressSatelliteStage,
+                isBatterySaverThrottled = isBatterySaverThrottled,
+                audioBeatState = audioBeatState,
                 onHoldingStateChanged = springHost::onHoldingChanged,
                 onHoldPeekStart = { onEvent(CapsuleEvent.HoldPeekStarted) },
                 onHoldPeekEnd = { onEvent(CapsuleEvent.HoldPeekReleased) },
@@ -414,6 +436,7 @@ private fun MockupAnimatedCapsuleLayer(
                 onVerticalScrubStart = springHost::startVerticalScrub,
                 onVerticalScrubProgress = springHost::updateVerticalScrub,
                 onVerticalScrubEnd = springHost::endVerticalScrub,
+                onSelectNotification = { index -> onEvent(CapsuleEvent.SelectNotification(index)) },
                 onOpenNotification = onOpenNotification,
                 onTriggerNotificationAction = onTriggerNotificationAction,
                 onDismissNotification = onDismissNotification,

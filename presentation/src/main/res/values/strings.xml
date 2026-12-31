@@ -309,4 +309,21 @@
     <string name="msg_xiaomi_battery_desc">Exempts Capsule OS from MIUI battery killer so the capsule stays responsive.</string>
     <string name="label_xiaomi_popup_bg">Background Pop-up Windows</string>
     <string name="msg_xiaomi_popup_bg_desc">Enable Display pop-up windows while running in the background in Other Permissions.</string>
+    <string name="label_enable_wavy_media_seekbar">Wavy Media Seekbar</string>
+    <string name="label_bt_audio_sync_offset">Bluetooth Audio Sync Offset</string>
+    <string name="label_bt_audio_sync_auto">Auto (130 ms BT)</string>
+    <string name="label_throttle_shaders_battery_saver">Pause Shaders on Battery Saver</string>
+    <string name="label_muted_notification_apps">Muted Notification Apps</string>
+    <string name="msg_muted_notification_apps_none">None muted</string>
+    <plurals name="msg_muted_notification_apps_count">
+        <item quantity="one">%1$d app muted</item>
+        <item quantity="other">%1$d apps muted</item>
+    </plurals>
+    <string name="title_muted_notification_apps_dialog">Mute Notification Apps</string>
+    <string name="action_done">Done</string>
+    <string name="label_sim_audio_mood">Audio Beat Mood</string>
+    <string name="label_sim_mood_off">Off</string>
+    <string name="label_sim_mood_calm">Calm</string>
+    <string name="label_sim_mood_vocal">Vocal</string>
+    <string name="label_sim_mood_edm">EDM</string>
 </resources>

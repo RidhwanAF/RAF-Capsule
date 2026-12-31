@@ -279,4 +279,20 @@
     <string name="msg_xiaomi_popup_bg_desc">在其他权限中允许“后台弹出界面”以保障悬浮窗稳定。</string>
     <string name="label_audio_visualizer_permission">节拍响应媒体可视化（音频）</string>
     <string name="msg_audio_visualizer_permission_desc">通过 Android Visualizer 读取全局音频 FFT，让展开后的媒体动画随节拍律动。</string>
+    <string name="label_enable_wavy_media_seekbar">波浪形媒体进度条</string>
+    <string name="label_bt_audio_sync_offset">蓝牙音频同步偏移</string>
+    <string name="label_bt_audio_sync_auto">自动 (130 ms BT)</string>
+    <string name="label_throttle_shaders_battery_saver">省电模式下暂停着色器</string>
+    <string name="label_muted_notification_apps">已静音通知的应用</string>
+    <string name="msg_muted_notification_apps_none">无静音应用</string>
+    <plurals name="msg_muted_notification_apps_count">
+        <item quantity="other">已静音 %1$d 个应用</item>
+    </plurals>
+    <string name="title_muted_notification_apps_dialog">静音应用通知</string>
+    <string name="action_done">完成</string>
+    <string name="label_sim_audio_mood">音频节拍氛围</string>
+    <string name="label_sim_mood_off">关闭</string>
+    <string name="label_sim_mood_calm">舒缓</string>
+    <string name="label_sim_mood_vocal">人声</string>
+    <string name="label_sim_mood_edm">EDM</string>
 </resources>

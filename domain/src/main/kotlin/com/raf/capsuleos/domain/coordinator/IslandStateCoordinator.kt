@@ -152,6 +152,9 @@ class IslandStateCoordinator(
             if (routingChanged) {
                 reconcileSatelliteAndMainStack(preferences)
             }
+            if (prev.mutedNotificationPackages != preferences.mutedNotificationPackages) {
+                pruneMutedNotifications(preferences.mutedNotificationPackages)
+            }
             if (wasHidden != isHiddenByEnvironment) {
                 syncHiddenOrActive()
             } else if (wasRestricted != isRestrictedToRingByQs) {
@@ -223,6 +226,7 @@ class IslandStateCoordinator(
             is CapsuleEvent.CycleLeftSatellite -> handleCycleLeftSatellite(event.direction)
             is CapsuleEvent.NotificationPosted -> handleNotificationPosted(event.notification)
             is CapsuleEvent.NotificationRemoved -> handleNotificationRemoved(event.key)
+            is CapsuleEvent.SelectNotification -> handleSelectNotification(event.index)
             is CapsuleEvent.TorchUpdated -> handleTorchUpdated(event.torch)
             is CapsuleEvent.VolumeChanged -> handleVolumeChanged(event.volume)
             is CapsuleEvent.AlarmUpdated -> enqueueTransient(
@@ -429,6 +433,9 @@ class IslandStateCoordinator(
     }
 
     private fun handleNotificationPosted(notification: CapsuleContent.NotificationAlert) {
+        if (notification.packageName in _uiState.value.preferences.mutedNotificationPackages) {
+            return
+        }
         val stackId = "notif:${notification.key}"
         val existing = viewStack.firstOrNull { it.stackId == stackId }
         val existingAlert = existing?.content as? CapsuleContent.NotificationAlert
@@ -468,6 +475,7 @@ class IslandStateCoordinator(
                 viewStack[idx] = viewStack[idx].copy(burstUntilMs = 0L)
             }
         }
+        syncActiveNotificationsInUiState()
 
         if (isHiddenByEnvironment || isHoldFromRingActive || isRestrictedToRingByQs) return
 
@@ -476,8 +484,8 @@ class IslandStateCoordinator(
             val shown = currentState.content
             if (shown is CapsuleContent.NotificationAlert) {
                 if (shown.key == notification.key) {
-                    // Same conversation updated with a newer unread message: refresh in-place immediately
                     _uiState.update { it.copy(content = notification) }
+                    syncActiveNotificationsInUiState()
                 } else {
                     val userPinnedThisNotification = hasInteractedInCurrentState3 ||
                         isReplyingInCard ||
@@ -491,7 +499,6 @@ class IslandStateCoordinator(
             return
         }
 
-        // System-like notification behavior: immediately show newest notification unless user manually pinned one
         val userPinnedNotification = manualOverrideStackId?.startsWith("notif:") == true
         if (!userPinnedNotification) {
             clearManualOverride()
@@ -504,13 +511,94 @@ class IslandStateCoordinator(
             clearManualOverride()
         }
         removeStackItem("notif:$key", allowImmediateReplace = false)
+        val remaining = syncActiveNotificationsInUiState()
         val currentState = _uiState.value
         if (currentState.visualState == CapsuleVisualState.STATE3_FULL_EXPANDED) {
             val shown = currentState.content
             if (shown is CapsuleContent.NotificationAlert && shown.key == key && !isReplyingInCard) {
-                collapseToBaseState()
+                val nextAlert = remaining.firstOrNull()
+                if (nextAlert != null) {
+                    manualOverrideStackId = "notif:${nextAlert.key}"
+                    _uiState.update {
+                        it.copy(
+                            content = nextAlert,
+                            selectedNotificationIndex = 0,
+                        )
+                    }
+                    scheduleState3AutoCollapse()
+                } else {
+                    collapseToBaseState()
+                }
             }
         }
+    }
+
+    private fun handleSelectNotification(index: Int) {
+        val activeNotifs = currentActiveNotificationList()
+        if (activeNotifs.isEmpty()) return
+        val safeIndex = index.coerceIn(0, activeNotifs.lastIndex)
+        val selected = activeNotifs[safeIndex]
+        manualOverrideStackId = "notif:${selected.key}"
+        _uiState.update { current ->
+            current.copy(
+                activeNotifications = activeNotifs,
+                selectedNotificationIndex = safeIndex,
+                content = if (current.visualState == CapsuleVisualState.STATE3_FULL_EXPANDED &&
+                    current.content is CapsuleContent.NotificationAlert
+                ) {
+                    selected
+                } else {
+                    current.content
+                },
+            )
+        }
+        handleCardInteraction()
+    }
+
+    private fun pruneMutedNotifications(mutedPackages: Set<String>) {
+        if (mutedPackages.isEmpty()) {
+            syncActiveNotificationsInUiState()
+            return
+        }
+        val removedKeys = viewStack
+            .filter { entry ->
+                val alert = entry.content as? CapsuleContent.NotificationAlert
+                alert != null && alert.packageName in mutedPackages
+            }
+            .map { entry -> (entry.content as CapsuleContent.NotificationAlert).key }
+        if (removedKeys.isEmpty()) return
+        removedKeys.forEach { key ->
+            handleNotificationRemoved(key)
+        }
+    }
+
+    private fun currentActiveNotificationList(): List<CapsuleContent.NotificationAlert> =
+        viewStack
+            .filter { it.content is CapsuleContent.NotificationAlert }
+            .sortedByDescending { it.updatedAtMs }
+            .map { it.content as CapsuleContent.NotificationAlert }
+
+    private fun syncActiveNotificationsInUiState(): List<CapsuleContent.NotificationAlert> {
+        val activeNotifs = currentActiveNotificationList()
+        val shownKey = (_uiState.value.content as? CapsuleContent.NotificationAlert)?.key
+        val selectedIdx = if (activeNotifs.isEmpty() || shownKey == null) {
+            0
+        } else {
+            activeNotifs.indexOfFirst { it.key == shownKey }.coerceAtLeast(0)
+        }
+        _uiState.update { current ->
+            if (current.activeNotifications == activeNotifs &&
+                current.selectedNotificationIndex == selectedIdx
+            ) {
+                current
+            } else {
+                current.copy(
+                    activeNotifications = activeNotifs,
+                    selectedNotificationIndex = selectedIdx,
+                )
+            }
+        }
+        return activeNotifs
     }
 
     private fun handleMediaUpdated(media: CapsuleContent.Media?) {
@@ -1307,6 +1395,9 @@ class IslandStateCoordinator(
         } else {
             activeSystemStatuses.remove(status.kind)
         }
+        if (status.kind == SystemStatusKind.BATTERY_SAVER) {
+            _uiState.update { it.copy(isBatterySaverActive = status.isActive) }
+        }
         val current = _uiState.value
         if (current.visualState == CapsuleVisualState.STATE3_FULL_EXPANDED) {
             val expandedStatus = current.content as? CapsuleContent.SystemStatus
@@ -1545,6 +1636,7 @@ class IslandStateCoordinator(
                 isExpandedFromSatellite = fromSatellite,
             )
         }
+        syncActiveNotificationsInUiState()
         if (fromSatellite) {
             triggerSatelliteGlowPulse()
         }
@@ -1613,6 +1705,7 @@ class IslandStateCoordinator(
         }
 
         pruneExpired(now)
+        syncActiveNotificationsInUiState()
         val pinnedOverride = activeOverrideId?.let { id ->
             viewStack.firstOrNull { it.stackId == id }
                 ?: buildCarouselEntries(now).firstOrNull { it.stackId == id }

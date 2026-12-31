@@ -281,4 +281,21 @@
     <string name="msg_xiaomi_popup_bg_desc">अन्य अनुमतियों में बैकग्राउंड में पॉप-अप विंडो दिखाना सक्षम करें।</string>
     <string name="label_audio_visualizer_permission">बीट-रिएक्टिव मीडिया विज़ुअलाइज़र (ऑडियो)</string>
     <string name="msg_audio_visualizer_permission_desc">Android Visualizer के ज़रिए ग्लोबल ऑडियो FFT पढ़ता है ताकि मीडिया एनिमेशन बीट के साथ चलें।</string>
+    <string name="label_enable_wavy_media_seekbar">लहराती मीडिया सीकबार</string>
+    <string name="label_bt_audio_sync_offset">ब्लूटूथ ऑडियो सिंक ऑफ़सेट</string>
+    <string name="label_bt_audio_sync_auto">ऑटो (130 ms BT)</string>
+    <string name="label_throttle_shaders_battery_saver">बैटरी सेवर पर शेडर रोकें</string>
+    <string name="label_muted_notification_apps">म्यूट किए गए नोटिफिकेशन ऐप</string>
+    <string name="msg_muted_notification_apps_none">कोई म्यूट नहीं</string>
+    <plurals name="msg_muted_notification_apps_count">
+        <item quantity="one">%1$d ऐप म्यूट</item>
+        <item quantity="other">%1$d ऐप म्यूट</item>
+    </plurals>
+    <string name="title_muted_notification_apps_dialog">ऐप नोटिफिकेशन म्यूट करें</string>
+    <string name="action_done">पूर्ण</string>
+    <string name="label_sim_audio_mood">ऑडियो बीट मूड</string>
+    <string name="label_sim_mood_off">बंद</string>
+    <string name="label_sim_mood_calm">शांत</string>
+    <string name="label_sim_mood_vocal">वोकल</string>
+    <string name="label_sim_mood_edm">EDM</string>
 </resources>

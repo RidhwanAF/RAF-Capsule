@@ -82,6 +82,7 @@ fun SimulationContent(
     onTriggerUnlock: () -> Unit,
     onResetRing: () -> Unit,
     onSelectPreviewPosition: (CameraAnchorPosition) -> Unit,
+    onSelectAudioMood: (SimulationAudioMood) -> Unit = {},
     onTogglePlayPause: (String) -> Unit,
     onSkipNext: (String) -> Unit,
     onSkipPrevious: (String) -> Unit,
@@ -239,6 +240,7 @@ fun SimulationContent(
                             onTriggerUnlock = onTriggerUnlock,
                             onResetRing = onResetRing,
                             onSelectPreviewPosition = onSelectPreviewPosition,
+                            onSelectAudioMood = onSelectAudioMood,
                         )
                     }
                 }
@@ -314,6 +316,7 @@ fun SimulationContent(
                             onTriggerUnlock = onTriggerUnlock,
                             onResetRing = onResetRing,
                             onSelectPreviewPosition = onSelectPreviewPosition,
+                            onSelectAudioMood = onSelectAudioMood,
                             modifier = Modifier
                                 .widthIn(max = 1040.dp)
                                 .fillMaxWidth(),

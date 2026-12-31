@@ -5,6 +5,7 @@ import android.os.SystemClock
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.raf.capsuleos.domain.coordinator.IslandStateCoordinator
+import com.raf.capsuleos.domain.model.AudioBeatState
 import com.raf.capsuleos.domain.model.AudioStreamType
 import com.raf.capsuleos.domain.model.BluetoothDeviceCategory
 import com.raf.capsuleos.domain.model.BrightnessInfo
@@ -35,7 +36,11 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import javax.inject.Inject
+import kotlin.math.PI
+import kotlin.math.exp
+import kotlin.math.sin
 import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.seconds
 
 /**
  * Owns a dedicated, completely isolated [IslandStateCoordinator] sandbox so every gesture,
@@ -112,6 +117,7 @@ class SimulationViewModel @Inject constructor(
     private var notifCounter = 0
 
     private val simMetaState = MutableStateFlow(SandboxMeta())
+    private val simulatedAudioBeatState = MutableStateFlow(AudioBeatState.Silent)
 
     private val sandboxCoordinator = IslandStateCoordinator(
         scope = viewModelScope,
@@ -139,7 +145,8 @@ class SimulationViewModel @Inject constructor(
     val uiState: StateFlow<SimulationUiState> = combine(
         sandboxCoordinator.uiState,
         simMetaState,
-    ) { capsuleState, meta ->
+        simulatedAudioBeatState,
+    ) { capsuleState, meta, simBeat ->
         SimulationUiState(
             capsuleUiState = capsuleState,
             isMediaPlaying = meta.isMediaPlaying,
@@ -148,11 +155,13 @@ class SimulationViewModel @Inject constructor(
             isScreenLocked = meta.isScreenLocked,
             simulatedBrightnessPercent = meta.brightnessPercent,
             isAutoBrightness = meta.isAutoBrightness,
+            audioMood = meta.audioMood,
+            simulatedAudioBeat = simBeat,
             latestActionLog = meta.latestLog,
         )
     }.stateIn(
         scope = viewModelScope,
-        started = SharingStarted.WhileSubscribed(5_000),
+        started = SharingStarted.WhileSubscribed(5.seconds.inWholeMilliseconds),
         initialValue = SimulationUiState(),
     )
 
@@ -215,6 +224,97 @@ class SimulationViewModel @Inject constructor(
                     sandboxCoordinator.onEvent(CapsuleEvent.MediaUpdated(active))
                 }
             }
+        }
+
+        viewModelScope.launch {
+            var elapsedMs = 0L
+            var hitSeq = 0
+            var lastHitMs = -1000L
+            while (true) {
+                delay(50.milliseconds)
+                elapsedMs += 50L
+                val meta = simMetaState.value
+                if (!meta.isMediaPlaying || meta.audioMood == SimulationAudioMood.OFF) {
+                    if (simulatedAudioBeatState.value != AudioBeatState.Silent) {
+                        simulatedAudioBeatState.value = AudioBeatState.Silent
+                    }
+                    continue
+                }
+                val tSec = elapsedMs / 1000f
+                val beat = when (meta.audioMood) {
+                    SimulationAudioMood.OFF -> AudioBeatState.Silent
+                    SimulationAudioMood.CALM_LOFI -> {
+                        val sway = 0.5f + 0.5f * sin(tSec * 0.9f)
+                        val midSway = 0.5f + 0.5f * sin(tSec * 1.25f + 0.8f)
+                        AudioBeatState(
+                            isLive = true,
+                            bass = 0.12f + 0.12f * sway,
+                            mid = 0.16f + 0.12f * midSway,
+                            high = 0.08f + 0.08f * (0.5f + 0.5f * sin(tSec * 1.7f + 2.1f)),
+                            energy = 0.14f + 0.10f * sway,
+                            beatPulse = 0f,
+                            moodIntensity = 0.16f,
+                            beatHitSeq = hitSeq,
+                            beatHitStrength = 0f,
+                        )
+                    }
+                    SimulationAudioMood.ACOUSTIC_VOCAL -> {
+                        val periodMs = 950L
+                        if (elapsedMs - lastHitMs >= periodMs) {
+                            lastHitMs = elapsedMs
+                            hitSeq++
+                        }
+                        val ageSec = ((elapsedMs - lastHitMs).coerceAtLeast(0L)) / 1000f
+                        val gentlePulse = (0.42f * exp(-ageSec * 5.2f)).coerceIn(0f, 1f)
+                        val vocal = 0.5f + 0.5f * sin(tSec * 2.1f + 0.4f)
+                        AudioBeatState(
+                            isLive = true,
+                            bass = 0.20f + 0.18f * gentlePulse,
+                            mid = 0.32f + 0.20f * vocal,
+                            high = 0.16f + 0.14f * (0.5f + 0.5f * sin(tSec * 3.1f + 1.2f)),
+                            energy = 0.26f + 0.18f * gentlePulse + 0.10f * vocal,
+                            beatPulse = gentlePulse,
+                            moodIntensity = 0.36f,
+                            beatHitSeq = hitSeq,
+                            beatHitStrength = 0.42f,
+                        )
+                    }
+                    SimulationAudioMood.HEAVY_EDM -> {
+                        // 128 BPM (~468 ms period)
+                        val periodMs = 468L
+                        if (elapsedMs - lastHitMs >= periodMs) {
+                            lastHitMs = elapsedMs
+                            hitSeq++
+                        }
+                        val ageSec = ((elapsedMs - lastHitMs).coerceAtLeast(0L)) / 1000f
+                        val kickPulse = exp(-ageSec * 7.5f).coerceIn(0f, 1f)
+                        val hat = 0.5f + 0.5f * sin(tSec * 2f * PI.toFloat() * 4.27f)
+                        AudioBeatState(
+                            isLive = true,
+                            bass = (0.38f + 0.62f * kickPulse).coerceIn(0f, 1f),
+                            mid = (0.34f + 0.48f * kickPulse).coerceIn(0f, 1f),
+                            high = (0.28f + 0.56f * hat).coerceIn(0f, 1f),
+                            energy = (0.46f + 0.50f * kickPulse).coerceIn(0f, 1f),
+                            beatPulse = kickPulse,
+                            moodIntensity = 0.90f,
+                            beatHitSeq = hitSeq,
+                            beatHitStrength = 0.94f,
+                        )
+                    }
+                }
+                simulatedAudioBeatState.value = beat
+            }
+        }
+    }
+
+    /** Selects the synthetic audio beat mood preset for testing music-synced shaders in Sandbox. */
+    fun setAudioMood(mood: SimulationAudioMood) {
+        simMetaState.value = simMetaState.value.copy(
+            audioMood = mood,
+            latestLog = "Sandbox Audio Beat Mood -> ${mood.name}",
+        )
+        if (mood == SimulationAudioMood.OFF) {
+            simulatedAudioBeatState.value = AudioBeatState.Silent
         }
     }
 
@@ -765,6 +865,7 @@ class SimulationViewModel @Inject constructor(
         val expandedMediaStyle =
             preferences.expandedMediaGlowEffects != previousPreferences.expandedMediaGlowEffects ||
                 preferences.mediaAnimationColorMode != previousPreferences.mediaAnimationColorMode ||
+                preferences.enableWavyMediaSeekbar != previousPreferences.enableWavyMediaSeekbar ||
                 preferences.keepOuterMediaGlowAlways != previousPreferences.keepOuterMediaGlowAlways ||
                 preferences.mediaFollowGlobalAutoCollapse != previousPreferences.mediaFollowGlobalAutoCollapse ||
                 preferences.mediaAutoCollapseDelayMs != previousPreferences.mediaAutoCollapseDelayMs
@@ -874,6 +975,7 @@ class SimulationViewModel @Inject constructor(
         val isScreenLocked: Boolean = false,
         val brightnessPercent: Int = 72,
         val isAutoBrightness: Boolean = true,
+        val audioMood: SimulationAudioMood = SimulationAudioMood.CALM_LOFI,
         val latestLog: String? = null,
     )
 }

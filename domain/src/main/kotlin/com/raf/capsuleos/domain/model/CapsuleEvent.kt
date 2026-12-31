@@ -40,6 +40,9 @@ sealed interface CapsuleEvent {
     /** Active notification removed/dismissed by user or system. */
     data class NotificationRemoved(val key: String) : CapsuleEvent
 
+    /** User selected a specific notification from the stacked notification switcher in State 3. */
+    data class SelectNotification(val index: Int) : CapsuleEvent
+
     /** Battery percentage or charging state changed. */
     data class BatteryUpdated(val percent: Int, val isCharging: Boolean) : CapsuleEvent
 

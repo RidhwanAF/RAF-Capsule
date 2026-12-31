@@ -181,6 +181,10 @@ data class CapsulePreferences(
     val cardGestures: Map<GestureCardTarget, CardGestureConfig> = emptyMap(),
     val appThemeMode: AppThemeMode = AppThemeMode.SYSTEM,
     val useDynamicColor: Boolean = true,
+    val enableWavyMediaSeekbar: Boolean = true,
+    val bluetoothAudioSyncOffsetMs: Int = 0,
+    val throttleShadersOnBatterySaver: Boolean = true,
+    val mutedNotificationPackages: Set<String> = emptySet(),
 )
 
 /**
@@ -195,10 +199,13 @@ data class CapsuleUiState(
     val satelliteJiggleSeq: Int = 0,
     val mediaSessions: List<CapsuleContent.Media> = emptyList(),
     val selectedMediaIndex: Int = 0,
+    val activeNotifications: List<CapsuleContent.NotificationAlert> = emptyList(),
+    val selectedNotificationIndex: Int = 0,
     val manualSwipeSeq: Int = 0,
     val swipeJiggleSeq: Int = 0,
     val batteryPercent: Int = 85,
     val isCharging: Boolean = false,
+    val isBatterySaverActive: Boolean = false,
     val isNeuralPulseActive: Boolean = false,
     val isCollapseWaveActive: Boolean = false,
     val isRingGlowActive: Boolean = false,
