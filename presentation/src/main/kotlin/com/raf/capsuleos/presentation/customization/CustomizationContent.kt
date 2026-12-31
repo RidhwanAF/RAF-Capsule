@@ -28,7 +28,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
@@ -44,14 +43,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.raf.capsuleos.domain.model.CapsulePreferences
 import com.raf.capsuleos.presentation.R
+import com.raf.capsuleos.presentation.common.CapsuleTactileIconButton
+import com.raf.capsuleos.presentation.common.HelpGuideItem
+import com.raf.capsuleos.presentation.common.MenuHelpActionButton
 import com.raf.capsuleos.presentation.navigation.CustomizationSection
 import com.raf.capsuleos.presentation.setup.SetupUiState
 import com.raf.capsuleos.presentation.setup.components.CameraPositionCard
@@ -77,7 +77,6 @@ fun CustomizationContent(
     onUpdatePreferences: ((CapsulePreferences) -> CapsulePreferences) -> Unit,
     livePreviewContent: @Composable () -> Unit = {},
 ) {
-    val haptics = LocalHapticFeedback.current
     val layoutDirection = LocalLayoutDirection.current
     val (titleRes, subtitleRes) = when (section) {
         CustomizationSection.CAMERA_POSITION ->
@@ -88,6 +87,24 @@ fun CustomizationContent(
             R.string.title_indicators_media_category to R.string.msg_indicators_subtitle
         CustomizationSection.GESTURES_ACTIONS ->
             R.string.title_gestures_category to R.string.msg_gestures_subtitle
+    }
+    val (helpSummaryRes, helpItemsRes) = when (section) {
+        CustomizationSection.CAMERA_POSITION -> R.string.help_camera_summary to listOf(
+            R.string.help_camera_item_align_title to R.string.help_camera_item_align_desc,
+            R.string.help_camera_item_offset_title to R.string.help_camera_item_offset_desc,
+        )
+        CustomizationSection.BEHAVIOR_LAYOUT -> R.string.help_behavior_summary to listOf(
+            R.string.help_behavior_item_timers_title to R.string.help_behavior_item_timers_desc,
+            R.string.help_behavior_item_system_title to R.string.help_behavior_item_system_desc,
+        )
+        CustomizationSection.INDICATORS_MEDIA -> R.string.help_indicators_summary to listOf(
+            R.string.help_indicators_item_satellite_title to R.string.help_indicators_item_satellite_desc,
+            R.string.help_indicators_item_media_title to R.string.help_indicators_item_media_desc,
+        )
+        CustomizationSection.GESTURES_ACTIONS -> R.string.help_gestures_summary to listOf(
+            R.string.help_gestures_item_global_title to R.string.help_gestures_item_global_desc,
+            R.string.help_gestures_item_cards_title to R.string.help_gestures_item_cards_desc,
+        )
     }
     val sharedContainerModifier = if (sharedTransitionScope != null && animatedVisibilityScope != null) {
         with(sharedTransitionScope) {
@@ -106,12 +123,7 @@ fun CustomizationContent(
         topBar = {
             TopAppBar(
                 navigationIcon = {
-                    IconButton(
-                        onClick = {
-                            haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
-                            onBack()
-                        },
-                    ) {
+                    CapsuleTactileIconButton(onClick = onBack) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
                             contentDescription = stringResource(R.string.desc_navigate_back),
@@ -131,6 +143,18 @@ fun CustomizationContent(
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
+                },
+                actions = {
+                    MenuHelpActionButton(
+                        title = stringResource(titleRes),
+                        summary = stringResource(helpSummaryRes),
+                        items = helpItemsRes.map { (t, d) ->
+                            HelpGuideItem(
+                                title = stringResource(t),
+                                description = stringResource(d),
+                            )
+                        },
+                    )
                 },
             )
         },

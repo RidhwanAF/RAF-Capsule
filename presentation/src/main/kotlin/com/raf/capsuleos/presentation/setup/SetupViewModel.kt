@@ -10,11 +10,13 @@ import com.raf.capsuleos.domain.model.AppUpdateState
 import com.raf.capsuleos.domain.model.CameraAnchorPosition
 import com.raf.capsuleos.domain.model.CapsuleContent
 import com.raf.capsuleos.domain.model.CapsulePreferences
+import com.raf.capsuleos.domain.model.MarketSymbolValidationResult
 import com.raf.capsuleos.domain.repository.AppUpdateRepository
 import com.raf.capsuleos.domain.repository.AudioVisualizerRepository
 import com.raf.capsuleos.domain.repository.BluetoothRepository
 import com.raf.capsuleos.domain.repository.BrightnessRepository
 import com.raf.capsuleos.domain.repository.CapsuleSettingsRepository
+import com.raf.capsuleos.domain.repository.MarketTickerRepository
 import com.raf.capsuleos.domain.repository.StatusBarIconController
 import com.raf.capsuleos.domain.repository.SystemEventsRepository
 import com.raf.capsuleos.domain.repository.VolumeRepository
@@ -60,6 +62,7 @@ class SetupViewModel @Inject constructor(
     private val bluetoothRepository: BluetoothRepository,
     private val systemEventsRepository: SystemEventsRepository,
     private val audioVisualizerRepository: AudioVisualizerRepository,
+    private val marketTickerRepository: MarketTickerRepository,
     private val appUpdateRepository: AppUpdateRepository,
     private val overlayController: CapsuleOverlayController,
 ) : ViewModel() {
@@ -175,6 +178,10 @@ class SetupViewModel @Inject constructor(
             }
         }
     }
+
+    /** Validates a custom market symbol against live Binance/Yahoo endpoints before adding it. */
+    suspend fun validateMarketSymbol(rawInput: String): MarketSymbolValidationResult =
+        marketTickerRepository.validateSymbol(rawInput)
 
     fun currentVersionName(): String = appUpdateRepository.currentVersionName()
     fun canRequestPackageInstalls(): Boolean = appUpdateRepository.canRequestPackageInstalls()

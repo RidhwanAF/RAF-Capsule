@@ -343,14 +343,14 @@ internal fun computeCapsuleLayoutDpSpec(
                 }
                 val w = (state.cutout.screenWidthDp - sidePaddingDp * 2f).coerceAtLeast(300f)
                 val baseH = when (content) {
-                    is CapsuleContent.Media -> 256f
+                    is CapsuleContent.Media -> 272f
                     is CapsuleContent.CallAlert -> 206f
                     is CapsuleContent.BluetoothDevice -> 154f
                     is CapsuleContent.Hotspot -> 154f
                     is CapsuleContent.LiveActivity -> computeLiveActivityExpandedHeightDp(content)
                     is CapsuleContent.SystemStatus -> 176f
                     is CapsuleContent.Volume -> 276f
-                    is CapsuleContent.NowBrief -> 338f
+                    is CapsuleContent.NowBrief -> 330f
                     is CapsuleContent.MarketTicker -> 324f
                     is CapsuleContent.AppShortcuts -> if (content.apps.size > 5) 232f else 172f
                     is CapsuleContent.NotificationAlert -> computeNotificationExpandedHeightDp(content)

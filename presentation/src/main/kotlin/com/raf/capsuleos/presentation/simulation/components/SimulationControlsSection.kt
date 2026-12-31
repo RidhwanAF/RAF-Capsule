@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
@@ -31,7 +30,7 @@ import androidx.compose.ui.unit.dp
 import com.raf.capsuleos.domain.model.CameraAnchorPosition
 import com.raf.capsuleos.presentation.R
 import com.raf.capsuleos.presentation.common.CapsuleExpressiveSurface
-import com.raf.capsuleos.presentation.common.capsuleExpressiveButtonShapes
+import com.raf.capsuleos.presentation.common.CapsuleTactileTonalButton
 import com.raf.capsuleos.presentation.simulation.SimulationAudioMood
 import com.raf.capsuleos.presentation.simulation.SimulationUiState
 
@@ -373,9 +372,8 @@ private fun SandboxTriggerButton(
     label: String,
     onClick: () -> Unit,
 ) {
-    FilledTonalButton(
+    CapsuleTactileTonalButton(
         onClick = onClick,
-        shapes = capsuleExpressiveButtonShapes(restRadius = 18.dp, pressedRadius = 8.dp),
         modifier = modifier,
     ) {
         Text(

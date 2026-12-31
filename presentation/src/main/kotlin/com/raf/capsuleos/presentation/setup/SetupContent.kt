@@ -15,7 +15,9 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.size
@@ -29,26 +31,22 @@ import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.SystemUpdate
-import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -59,14 +57,20 @@ import com.raf.capsuleos.domain.model.AppUpdateState
 import com.raf.capsuleos.domain.model.CapsulePreferences
 import com.raf.capsuleos.domain.model.NotificationRuleMode
 import com.raf.capsuleos.presentation.R
+import com.raf.capsuleos.presentation.common.CapsuleTactileButton
+import com.raf.capsuleos.presentation.common.CapsuleTactileIconButton
+import com.raf.capsuleos.presentation.common.CapsuleTactileTextButton
+import com.raf.capsuleos.presentation.common.HelpGuideItem
+import com.raf.capsuleos.presentation.common.MenuHelpActionButton
+import com.raf.capsuleos.presentation.common.tactile3dPress
 import com.raf.capsuleos.presentation.navigation.CustomizationSection
 import com.raf.capsuleos.presentation.setup.components.CameraPositionCard
 import com.raf.capsuleos.presentation.setup.components.CapsuleBehaviorCard
 import com.raf.capsuleos.presentation.setup.components.GestureSettingsCard
-import java.util.Locale
 import com.raf.capsuleos.presentation.setup.components.IndicatorsAndMediaCard
 import com.raf.capsuleos.presentation.setup.components.QuickTestTriggersCard
 import com.raf.capsuleos.presentation.setup.components.SetupCategoryCard
+import java.util.Locale
 
 private val MAIN_MENU_MAX_WIDTH = 1040.dp
 
@@ -109,7 +113,6 @@ fun SetupContent(
     onTestUnlock: () -> Unit,
     onTestNotification: () -> Unit,
 ) {
-    val haptics = LocalHapticFeedback.current
     val layoutDirection = LocalLayoutDirection.current
     val sharedSettingsModifier = if (sharedTransitionScope != null && animatedVisibilityScope != null) {
         with(sharedTransitionScope) {
@@ -142,11 +145,26 @@ fun SetupContent(
                     }
                 },
                 actions = {
-                    IconButton(
-                        onClick = {
-                            haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
-                            onOpenAppSettings()
-                        },
+                    MenuHelpActionButton(
+                        title = stringResource(R.string.title_setup_screen),
+                        summary = stringResource(R.string.help_setup_summary),
+                        items = listOf(
+                            HelpGuideItem(
+                                title = stringResource(R.string.help_setup_item_overlay_title),
+                                description = stringResource(R.string.help_setup_item_overlay_desc),
+                            ),
+                            HelpGuideItem(
+                                title = stringResource(R.string.help_setup_item_pro_title),
+                                description = stringResource(R.string.help_setup_item_pro_desc),
+                            ),
+                            HelpGuideItem(
+                                title = stringResource(R.string.help_setup_item_config_title),
+                                description = stringResource(R.string.help_setup_item_config_desc),
+                            ),
+                        ),
+                    )
+                    CapsuleTactileIconButton(
+                        onClick = onOpenAppSettings,
                         modifier = sharedSettingsModifier,
                     ) {
                         Icon(
@@ -214,10 +232,10 @@ fun SetupContent(
                                 color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.85f),
                             )
                         }
-                        TextButton(onClick = onDismissUpdate) {
+                        CapsuleTactileTextButton(onClick = onDismissUpdate) {
                             Text(stringResource(R.string.action_dismiss))
                         }
-                        Button(onClick = {
+                        CapsuleTactileButton(onClick = {
                             if (updateState is AppUpdateState.Available) {
                                 onStartUpdateDownload(updateState.info)
                             } else if (updateState is AppUpdateState.ReadyToInstall) {
@@ -280,7 +298,11 @@ fun SetupContent(
                 subtitle = stringResource(R.string.msg_visuals_audio_driving_desc),
                 badge = "${"%.1f".format(Locale.US, prefs.beatSensitivity)}x",
                 onClick = onOpenVisualsAudioDriving,
-                modifier = mainCardModifier,
+                modifier = mainCardModifier.sharedKeyModifier(
+                    key = "nav_pro_visuals_audio_driving",
+                    sharedTransitionScope = sharedTransitionScope,
+                    animatedVisibilityScope = animatedVisibilityScope,
+                ),
             )
             ProFeatureNavCard(
                 icon = Icons.Rounded.NotificationsActive,
@@ -288,7 +310,11 @@ fun SetupContent(
                 subtitle = stringResource(R.string.msg_notification_rules_desc),
                 badge = "$vipCount VIP · $mutedCount",
                 onClick = onOpenNotificationRules,
-                modifier = mainCardModifier,
+                modifier = mainCardModifier.sharedKeyModifier(
+                    key = "nav_pro_notification_rules",
+                    sharedTransitionScope = sharedTransitionScope,
+                    animatedVisibilityScope = animatedVisibilityScope,
+                ),
             )
             ProFeatureNavCard(
                 icon = Icons.AutoMirrored.Rounded.TrendingUp,
@@ -296,7 +322,11 @@ fun SetupContent(
                 subtitle = stringResource(R.string.msg_market_ws_short),
                 badge = marketBadge,
                 onClick = onOpenMarketTickerSettings,
-                modifier = mainCardModifier,
+                modifier = mainCardModifier.sharedKeyModifier(
+                    key = "nav_pro_market_ticker",
+                    sharedTransitionScope = sharedTransitionScope,
+                    animatedVisibilityScope = animatedVisibilityScope,
+                ),
             )
             ProFeatureNavCard(
                 icon = Icons.Rounded.Apps,
@@ -304,7 +334,11 @@ fun SetupContent(
                 subtitle = stringResource(R.string.msg_shortcuts_short_desc),
                 badge = "${prefs.shortcutAppPackages.size}/10",
                 onClick = onOpenAppShortcutsSettings,
-                modifier = mainCardModifier,
+                modifier = mainCardModifier.sharedKeyModifier(
+                    key = "nav_pro_app_shortcuts",
+                    sharedTransitionScope = sharedTransitionScope,
+                    animatedVisibilityScope = animatedVisibilityScope,
+                ),
             )
 
             Text(
@@ -400,16 +434,25 @@ private fun ProFeatureNavCard(
     badge: String,
     onClick: () -> Unit,
 ) {
-    val haptics = LocalHapticFeedback.current
+    val interactionSource = remember { MutableInteractionSource() }
     Card(
         shape = RoundedCornerShape(22.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
         modifier = modifier
+            .tactile3dPress(
+                interactionSource = interactionSource,
+                pressedScale = 0.975f,
+                pressedTranslationYDp = 2.2f,
+                shadowElevationRestDp = 2f,
+                shadowElevationPressedDp = 0.5f,
+                cornerRadiusDp = 22f,
+            )
             .clip(RoundedCornerShape(22.dp))
-            .clickable {
-                haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
-                onClick()
-            },
+            .clickable(
+                interactionSource = interactionSource,
+                indication = LocalIndication.current,
+                onClick = onClick,
+            ),
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
@@ -463,14 +506,14 @@ private fun ProFeatureNavCard(
 }
 
 @Composable
-private fun Modifier.sectionSharedModifier(
-    section: CustomizationSection,
+private fun Modifier.sharedKeyModifier(
+    key: String,
     sharedTransitionScope: SharedTransitionScope?,
     animatedVisibilityScope: AnimatedVisibilityScope?,
 ): Modifier = if (sharedTransitionScope != null && animatedVisibilityScope != null) {
     with(sharedTransitionScope) {
-        this@sectionSharedModifier.sharedBounds(
-            sharedContentState = rememberSharedContentState(key = "nav_section_${section.name}"),
+        this@sharedKeyModifier.sharedBounds(
+            sharedContentState = rememberSharedContentState(key = key),
             animatedVisibilityScope = animatedVisibilityScope,
             boundsTransform = { _, _ -> spring(dampingRatio = 0.84f, stiffness = 360f) },
         )
@@ -478,3 +521,14 @@ private fun Modifier.sectionSharedModifier(
 } else {
     this
 }
+
+@Composable
+private fun Modifier.sectionSharedModifier(
+    section: CustomizationSection,
+    sharedTransitionScope: SharedTransitionScope?,
+    animatedVisibilityScope: AnimatedVisibilityScope?,
+): Modifier = sharedKeyModifier(
+    key = "nav_section_${section.name}",
+    sharedTransitionScope = sharedTransitionScope,
+    animatedVisibilityScope = animatedVisibilityScope,
+)

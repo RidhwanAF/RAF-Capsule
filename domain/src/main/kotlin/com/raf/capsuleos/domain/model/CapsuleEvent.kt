@@ -79,6 +79,12 @@ sealed interface CapsuleEvent {
     /** Explicitly expands the Now Brief dashboard into State 3 regardless of background pill/media state. */
     data object ExpandNowBrief : CapsuleEvent
 
+    /** Explicitly expands the App Shortcuts grid card into State 3 (e.g. from Now Brief). */
+    data object ExpandAppShortcuts : CapsuleEvent
+
+    /** Explicitly expands the full Volume Mixer card into State 3 (e.g. from Now Brief). */
+    data object ExpandVolumeMixer : CapsuleEvent
+
     /** User interacted inside expanded State 3 card (keeps card open by resetting timer). */
     data object UserInteractedInCard : CapsuleEvent
 

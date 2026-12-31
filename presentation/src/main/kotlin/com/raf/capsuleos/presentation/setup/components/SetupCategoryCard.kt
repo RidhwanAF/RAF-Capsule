@@ -29,13 +29,10 @@ import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.RadioButtonUnchecked
 import androidx.compose.material.icons.rounded.Security
-import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -53,7 +50,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.raf.capsuleos.presentation.R
-import com.raf.capsuleos.presentation.common.capsuleExpressiveButtonShapes
+import com.raf.capsuleos.presentation.common.CapsuleTactileButton
+import com.raf.capsuleos.presentation.common.CapsuleTactileOutlinedButton
+import com.raf.capsuleos.presentation.common.CapsuleTactileTonalButton
 import com.raf.capsuleos.presentation.setup.SetupUiState
 
 /**
@@ -167,12 +166,8 @@ fun SetupCategoryCard(
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                     modifier = Modifier.fillMaxWidth(),
                 ) {
-                    FilledTonalButton(
-                        onClick = {
-                            haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
-                            onOpenPermissions()
-                        },
-                        shapes = capsuleExpressiveButtonShapes(restRadius = 20.dp, pressedRadius = 10.dp),
+                    CapsuleTactileTonalButton(
+                        onClick = onOpenPermissions,
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(48.dp)
@@ -288,12 +283,8 @@ fun SetupCategoryCard(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.weight(1f),
                     )
-                    OutlinedButton(
-                        onClick = {
-                            haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
-                            onOpenPermissions()
-                        },
-                        shapes = capsuleExpressiveButtonShapes(restRadius = 16.dp, pressedRadius = 8.dp),
+                    CapsuleTactileOutlinedButton(
+                        onClick = onOpenPermissions,
                         modifier = sharedPermsModifier,
                     ) {
                         Text(
@@ -323,13 +314,9 @@ fun SetupCategoryCard(
                 horizontalSpacing = 10.dp,
                 verticalSpacing = 10.dp,
             ) { itemMod ->
-                Button(
-                    onClick = {
-                        haptics.performHapticFeedback(HapticFeedbackType.Confirm)
-                        onToggleStartPause()
-                    },
+                CapsuleTactileButton(
+                    onClick = onToggleStartPause,
                     enabled = uiState.hasAccessibilityOverlay,
-                    shapes = capsuleExpressiveButtonShapes(restRadius = 24.dp, pressedRadius = 10.dp),
                     colors = if (uiState.isCapsuleRunning) {
                         ButtonDefaults.buttonColors(
                             containerColor = MaterialTheme.colorScheme.secondaryContainer,
@@ -365,12 +352,8 @@ fun SetupCategoryCard(
                     )
                 }
 
-                OutlinedButton(
-                    onClick = {
-                        haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
-                        onOpenSimulation()
-                    },
-                    shapes = capsuleExpressiveButtonShapes(restRadius = 22.dp, pressedRadius = 10.dp),
+                CapsuleTactileOutlinedButton(
+                    onClick = onOpenSimulation,
                     modifier = itemMod
                         .height(50.dp)
                         .then(sharedSimModifier),
@@ -402,8 +385,6 @@ private fun AnimatedPermissionRow(
     actionLabel: String,
     onActionClick: () -> Unit,
 ) {
-    val haptics = LocalHapticFeedback.current
-
     AnimatedVisibility(
         visible = visible,
         enter = fadeIn(tween(220)) + expandVertically(tween(240)),
@@ -447,12 +428,8 @@ private fun AnimatedPermissionRow(
                     }
                 }
                 Spacer(modifier = Modifier.width(10.dp))
-                Button(
-                    onClick = {
-                        haptics.performHapticFeedback(HapticFeedbackType.Confirm)
-                        onActionClick()
-                    },
-                    shapes = capsuleExpressiveButtonShapes(restRadius = 18.dp, pressedRadius = 8.dp),
+                CapsuleTactileButton(
+                    onClick = onActionClick,
                 ) {
                     Text(text = actionLabel)
                 }
@@ -469,8 +446,6 @@ private fun AnimatedAdbPermissionRow(
     adbCommand: String,
     onCopyCommand: () -> Unit,
 ) {
-    val haptics = LocalHapticFeedback.current
-
     AnimatedVisibility(
         visible = visible,
         enter = fadeIn(tween(220)) + expandVertically(tween(240)),
@@ -514,12 +489,8 @@ private fun AnimatedAdbPermissionRow(
                 color = MaterialTheme.colorScheme.primary,
             )
             Spacer(modifier = Modifier.height(8.dp))
-            OutlinedButton(
-                onClick = {
-                    haptics.performHapticFeedback(HapticFeedbackType.Confirm)
-                    onCopyCommand()
-                },
-                shapes = capsuleExpressiveButtonShapes(restRadius = 18.dp, pressedRadius = 8.dp),
+            CapsuleTactileOutlinedButton(
+                onClick = onCopyCommand,
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Icon(

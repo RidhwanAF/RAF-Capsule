@@ -1,7 +1,10 @@
 package com.raf.capsuleos.presentation.profeatures
 
+import androidx.compose.animation.AnimatedVisibilityScope
+import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -32,21 +35,15 @@ import androidx.compose.material.icons.rounded.BluetoothAudio
 import androidx.compose.material.icons.rounded.DirectionsCar
 import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.TouchApp
-import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -70,10 +67,18 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.raf.capsuleos.domain.model.GlowVisualPreset
 import com.raf.capsuleos.presentation.R
+import com.raf.capsuleos.presentation.common.CapsuleHapticSwitch
+import com.raf.capsuleos.presentation.common.CapsuleSlider
+import com.raf.capsuleos.presentation.common.CapsuleTactileButton
+import com.raf.capsuleos.presentation.common.CapsuleTactileIconButton
+import com.raf.capsuleos.presentation.common.CapsuleTactileOutlinedButton
+import com.raf.capsuleos.presentation.common.CapsuleTactileTextButton
+import com.raf.capsuleos.presentation.common.HelpGuideItem
+import com.raf.capsuleos.presentation.common.MenuHelpActionButton
 import com.raf.capsuleos.presentation.setup.SetupViewModel
 import kotlinx.coroutines.delay
-import kotlin.math.abs
 import java.util.Locale
+import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlin.time.Duration.Companion.milliseconds
 
@@ -84,6 +89,8 @@ import kotlin.time.Duration.Companion.milliseconds
 @Composable
 fun VisualsAudioDrivingScreen(
     modifier: Modifier = Modifier,
+    sharedTransitionScope: SharedTransitionScope? = null,
+    animatedVisibilityScope: AnimatedVisibilityScope? = null,
     onBack: () -> Unit,
     viewModel: SetupViewModel = hiltViewModel(),
 ) {
@@ -94,6 +101,18 @@ fun VisualsAudioDrivingScreen(
     }
     val haptics = LocalHapticFeedback.current
     val layoutDirection = LocalLayoutDirection.current
+
+    val sharedContainerModifier = if (sharedTransitionScope != null && animatedVisibilityScope != null) {
+        with(sharedTransitionScope) {
+            Modifier.sharedBounds(
+                sharedContentState = rememberSharedContentState(key = "nav_pro_visuals_audio_driving"),
+                animatedVisibilityScope = animatedVisibilityScope,
+                boundsTransform = { _, _ -> spring(dampingRatio = 0.84f, stiffness = 360f) },
+            )
+        }
+    } else {
+        Modifier
+    }
 
     // Interactive 120 BPM (500 ms interval) Tap-Sync Beat Calibrator state
     val pulseScale = remember { Animatable(1f) }
@@ -116,10 +135,7 @@ fun VisualsAudioDrivingScreen(
         topBar = {
             TopAppBar(
                 navigationIcon = {
-                    IconButton(onClick = {
-                        haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
-                        onBack()
-                    }) {
+                    CapsuleTactileIconButton(onClick = onBack) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
                             contentDescription = stringResource(R.string.desc_navigate_back),
@@ -144,9 +160,31 @@ fun VisualsAudioDrivingScreen(
                         )
                     }
                 },
+                actions = {
+                    MenuHelpActionButton(
+                        title = stringResource(R.string.title_visuals_audio_driving),
+                        summary = stringResource(R.string.help_visuals_summary),
+                        items = listOf(
+                            HelpGuideItem(
+                                title = stringResource(R.string.help_visuals_item_presets_title),
+                                description = stringResource(R.string.help_visuals_item_presets_desc),
+                            ),
+                            HelpGuideItem(
+                                title = stringResource(R.string.help_visuals_item_sync_title),
+                                description = stringResource(R.string.help_visuals_item_sync_desc),
+                            ),
+                            HelpGuideItem(
+                                title = stringResource(R.string.help_visuals_item_driving_title),
+                                description = stringResource(R.string.help_visuals_item_driving_desc),
+                            ),
+                        ),
+                    )
+                },
             )
         },
-        modifier = modifier.fillMaxSize(),
+        modifier = modifier
+            .fillMaxSize()
+            .then(sharedContainerModifier),
     ) { innerPadding ->
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -260,7 +298,7 @@ fun VisualsAudioDrivingScreen(
                             color = MaterialTheme.colorScheme.primary,
                         )
                     }
-                    Slider(
+                    CapsuleSlider(
                         value = prefs.beatSensitivity.coerceIn(0.5f, 1.5f),
                         onValueChange = { value ->
                             viewModel.updatePreferences { it.copy(beatSensitivity = (value * 20f).roundToInt() / 20f) }
@@ -333,9 +371,8 @@ fun VisualsAudioDrivingScreen(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         modifier = Modifier.fillMaxWidth(),
                     ) {
-                        Button(
+                        CapsuleTactileButton(
                             onClick = {
-                                haptics.performHapticFeedback(HapticFeedbackType.Confirm)
                                 val delta = abs(System.currentTimeMillis() - lastBeatMs).toInt().coerceIn(0, 400)
                                 if (tapDeltas.size >= 8) tapDeltas.removeAt(0)
                                 tapDeltas.add(delta)
@@ -344,10 +381,9 @@ fun VisualsAudioDrivingScreen(
                         ) {
                             Text(text = stringResource(R.string.action_tap_beat))
                         }
-                        OutlinedButton(
+                        CapsuleTactileOutlinedButton(
                             enabled = tapDeltas.isNotEmpty(),
                             onClick = {
-                                haptics.performHapticFeedback(HapticFeedbackType.Confirm)
                                 viewModel.updatePreferences { it.copy(bluetoothAudioSyncOffsetMs = medianOffsetMs) }
                             },
                         ) {
@@ -407,7 +443,7 @@ fun VisualsAudioDrivingScreen(
                                         style = MaterialTheme.typography.labelMedium,
                                         color = MaterialTheme.colorScheme.primary,
                                     )
-                                    TextButton(onClick = {
+                                    CapsuleTactileTextButton(onClick = {
                                         viewModel.updatePreferences {
                                             it.copy(perDeviceBluetoothSyncOffsetsMs = it.perDeviceBluetoothSyncOffsetsMs - device.address)
                                         }
@@ -415,7 +451,7 @@ fun VisualsAudioDrivingScreen(
                                         Text(text = stringResource(R.string.action_reset))
                                     }
                                 }
-                                Slider(
+                                CapsuleSlider(
                                     value = currentOffset.toFloat(),
                                     onValueChange = { raw ->
                                         val ms = raw.roundToInt().coerceIn(0, 400)
@@ -469,7 +505,7 @@ fun VisualsAudioDrivingScreen(
                             }
                         }
                         Spacer(modifier = Modifier.width(8.dp))
-                        Switch(
+                        CapsuleHapticSwitch(
                             checked = prefs.enableDrivingMode,
                             onCheckedChange = { enabled ->
                                 viewModel.updatePreferences { it.copy(enableDrivingMode = enabled) }
@@ -489,7 +525,7 @@ fun VisualsAudioDrivingScreen(
                             style = MaterialTheme.typography.bodyMedium,
                             modifier = Modifier.weight(1f),
                         )
-                        Switch(
+                        CapsuleHapticSwitch(
                             checked = prefs.drivingModeMuteNonVipNotifications,
                             onCheckedChange = { checked ->
                                 viewModel.updatePreferences { it.copy(drivingModeMuteNonVipNotifications = checked) }

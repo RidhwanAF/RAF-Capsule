@@ -1,5 +1,8 @@
 package com.raf.capsuleos.presentation.profeatures
 
+import androidx.compose.animation.AnimatedVisibilityScope
+import androidx.compose.animation.SharedTransitionScope
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -30,7 +33,6 @@ import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
@@ -64,18 +66,23 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.raf.capsuleos.domain.coordinator.IslandStateCoordinator
 import com.raf.capsuleos.presentation.R
+import com.raf.capsuleos.presentation.common.CapsuleTactileIconButton
+import com.raf.capsuleos.presentation.common.HelpGuideItem
 import com.raf.capsuleos.presentation.common.InstalledAppInfo
+import com.raf.capsuleos.presentation.common.MenuHelpActionButton
 import com.raf.capsuleos.presentation.common.loadInstalledLauncherApps
 import com.raf.capsuleos.presentation.setup.SetupViewModel
 import kotlinx.coroutines.launch
 
 /**
  * Dedicated screen to customize up to 10 launcher app shortcuts displayed in a 2-row max grid
- * when sliding the camera capsule horizontally and tapping to expand.
+ * when sliding the camera capsule horizontally or launching from Now Brief.
  */
 @Composable
 fun AppShortcutsSettingsScreen(
     modifier: Modifier = Modifier,
+    sharedTransitionScope: SharedTransitionScope? = null,
+    animatedVisibilityScope: AnimatedVisibilityScope? = null,
     onBack: () -> Unit,
     viewModel: SetupViewModel = hiltViewModel(),
 ) {
@@ -87,6 +94,18 @@ fun AppShortcutsSettingsScreen(
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     val maxReachedMessage = stringResource(R.string.msg_shortcuts_max_limit, IslandStateCoordinator.MAX_APP_SHORTCUTS)
+
+    val sharedContainerModifier = if (sharedTransitionScope != null && animatedVisibilityScope != null) {
+        with(sharedTransitionScope) {
+            Modifier.sharedBounds(
+                sharedContentState = rememberSharedContentState(key = "nav_pro_app_shortcuts"),
+                animatedVisibilityScope = animatedVisibilityScope,
+                boundsTransform = { _, _ -> spring(dampingRatio = 0.84f, stiffness = 360f) },
+            )
+        }
+    } else {
+        Modifier
+    }
 
     var query by rememberSaveable { mutableStateOf("") }
     var apps by remember { mutableStateOf<List<InstalledAppInfo>>(emptyList()) }
@@ -105,13 +124,13 @@ fun AppShortcutsSettingsScreen(
 
     fun togglePackage(pkg: String) {
         if (pkg in selected) {
-            haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+            haptics.performHapticFeedback(HapticFeedbackType.ToggleOff)
             viewModel.updatePreferences { it.copy(shortcutAppPackages = it.shortcutAppPackages - pkg) }
         } else if (selected.size >= IslandStateCoordinator.MAX_APP_SHORTCUTS) {
             haptics.performHapticFeedback(HapticFeedbackType.Reject)
             scope.launch { snackbarHostState.showSnackbar(maxReachedMessage) }
         } else {
-            haptics.performHapticFeedback(HapticFeedbackType.Confirm)
+            haptics.performHapticFeedback(HapticFeedbackType.ToggleOn)
             viewModel.updatePreferences {
                 it.copy(
                     shortcutAppPackages = (it.shortcutAppPackages + pkg)
@@ -128,10 +147,7 @@ fun AppShortcutsSettingsScreen(
         topBar = {
             TopAppBar(
                 navigationIcon = {
-                    IconButton(onClick = {
-                        haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
-                        onBack()
-                    }) {
+                    CapsuleTactileIconButton(onClick = onBack) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
                             contentDescription = stringResource(R.string.desc_navigate_back),
@@ -158,9 +174,27 @@ fun AppShortcutsSettingsScreen(
                         )
                     }
                 },
+                actions = {
+                    MenuHelpActionButton(
+                        title = stringResource(R.string.title_app_shortcuts_settings),
+                        summary = stringResource(R.string.help_shortcuts_summary),
+                        items = listOf(
+                            HelpGuideItem(
+                                title = stringResource(R.string.help_shortcuts_item_access_title),
+                                description = stringResource(R.string.help_shortcuts_item_access_desc),
+                            ),
+                            HelpGuideItem(
+                                title = stringResource(R.string.help_shortcuts_item_layout_title),
+                                description = stringResource(R.string.help_shortcuts_item_layout_desc),
+                            ),
+                        ),
+                    )
+                },
             )
         },
-        modifier = modifier.fillMaxSize(),
+        modifier = modifier
+            .fillMaxSize()
+            .then(sharedContainerModifier),
     ) { innerPadding ->
         Column(
             verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -258,7 +292,7 @@ fun AppShortcutsSettingsScreen(
                 leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
                 trailingIcon = {
                     if (query.isNotEmpty()) {
-                        IconButton(onClick = { query = "" }) {
+                        CapsuleTactileIconButton(onClick = { query = "" }) {
                             Icon(Icons.Rounded.Close, contentDescription = stringResource(R.string.desc_clear_search))
                         }
                     }

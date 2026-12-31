@@ -209,7 +209,7 @@ data class CapsulePreferences(
     val drivingModeMuteNonVipNotifications: Boolean = true,
     val notificationAppRules: Map<String, NotificationRuleMode> = emptyMap(),
     val enableLiveMarketTicker: Boolean = false,
-    val selectedMarketSymbols: List<String> = emptyList(),
+    val selectedMarketSymbols: List<String> = BinancePopularSymbols.DEFAULT_SELECTED_SYMBOLS,
     val shortcutAppPackages: List<String> = emptyList(),
     val autoCheckAppUpdates: Boolean = true,
 ) {

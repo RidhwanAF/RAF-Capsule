@@ -21,7 +21,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -29,8 +28,6 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -43,6 +40,9 @@ import com.raf.capsuleos.domain.model.CapsuleVisualState
 import com.raf.capsuleos.domain.model.RingerModeState
 import com.raf.capsuleos.domain.model.SystemStatusKind
 import com.raf.capsuleos.presentation.R
+import com.raf.capsuleos.presentation.common.CapsuleTactileIconButton
+import com.raf.capsuleos.presentation.common.HelpGuideItem
+import com.raf.capsuleos.presentation.common.MenuHelpActionButton
 import com.raf.capsuleos.presentation.simulation.components.CapsulePhoneMockup
 import com.raf.capsuleos.presentation.simulation.components.SimulationControlsSection
 
@@ -106,7 +106,6 @@ fun SimulationContent(
     onOpenMediaApp: () -> Unit,
     onOpenClock: () -> Unit,
 ) {
-    val haptics = LocalHapticFeedback.current
     val layoutDirection = LocalLayoutDirection.current
     val sharedContainerMod = if (sharedTransitionScope != null && animatedVisibilityScope != null) {
         with(sharedTransitionScope) {
@@ -138,17 +137,28 @@ fun SimulationContent(
                     }
                 },
                 navigationIcon = {
-                    IconButton(
-                        onClick = {
-                            haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
-                            onBack()
-                        },
-                    ) {
+                    CapsuleTactileIconButton(onClick = onBack) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
                             contentDescription = stringResource(R.string.desc_navigate_back),
                         )
                     }
+                },
+                actions = {
+                    MenuHelpActionButton(
+                        title = stringResource(R.string.title_simulation_screen),
+                        summary = stringResource(R.string.help_simulation_summary),
+                        items = listOf(
+                            HelpGuideItem(
+                                title = stringResource(R.string.help_simulation_item_gestures_title),
+                                description = stringResource(R.string.help_simulation_item_gestures_desc),
+                            ),
+                            HelpGuideItem(
+                                title = stringResource(R.string.help_simulation_item_audio_title),
+                                description = stringResource(R.string.help_simulation_item_audio_desc),
+                            ),
+                        ),
+                    )
                 },
             )
         },

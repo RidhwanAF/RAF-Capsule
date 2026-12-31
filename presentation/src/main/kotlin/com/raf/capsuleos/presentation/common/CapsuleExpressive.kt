@@ -19,8 +19,11 @@ import androidx.compose.material3.IconButtonShapes
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.toPath
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -32,6 +35,8 @@ import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
@@ -85,11 +90,27 @@ fun CapsuleExpressiveSurface(
     content: @Composable BoxScope.() -> Unit,
 ) {
     val interactionSource = remember { MutableInteractionSource() }
+    val haptics = LocalHapticFeedback.current
     val sparkleRipple = rememberGeminiSparkleRipple(color = rippleColor, bounded = true)
     val isPressed by interactionSource.collectIsPressedAsState()
+    var wasPressed by remember { mutableStateOf(false) }
+
+    LaunchedEffect(isPressed, enabled) {
+        if (!enabled) {
+            wasPressed = false
+            return@LaunchedEffect
+        }
+        if (isPressed && !wasPressed) {
+            haptics.performHapticFeedback(HapticFeedbackType.VirtualKey)
+        } else if (!isPressed && wasPressed) {
+            haptics.performHapticFeedback(HapticFeedbackType.GestureEnd)
+        }
+        wasPressed = isPressed
+    }
+
     val pressProgress by animateFloatAsState(
         targetValue = if (isPressed && enabled) 1f else 0f,
-        animationSpec = spring(dampingRatio = 0.56f, stiffness = 920f),
+        animationSpec = spring(dampingRatio = 0.52f, stiffness = 880f),
         label = "capsuleExpressivePress",
     )
     val liveCornerDp = restCornerDp + (pressedCornerDp - restCornerDp) * pressProgress
@@ -102,6 +123,7 @@ fun CapsuleExpressiveSurface(
             .graphicsLayer {
                 scaleX = liveScale
                 scaleY = liveScale
+                translationY = (2f * pressProgress).dp.toPx()
             }
             .clip(liveShape)
             .background(backgroundColor)

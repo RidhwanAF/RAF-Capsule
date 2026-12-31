@@ -16,7 +16,7 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/Version-v1.6.0-1976D2" alt="版本 v1.6.0" />
+  <img src="https://img.shields.io/badge/Version-v1.7.0-1976D2" alt="版本 v1.7.0" />
   <img src="https://img.shields.io/badge/Min%20SDK-33%20(Android%2013)-3DDC84?logo=android&logoColor=white" alt="Min SDK 33" />
   <img src="https://img.shields.io/badge/Target%20SDK-37%20(Android%2017)-0078D7?logo=android&logoColor=white" alt="Target SDK 37" />
   <img src="https://img.shields.io/badge/Languages-14%20种语言-9C27B0" alt="14 种语言" />
@@ -67,14 +67,15 @@
 - **独立状态气泡**：支持手电筒、热点、实时活动、飞行模式、勿扰模式、省电模式、VPN、静音/振动、流量节省共 9 种状态。
 - **丝滑 AGSL 着色器与节拍同步（v1.6.0）**：Android 原生 `Visualizer`（`audioSessionId = 0`）、32 位 `MEASUREMENT_MODE_PEAK_RMS`、纯 Kotlin 三频段 FFT、2D 单纯形噪声、解析式 `dp` 空间点阵神经元、线性色彩混合及 IGN 抖动。内置 **4 种光晕预设**（*Gemini Stardust*、*Aurora Mist*、*Minimal Rim*、*Classic Dots*）与节拍灵敏度（`0.5x–1.5x`）。
 - **蓝牙独立延迟配置与智能驾驶模式**：按蓝牙设备保存音频延迟、提供 **120 BPM 点击同步校准器**，并在连接车载蓝牙时自动开启**驾驶模式**（更大媒体按钮、持续微光、可选静音非 VIP 通知）。
-- **Now Brief 工具与通知规则**：内置 **媒体睡眠定时器**（`15 / 30 / 60 分钟`）、**实时迷你秒表**、按应用通知规则（默认 / VIP 自动展开 / 仅紧凑 / 静音）以及基于 Android SAF 的 **JSON 备份与恢复**（无需存储权限）。
-- **Binance 实时行情（默认关闭）**：使用免密公开 WebSocket（最多 5 个交易对，胶囊 4.5 秒轮播，展开顶部芯片切换，丝滑贝塞尔图表支持**单指长按十字线**与**双指 Δ 尺子**）。关闭时绝不建立连接。
-- **可滑动应用快捷卡片**：在摄像头胶囊上滑动即可呼出快捷方式卡片，展开后最多以 **2 行展示 10 个应用**。
+- **媒体与 Now Brief 优化（v1.7.0）**：加粗 **`38 dp` 进度条**与实时倒计时**睡眠定时器**（`关闭 → 15分 → 30分 → 60分 → 关闭`）；Now Brief 音量条上方新增**应用快捷方式**按钮及**完整音量混合器**快捷展开按钮；支持按应用通知规则与 Android SAF **JSON 备份恢复**。
+- **多资产实时行情（默认关闭）**：分类标签（`全部`、`贵金属`、`加密货币`、`美股`、`指数与外汇`），默认包含**黄金（`GC=F`）与白银（`SI=F`）**，添加前实时校验以拒绝无效代码。结合 Binance 公开 WS 与 Yahoo Finance 15 秒轮询，支持丝滑贝塞尔图表（**单指十字线 & 双指 Δ 尺子**）。
+- **共享元素转场、3D 触感与 `?` 帮助（v1.7.0）**：4 个 Pro 页面支持 `sharedBounds` 共享元素转场；全局按钮与开关升级 3D 按压回弹与 `LocalHapticFeedback`；全部 12 个菜单顶栏新增 **`?` 帮助指南**。
+- **可滑动应用快捷卡片**：在摄像头胶囊上滑动（或点击 Now Brief 内按钮）即可呼出快捷方式卡片，展开后最多以 **2 行展示 10 个应用**。
 - **应用内自动更新（GitHub Releases）**：下载在悬浮窗服务内执行，关闭应用后仍以 **Live Activity 进度条**继续。具备 HTTPS 白名单、防降级、`SHA-256` 校验、**APK 签名证书固定**与受限 `FileProvider`。
 - **媒体播放器、LRC 歌词与全新音量混音器**：多会话切换、实时歌词、音频输出切换、支持点击静音与实时百分比显示的磨砂音量条。
 - **独立权限中心 + Shizuku + 小米澎湃 OS 专项兼容**：支持 **Shizuku** 免电脑一键授予 `WRITE_SECURE_SETTINGS`、ADB 命令一键复制，并针对小米 / Redmi / POCO 设备提供防崩溃保护。
 
-**技术栈更新 (v1.6.0)**：Gradle `9.9.4` • AGP `9.5.3` • Kotlin `2.4.21` • KSP `2.3.16` • Compose BOM `2026.12.00` • Material 3 `1.5.0` • Hilt `2.61` • Navigation 3 `1.2.2` • OkHttp `5.5.1` • `kotlinx-serialization-json:1.13.0`
+**技术栈更新 (v1.7.0)**：Gradle `9.9.4` • AGP `9.5.3` • Kotlin `2.4.21` • KSP `2.3.16` • Compose BOM `2026.12.00` • Material 3 `1.5.0` • Hilt `2.61` • Navigation 3 `1.2.2` • OkHttp `5.5.1` • `kotlinx-serialization-json:1.13.0`
 
 ---
 

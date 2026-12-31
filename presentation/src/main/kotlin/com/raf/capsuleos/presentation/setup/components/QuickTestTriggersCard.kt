@@ -3,7 +3,6 @@ package com.raf.capsuleos.presentation.setup.components
 import androidx.compose.foundation.basicMarquee
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Bolt
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -11,13 +10,11 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.raf.capsuleos.presentation.R
-import com.raf.capsuleos.presentation.common.capsuleExpressiveButtonShapes
+import com.raf.capsuleos.presentation.common.CapsuleTactileTonalButton
 
 /**
  * Category card housing synthetic live-overlay trigger actions when the system overlay service
@@ -32,7 +29,6 @@ fun QuickTestTriggersCard(
     onTestUnlock: () -> Unit,
     onTestNotification: () -> Unit,
 ) {
-    val haptics = LocalHapticFeedback.current
     var expanded by rememberSaveable { mutableStateOf(true) }
 
     ExpandableCategoryCard(
@@ -56,12 +52,8 @@ fun QuickTestTriggersCard(
             verticalSpacing = 8.dp,
             maxColumns = 4,
         ) { itemMod ->
-            FilledTonalButton(
-                onClick = {
-                    haptics.performHapticFeedback(HapticFeedbackType.Confirm)
-                    onTestVolume()
-                },
-                shapes = capsuleExpressiveButtonShapes(restRadius = 20.dp, pressedRadius = 10.dp),
+            CapsuleTactileTonalButton(
+                onClick = onTestVolume,
                 enabled = isServiceRunning,
                 modifier = itemMod,
             ) {
@@ -72,12 +64,8 @@ fun QuickTestTriggersCard(
                     modifier = Modifier.basicMarquee(),
                 )
             }
-            FilledTonalButton(
-                onClick = {
-                    haptics.performHapticFeedback(HapticFeedbackType.Confirm)
-                    onTestAlarm()
-                },
-                shapes = capsuleExpressiveButtonShapes(restRadius = 20.dp, pressedRadius = 10.dp),
+            CapsuleTactileTonalButton(
+                onClick = onTestAlarm,
                 enabled = isServiceRunning,
                 modifier = itemMod,
             ) {
@@ -88,12 +76,8 @@ fun QuickTestTriggersCard(
                     modifier = Modifier.basicMarquee(),
                 )
             }
-            FilledTonalButton(
-                onClick = {
-                    haptics.performHapticFeedback(HapticFeedbackType.Confirm)
-                    onTestUnlock()
-                },
-                shapes = capsuleExpressiveButtonShapes(restRadius = 20.dp, pressedRadius = 10.dp),
+            CapsuleTactileTonalButton(
+                onClick = onTestUnlock,
                 enabled = isServiceRunning,
                 modifier = itemMod,
             ) {
@@ -104,12 +88,8 @@ fun QuickTestTriggersCard(
                     modifier = Modifier.basicMarquee(),
                 )
             }
-            FilledTonalButton(
-                onClick = {
-                    haptics.performHapticFeedback(HapticFeedbackType.Confirm)
-                    onTestNotification()
-                },
-                shapes = capsuleExpressiveButtonShapes(restRadius = 20.dp, pressedRadius = 10.dp),
+            CapsuleTactileTonalButton(
+                onClick = onTestNotification,
                 enabled = isServiceRunning,
                 modifier = itemMod,
             ) {

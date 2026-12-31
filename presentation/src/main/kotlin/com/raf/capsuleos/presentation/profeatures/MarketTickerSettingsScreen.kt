@@ -1,11 +1,15 @@
 package com.raf.capsuleos.presentation.profeatures
 
+import androidx.compose.animation.AnimatedVisibilityScope
+import androidx.compose.animation.SharedTransitionScope
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
@@ -14,6 +18,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -24,21 +29,21 @@ import androidx.compose.material.icons.automirrored.rounded.TrendingUp
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.RadioButtonUnchecked
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.InputChip
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
@@ -61,17 +66,30 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.raf.capsuleos.domain.model.BinancePopularSymbols
+import com.raf.capsuleos.domain.model.MarketCategory
+import com.raf.capsuleos.domain.model.MarketSymbolValidationResult
 import com.raf.capsuleos.presentation.R
+import com.raf.capsuleos.presentation.common.CapsuleHapticSwitch
+import com.raf.capsuleos.presentation.common.CapsuleTactileIconButton
+import com.raf.capsuleos.presentation.common.CapsuleTactileTonalButton
+import com.raf.capsuleos.presentation.common.HelpGuideItem
+import com.raf.capsuleos.presentation.common.MenuHelpActionButton
 import com.raf.capsuleos.presentation.setup.SetupViewModel
+import java.util.Locale
 import kotlinx.coroutines.launch
 
+private enum class MarketFilterTab { ALL, METALS, CRYPTO, US_STOCKS, INDICES_FX }
+
 /**
- * Dedicated screen for configuring the free public Binance WebSocket Live Market Ticker.
- * Master switch defaults to OFF and guarantees zero WebSocket traffic while disabled.
+ * Dedicated screen for configuring the Live Market Ticker across Metals (`GC=F`, `SI=F`),
+ * Crypto (Binance spot WS), US Stocks, and Indices & FX (Yahoo Finance public feed).
+ * Master switch defaults to OFF and guarantees zero network traffic while disabled.
  */
 @Composable
 fun MarketTickerSettingsScreen(
     modifier: Modifier = Modifier,
+    sharedTransitionScope: SharedTransitionScope? = null,
+    animatedVisibilityScope: AnimatedVisibilityScope? = null,
     onBack: () -> Unit,
     viewModel: SetupViewModel = hiltViewModel(),
 ) {
@@ -83,35 +101,58 @@ fun MarketTickerSettingsScreen(
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     val maxReachedMessage = stringResource(R.string.msg_market_max_limit, BinancePopularSymbols.MAX_SELECTED_SYMBOLS)
+    val unavailableTemplate = stringResource(R.string.msg_market_symbol_unavailable)
+
+    val sharedContainerModifier = if (sharedTransitionScope != null && animatedVisibilityScope != null) {
+        with(sharedTransitionScope) {
+            Modifier.sharedBounds(
+                sharedContentState = rememberSharedContentState(key = "nav_pro_market_ticker"),
+                animatedVisibilityScope = animatedVisibilityScope,
+                boundsTransform = { _, _ -> spring(dampingRatio = 0.84f, stiffness = 360f) },
+            )
+        }
+    } else {
+        Modifier
+    }
 
     var query by rememberSaveable { mutableStateOf("") }
+    var activeTab by rememberSaveable { mutableStateOf(MarketFilterTab.ALL) }
+    var isValidating by remember { mutableStateOf(false) }
+    var validationError by remember { mutableStateOf<String?>(null) }
+
     val normalizedQuery = query.trim().uppercase()
-    val filteredEntries = remember(query) {
+    val aliasResolved = BinancePopularSymbols.resolveAlias(normalizedQuery)
+    val filteredEntries = remember(query, activeTab) {
         val q = query.trim().lowercase()
-        if (q.isEmpty()) {
-            BinancePopularSymbols.entries
-        } else {
-            BinancePopularSymbols.entries.filter { entry ->
-                entry.symbol.lowercase().contains(q) ||
-                    entry.baseAsset.lowercase().contains(q) ||
-                    entry.displayName.lowercase().contains(q)
+        BinancePopularSymbols.entries.filter { entry ->
+            val matchesCategory = when (activeTab) {
+                MarketFilterTab.ALL -> true
+                MarketFilterTab.METALS -> entry.category == MarketCategory.METALS
+                MarketFilterTab.CRYPTO -> entry.category == MarketCategory.CRYPTO
+                MarketFilterTab.US_STOCKS -> entry.category == MarketCategory.US_STOCKS
+                MarketFilterTab.INDICES_FX -> entry.category == MarketCategory.INDICES_FX
             }
+            val matchesQuery = q.isEmpty() ||
+                entry.symbol.lowercase().contains(q) ||
+                entry.baseAsset.lowercase().contains(q) ||
+                entry.shortLabel.lowercase().contains(q) ||
+                entry.displayName.lowercase().contains(q)
+            matchesCategory && matchesQuery
         }
     }
-    val canAddCustom = BinancePopularSymbols.isValidSymbol(normalizedQuery) &&
-        normalizedQuery !in selected &&
-        BinancePopularSymbols.entries.none { it.symbol == normalizedQuery }
+
+    val showAddCustomAction = normalizedQuery.isNotEmpty() && aliasResolved !in selected
 
     fun toggleSymbol(symbol: String) {
-        val norm = symbol.trim().uppercase()
+        val norm = BinancePopularSymbols.resolveAlias(symbol)
         if (norm in selected) {
-            haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+            haptics.performHapticFeedback(HapticFeedbackType.ToggleOff)
             viewModel.updatePreferences { it.copy(selectedMarketSymbols = it.selectedMarketSymbols - norm) }
         } else if (selected.size >= BinancePopularSymbols.MAX_SELECTED_SYMBOLS) {
             haptics.performHapticFeedback(HapticFeedbackType.Reject)
             scope.launch { snackbarHostState.showSnackbar(maxReachedMessage) }
         } else {
-            haptics.performHapticFeedback(HapticFeedbackType.Confirm)
+            haptics.performHapticFeedback(HapticFeedbackType.ToggleOn)
             viewModel.updatePreferences {
                 it.copy(
                     selectedMarketSymbols = (it.selectedMarketSymbols + norm)
@@ -122,16 +163,62 @@ fun MarketTickerSettingsScreen(
         }
     }
 
+    fun verifyAndAddCustomSymbol() {
+        val raw = query.trim()
+        if (raw.isEmpty() || isValidating) return
+        if (selected.size >= BinancePopularSymbols.MAX_SELECTED_SYMBOLS) {
+            haptics.performHapticFeedback(HapticFeedbackType.Reject)
+            scope.launch { snackbarHostState.showSnackbar(maxReachedMessage) }
+            return
+        }
+        isValidating = true
+        validationError = null
+        scope.launch {
+            val result = viewModel.validateMarketSymbol(raw)
+            isValidating = false
+            when (result) {
+                is MarketSymbolValidationResult.Valid -> {
+                    val canonical = result.entry.symbol
+                    if (canonical in selected) {
+                        haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                        query = ""
+                    } else if (selected.size >= BinancePopularSymbols.MAX_SELECTED_SYMBOLS) {
+                        haptics.performHapticFeedback(HapticFeedbackType.Reject)
+                        snackbarHostState.showSnackbar(maxReachedMessage)
+                    } else {
+                        haptics.performHapticFeedback(HapticFeedbackType.Confirm)
+                        viewModel.updatePreferences {
+                            it.copy(
+                                selectedMarketSymbols = (it.selectedMarketSymbols + canonical)
+                                    .distinct()
+                                    .take(BinancePopularSymbols.MAX_SELECTED_SYMBOLS),
+                            )
+                        }
+                        query = ""
+                        validationError = null
+                    }
+                }
+                is MarketSymbolValidationResult.Unavailable -> {
+                    val message = String.format(
+                        Locale.US,
+                        unavailableTemplate,
+                        result.rawQuery.ifBlank { raw.uppercase(Locale.US) },
+                    )
+                    validationError = message
+                    haptics.performHapticFeedback(HapticFeedbackType.Reject)
+                    snackbarHostState.showSnackbar(message)
+                }
+            }
+        }
+    }
+
     Scaffold(
         contentWindowInsets = WindowInsets.safeDrawing,
         snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
             TopAppBar(
                 navigationIcon = {
-                    IconButton(onClick = {
-                        haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
-                        onBack()
-                    }) {
+                    CapsuleTactileIconButton(onClick = onBack) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
                             contentDescription = stringResource(R.string.desc_navigate_back),
@@ -158,9 +245,31 @@ fun MarketTickerSettingsScreen(
                         )
                     }
                 },
+                actions = {
+                    MenuHelpActionButton(
+                        title = stringResource(R.string.title_market_ticker),
+                        summary = stringResource(R.string.help_market_summary),
+                        items = listOf(
+                            HelpGuideItem(
+                                title = stringResource(R.string.help_market_item_privacy_title),
+                                description = stringResource(R.string.help_market_item_privacy_desc),
+                            ),
+                            HelpGuideItem(
+                                title = stringResource(R.string.help_market_item_verify_title),
+                                description = stringResource(R.string.help_market_item_verify_desc),
+                            ),
+                            HelpGuideItem(
+                                title = stringResource(R.string.help_market_item_chart_title),
+                                description = stringResource(R.string.help_market_item_chart_desc),
+                            ),
+                        ),
+                    )
+                },
             )
         },
-        modifier = modifier.fillMaxSize(),
+        modifier = modifier
+            .fillMaxSize()
+            .then(sharedContainerModifier),
     ) { innerPadding ->
         Column(
             verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -195,12 +304,9 @@ fun MarketTickerSettingsScreen(
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
-                    Switch(
+                    CapsuleHapticSwitch(
                         checked = prefs.enableLiveMarketTicker,
                         onCheckedChange = { enabled ->
-                            haptics.performHapticFeedback(
-                                if (enabled) HapticFeedbackType.ToggleOn else HapticFeedbackType.ToggleOff,
-                            )
                             viewModel.updatePreferences { it.copy(enableLiveMarketTicker = enabled) }
                         },
                     )
@@ -218,7 +324,7 @@ fun MarketTickerSettingsScreen(
                         InputChip(
                             selected = true,
                             onClick = { toggleSymbol(sym) },
-                            label = { Text(sym) },
+                            label = { Text(BinancePopularSymbols.displayShortLabel(sym)) },
                             trailingIcon = {
                                 Icon(
                                     imageVector = Icons.Rounded.Close,
@@ -233,14 +339,22 @@ fun MarketTickerSettingsScreen(
 
             OutlinedTextField(
                 value = query,
-                onValueChange = { query = it },
+                onValueChange = {
+                    query = it
+                    validationError = null
+                },
                 singleLine = true,
                 shape = RoundedCornerShape(16.dp),
                 placeholder = { Text(stringResource(R.string.hint_search_symbols)) },
                 leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
                 trailingIcon = {
                     if (query.isNotEmpty()) {
-                        IconButton(onClick = { query = "" }) {
+                        CapsuleTactileIconButton(
+                            onClick = {
+                                query = ""
+                                validationError = null
+                            },
+                        ) {
                             Icon(Icons.Rounded.Close, contentDescription = stringResource(R.string.desc_clear_search))
                         }
                     }
@@ -248,19 +362,80 @@ fun MarketTickerSettingsScreen(
                 modifier = Modifier.fillMaxWidth(),
             )
 
-            if (canAddCustom) {
-                OutlinedButton(
-                    onClick = {
-                        toggleSymbol(normalizedQuery)
-                        query = ""
-                    },
+            // Category filter tabs
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
+            ) {
+                val tabs = listOf(
+                    MarketFilterTab.ALL to R.string.filter_all,
+                    MarketFilterTab.METALS to R.string.market_cat_metals,
+                    MarketFilterTab.CRYPTO to R.string.market_cat_crypto,
+                    MarketFilterTab.US_STOCKS to R.string.market_cat_us_stocks,
+                    MarketFilterTab.INDICES_FX to R.string.market_cat_indices_fx,
+                )
+                tabs.forEach { (tab, labelRes) ->
+                    FilterChip(
+                        selected = activeTab == tab,
+                        onClick = {
+                            haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                            activeTab = tab
+                        },
+                        label = { Text(stringResource(labelRes)) },
+                    )
+                }
+            }
+
+            if (showAddCustomAction) {
+                CapsuleTactileTonalButton(
+                    enabled = !isValidating,
+                    onClick = { verifyAndAddCustomSymbol() },
                     modifier = Modifier.fillMaxWidth(),
                 ) {
-                    Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Text(
-                        text = " $normalizedQuery",
-                        fontWeight = FontWeight.Bold,
-                    )
+                    if (isValidating) {
+                        CircularProgressIndicator(
+                            strokeWidth = 2.dp,
+                            modifier = Modifier.size(16.dp),
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(text = stringResource(R.string.msg_market_validating, normalizedQuery))
+                    } else {
+                        Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = stringResource(R.string.action_market_add_verify, normalizedQuery),
+                            fontWeight = FontWeight.Bold,
+                        )
+                    }
+                }
+            }
+
+            validationError?.let { errorText ->
+                Surface(
+                    shape = RoundedCornerShape(14.dp),
+                    color = MaterialTheme.colorScheme.errorContainer,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.ErrorOutline,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onErrorContainer,
+                            modifier = Modifier.size(18.dp),
+                        )
+                        Text(
+                            text = errorText,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onErrorContainer,
+                            fontWeight = FontWeight.Medium,
+                        )
+                    }
                 }
             }
 
@@ -271,6 +446,12 @@ fun MarketTickerSettingsScreen(
             ) {
                 items(filteredEntries, key = { it.symbol }) { entry ->
                     val isSelected = entry.symbol in selected
+                    val categoryLabelRes = when (entry.category) {
+                        MarketCategory.METALS -> R.string.market_cat_metals
+                        MarketCategory.CRYPTO -> R.string.market_cat_crypto
+                        MarketCategory.US_STOCKS -> R.string.market_cat_us_stocks
+                        MarketCategory.INDICES_FX -> R.string.market_cat_indices_fx
+                    }
                     Surface(
                         shape = RoundedCornerShape(16.dp),
                         color = if (isSelected) {
@@ -289,11 +470,34 @@ fun MarketTickerSettingsScreen(
                             modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = "${entry.baseAsset} / ${entry.quoteAsset}",
-                                    style = MaterialTheme.typography.bodyLarge,
-                                    fontWeight = FontWeight.SemiBold,
-                                )
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                ) {
+                                    Text(
+                                        text = entry.shortLabel,
+                                        style = MaterialTheme.typography.bodyLarge,
+                                        fontWeight = FontWeight.Bold,
+                                    )
+                                    if (entry.shortLabel != entry.symbol) {
+                                        Text(
+                                            text = entry.symbol,
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
+                                    }
+                                    Surface(
+                                        shape = RoundedCornerShape(8.dp),
+                                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                    ) {
+                                        Text(
+                                            text = stringResource(categoryLabelRes),
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                                        )
+                                    }
+                                }
                                 Text(
                                     text = entry.displayName,
                                     style = MaterialTheme.typography.bodySmall,

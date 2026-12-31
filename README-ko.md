@@ -16,7 +16,7 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/Version-v1.6.0-1976D2" alt="Version v1.6.0" />
+  <img src="https://img.shields.io/badge/Version-v1.7.0-1976D2" alt="Version v1.7.0" />
   <img src="https://img.shields.io/badge/Min%20SDK-33%20(Android%2013)-3DDC84?logo=android&logoColor=white" alt="Min SDK 33" />
   <img src="https://img.shields.io/badge/Target%20SDK-37%20(Android%2017)-0078D7?logo=android&logoColor=white" alt="Target SDK 37" />
   <img src="https://img.shields.io/badge/Languages-14개%20언어-9C27B0" alt="14 Languages" />
@@ -67,14 +67,15 @@
 - **분리된 상태 버블**: 손전등, 핫스팟, 실시간 활동, 비행기 모드, 방해 금지, 배터리 절약, VPN, 무음/진동, 데이터 절약 등 최대 9개 지표 표시.
 - **부드러운 AGSL 셰이더 & 비트 동기화 (v1.6.0)**: Android `Visualizer` (`audioSessionId = 0`), 32비트 `MEASUREMENT_MODE_PEAK_RMS`, 순수 Kotlin 3밴드 FFT, 2D 심플렉스 노이즈, 해석적 `dp` 도트 뉴런, 선형 컬러 블렌딩, IGN 디더링 적용. **4가지 글로우 프리셋**(*Gemini Stardust*, *Aurora Mist*, *Minimal Rim*, *Classic Dots*)과 비트 감도(`0.5x–1.5x`) 지원.
 - **Bluetooth 기기별 프로필 & 스마트 드라이빙 모드**: 기기별 오디오 오프셋, **120 BPM 탭-싱크 보정기**, 차량 Bluetooth 연결 시 **드라이빙 모드**(큰 미디어 버튼, 앰비언트 글로우 유지, 비-VIP 알림 음소거 옵션).
-- **Now Brief 유틸리티 & 알림 규칙**: **수면 타이머**(`15 / 30 / 60분`), **실시간 미니 스톱워치**, 앱별 알림 규칙(기본/VIP/축소/음소거), Android SAF 기반 **JSON 백업 및 복원**(저장소 권한 불필요).
-- **Binance 실시간 시세 티커 (기본 꺼짐)**: 키가 필요 없는 공개 WebSocket 사용(최대 5개 심볼, 4.5초 순환, 상단 칩 전환, 애니메이션 베지어 차트 + **1손가락 길게 눌러 가격 확인** 및 **2손가락 Δ 눈금자**). 꺼져 있으면 연결하지 않습니다.
-- **스와이프 앱 바로가기 카드**: 카메라 알약을 밀어 호출하며 확장 시 최대 **2줄·10개 앱**을 표시합니다.
+- **미디어 & Now Brief 개선 (v1.7.0)**: 더 커진 **`38 dp` 탐색 바**, 실시간 카운트다운 **수면 타이머**(`꺼짐 → 15분 → 30분 → 60분 → 꺼짐`), Now Brief 볼륨 슬라이더 위 **앱 바로가기** 버튼 및 **전체 볼륨 믹서** 열기 버튼, 앱별 알림 규칙, Android SAF **JSON 백업 및 복원**.
+- **멀티 자산 실시간 시세 티커 (기본 꺼짐)**: 카테고리 탭(`전체`, `금속`, `암호화폐`, `미국 주식`, `지수 및 환율`), 기본 목록에 **금(`GC=F`)·은(`SI=F`)** 포함, 추가 전 실시간 유효성 검증으로 빈 항목 방지. Binance 공개 WS + Yahoo Finance 15초 갱신, 애니메이션 베지어 차트(**1손가락 & 2손가락 Δ 눈금자**).
+- **공유 요소 전환·3D 햅틱·`?` 도움말 (v1.7.0)**: Pro 기능 4개 화면 `sharedBounds` 전환, 모든 버튼/스위치 3D 눌림 효과 및 `LocalHapticFeedback`, 12개 모든 메뉴의 TopAppBar **`?` 도움말 가이드**.
+- **스와이프 앱 바로가기 카드**: 카메라 알약을 밀거나 Now Brief 버튼을 탭하여 최대 **2줄·10개 앱**을 표시합니다.
 - **앱 내 자동 업데이트 (GitHub Releases)**: 오버레이 서비스 내에서 다운로드되어 앱을 닫아도 **Live Activity 진행률 바**로 계속됩니다. HTTPS 허용 목록, 다운그레이드 방지, **SHA-256 체크섬**, **APK 서명 인증서 피닝** 및 제한된 `FileProvider`로 안전하게 설치합니다.
 - **미디어 플레이어, LRC 가사 & 볼륨 믹서**: 다중 미디어 세션, 실시간 가사, 오디오 출력 전환, 탭 음소거 및 퍼센트 표시가 적용된 M3 Expressive 볼륨 믹서.
 - **전용 권한 허브 + Shizuku + Xiaomi HyperOS 호환성**: PC 없이 **Shizuku**로 원탭 `WRITE_SECURE_SETTINGS` 부여, ADB 명령어 복사, Xiaomi/Redmi/POCO 전용 백그라운드 보호.
 
-**최신 스택 (v1.6.0)**: Gradle `9.9.4` • AGP `9.5.3` • Kotlin `2.4.21` • KSP `2.3.16` • Compose BOM `2026.12.00` • Material 3 `1.5.0` • Hilt `2.61` • Navigation 3 `1.2.2` • OkHttp `5.5.1` • `kotlinx-serialization-json:1.13.0`
+**최신 스택 (v1.7.0)**: Gradle `9.9.4` • AGP `9.5.3` • Kotlin `2.4.21` • KSP `2.3.16` • Compose BOM `2026.12.00` • Material 3 `1.5.0` • Hilt `2.61` • Navigation 3 `1.2.2` • OkHttp `5.5.1` • `kotlinx-serialization-json:1.13.0`
 
 ---
 

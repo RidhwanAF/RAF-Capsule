@@ -16,7 +16,7 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/Version-v1.6.0-1976D2" alt="Versi v1.6.0" />
+  <img src="https://img.shields.io/badge/Version-v1.7.0-1976D2" alt="Versi v1.7.0" />
   <img src="https://img.shields.io/badge/Min%20SDK-33%20(Android%2013)-3DDC84?logo=android&logoColor=white" alt="Min SDK 33" />
   <img src="https://img.shields.io/badge/Target%20SDK-37%20(Android%2017)-0078D7?logo=android&logoColor=white" alt="Target SDK 37" />
   <img src="https://img.shields.io/badge/UI-Jetpack%20Compose%20M3%20Expressive-4285F4?logo=jetpackcompose&logoColor=white" alt="Jetpack Compose" />
@@ -113,14 +113,15 @@
 - **Gelembung Status Terpisah**: Mendukung hingga 9 indikator sistem (Senter, Hotspot, Aktivitas Langsung, Mode Pesawat, Jangan Ganggu, Penghemat Baterai, VPN, Hening/Getar, Penghemat Data) dengan posisi yang dapat dikustomisasi.
 - **Visualizer Audio Reaktif Ketukan & Shader AGSL Halus (v1.6.0)**: Menggunakan Android `Visualizer` (`audioSessionId = 0`), `MEASUREMENT_MODE_PEAK_RMS` 32-bit, analisis FFT 3-band Kotlin murni, noise simplex 2D, neuron titik analitis ruang-`dp`, blending warna linear, dan dithering IGN — lengkap dengan **4 Preset Cahaya** (*Gemini Stardust*, *Aurora Mist*, *Minimal Rim*, *Classic Dots*) serta slider sensitivitas beat (`0.5x–1.5x`).
 - **Profil Sinkronisasi Audio per Bluetooth & Mode Berkendara Cerdas**: Atur offset audio per perangkat Bluetooth, ukur latensi dengan **Kalibrator Ketuk-Sinkron 120 BPM**, dan aktifkan **Mode Berkendara** (tombol media lebih besar, cahaya ambien persisten, opsional bisukan notifikasi non-VIP) saat tersambung ke Bluetooth mobil.
-- **Utilitas Now Brief & Aturan Notifikasi per Aplikasi**: **Timer Tidur Media** (`15 / 30 / 60 menit` jeda otomatis), **Stopwatch Mini Langsung** (termasuk satelit kronometer), aturan ekspansi notifikasi (`Bawaan`, `VIP Otomatis`, `Ringkas`, `Bisukan`), serta **Cadangan & Pemulihan Pengaturan JSON** melalui Android SAF (tanpa izin penyimpanan).
-- **Ticker Pasar Langsung Binance (Mati Bawaan)**: WebSocket publik Binance tanpa kunci API (maksimal 5 simbol, rotasi pil setiap 4,5 detik, chip switcher di kartu penuh, grafik Bézier animasi dengan **tahan 1 jari** crosshair & **2 jari penggaris Δ**). Tidak pernah terhubung kecuali diaktifkan.
-- **Kartu Pintasan Aplikasi Geser**: Geser di kapsul kamera untuk menampilkan kartu pintasan cepat hingga **10 aplikasi dalam maksimal 2 baris**, dapat dikustomisasi di layar khusus.
+- **Utilitas Media & Now Brief (v1.7.0)**: **Seekbar Media Lebih Besar (`38 dp`)** dengan **Timer Tidur** bulan yang berfungsi penuh (`Mati → 15m → 30m → 60m → Mati` dengan hitung mundur langsung), tombol **Pintasan Aplikasi** tepat di atas slider volume Now Brief, tombol buka **Mixer Volume Penuh**, aturan ekspansi notifikasi per aplikasi, serta **Cadangan & Pemulihan JSON** via Android SAF.
+- **Ticker Pasar Multi-Aset (Mati Bawaan, Emas & Perak Default)**: Tab kategori (`Semua`, `Logam`, `Kripto`, `Saham AS`, `Indeks & Forex`) dengan **Emas (`GC=F`)** dan **Perak (`SI=F`)** default, verifikasi simbol langsung sebelum ditambah (mencegah baris kosong), WebSocket publik Binance + polling Yahoo Finance 15 detik, rotasi pil 4,5 detik, grafik Bézier animasi (**tahan 1 jari** & **2 jari penggaris Δ**). Tidak pernah terhubung kecuali diaktifkan.
+- **Transisi Bersama, Haptik 3D & Bantuan `"?"` (v1.7.0)**: Animasi `sharedBounds` pada semua 4 layar Fitur Pro, efek tekan 3D + `LocalHapticFeedback` (`ToggleOn`/`ToggleOff`, `VirtualKey`/`GestureEnd`) di seluruh tombol & sakelar, serta tombol panduan **`?`** di setiap menu aplikasi (12 menu).
+- **Kartu Pintasan Aplikasi Geser**: Geser di kapsul kamera (atau ketuk tombol di Now Brief) untuk menampilkan pintasan cepat hingga **10 aplikasi dalam maksimal 2 baris**, dapat dikustomisasi di layar khusus.
 - **Pembaruan Dalam Aplikasi (GitHub Releases)**: Unduhan berjalan di dalam layanan overlay sebagai **Live Activity** dengan progress bar sehingga tetap lanjut meski aplikasi ditutup. Dilengkapi daftar putih HTTPS, anti-downgrade `versionCode`, verifikasi **SHA-256**, dan **pinning sertifikat penandatanganan APK** melalui `FileProvider` terbatas.
 - **Pemutar Media, Lirik LRC & Desain Baru Mixer Volume**: Carousel multi-sesi, lirik sinkron, tombol pindah output audio, serta mixer volume M3 Expressive dengan tombol bisu cepat, persentase langsung, slider haptik super halus, dan bilah Dering/Getar/Hening.
 - **Pusat Izin Layar Penuh + Shizuku + Dukungan Xiaomi HyperOS**: Pemberian `WRITE_SECURE_SETTINGS` satu ketukan lewat **Shizuku** (tanpa PC), panduan **ADB** siap salin, serta perlindungan anti-crash & pintasan AutoStart/Baterai/Pop-up latar belakang khusus perangkat **Xiaomi / Redmi / POCO**.
 
-**Stack Terbaru (v1.6.0)**: Gradle `9.9.4` • AGP `9.5.3` • Kotlin `2.4.21` • KSP `2.3.16` • Compose BOM `2026.12.00` • Material 3 `1.5.0` • Hilt `2.61` • Navigation 3 `1.2.2` • OkHttp `5.5.1` • `kotlinx-serialization-json:1.13.0`
+**Stack Terbaru (v1.7.0)**: Gradle `9.9.4` • AGP `9.5.3` • Kotlin `2.4.21` • KSP `2.3.16` • Compose BOM `2026.12.00` • Material 3 `1.5.0` • Hilt `2.61` • Navigation 3 `1.2.2` • OkHttp `5.5.1` • `kotlinx-serialization-json:1.13.0`
 
 ---
 

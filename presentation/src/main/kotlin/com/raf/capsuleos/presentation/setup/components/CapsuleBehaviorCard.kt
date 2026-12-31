@@ -10,7 +10,6 @@ import androidx.compose.material.icons.rounded.Layers
 import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -26,6 +25,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.raf.capsuleos.domain.model.CapsulePreferences
 import com.raf.capsuleos.presentation.R
+import com.raf.capsuleos.presentation.common.CapsuleHapticSwitch
 import kotlin.math.roundToInt
 
 /**
@@ -219,7 +219,7 @@ private fun BehaviorSwitchRow(
                 .padding(end = 10.dp)
                 .basicMarquee(),
         )
-        Switch(
+        CapsuleHapticSwitch(
             checked = checked,
             enabled = enabled,
             onCheckedChange = onCheckedChange,

@@ -31,13 +31,10 @@ import androidx.compose.material.icons.rounded.TouchApp
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -66,6 +63,9 @@ import com.raf.capsuleos.domain.model.CardGestureConfig
 import com.raf.capsuleos.domain.model.GestureActionBinding
 import com.raf.capsuleos.domain.model.GestureCardTarget
 import com.raf.capsuleos.presentation.R
+import com.raf.capsuleos.presentation.common.CapsuleTactileOutlinedButton
+import com.raf.capsuleos.presentation.common.CapsuleTactileTextButton
+import com.raf.capsuleos.presentation.common.CapsuleTactileTonalButton
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -348,7 +348,7 @@ private fun GestureSelectorRow(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             if (selectedAction == CapsuleGestureAction.LAUNCH_CUSTOM_APP) {
-                FilledTonalButton(
+                CapsuleTactileTonalButton(
                     onClick = onPickApp,
                 ) {
                     Icon(
@@ -368,7 +368,7 @@ private fun GestureSelectorRow(
             }
 
             Box {
-                OutlinedButton(onClick = { menuExpanded = true }) {
+                CapsuleTactileOutlinedButton(onClick = { menuExpanded = true }) {
                     Text(
                         text = gestureActionLabel(selectedAction),
                         fontSize = 12.sp,
@@ -523,7 +523,7 @@ private fun InstalledAppPickerDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = onDismiss) {
+            CapsuleTactileTextButton(onClick = onDismiss) {
                 Text(text = stringResource(R.string.action_dismiss))
             }
         },
