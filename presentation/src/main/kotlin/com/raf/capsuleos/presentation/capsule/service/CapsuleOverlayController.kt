@@ -48,11 +48,13 @@ import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
+import androidx.core.view.isVisible
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.setViewTreeLifecycleOwner
 import androidx.lifecycle.setViewTreeViewModelStoreOwner
 import androidx.savedstate.setViewTreeSavedStateRegistryOwner
 import com.raf.capsuleos.domain.coordinator.IslandStateCoordinator
+import com.raf.capsuleos.domain.model.AppUpdateState
 import com.raf.capsuleos.domain.model.AudioStreamType
 import com.raf.capsuleos.domain.model.CameraAnchorPosition
 import com.raf.capsuleos.domain.model.CapsuleContent
@@ -64,10 +66,12 @@ import com.raf.capsuleos.domain.model.HorizontalMediaGlowStyle
 import com.raf.capsuleos.domain.model.LandscapeCameraSide
 import com.raf.capsuleos.domain.model.RingerModeState
 import com.raf.capsuleos.domain.model.SystemStatusKind
+import com.raf.capsuleos.domain.repository.AppUpdateRepository
 import com.raf.capsuleos.domain.repository.AudioVisualizerRepository
 import com.raf.capsuleos.domain.repository.BluetoothRepository
 import com.raf.capsuleos.domain.repository.BrightnessRepository
 import com.raf.capsuleos.domain.repository.CapsuleSettingsRepository
+import com.raf.capsuleos.domain.repository.MarketTickerRepository
 import com.raf.capsuleos.domain.repository.MediaSessionRepository
 import com.raf.capsuleos.domain.repository.NotificationRepository
 import com.raf.capsuleos.domain.repository.StatusBarIconController
@@ -92,6 +96,7 @@ import com.raf.capsuleos.presentation.capsule.ui.CapsuleSpringAxis
 import com.raf.capsuleos.presentation.capsule.ui.IslandCapsule
 import com.raf.capsuleos.presentation.capsule.ui.computeCapsuleLayoutDpSpec
 import com.raf.capsuleos.presentation.capsule.ui.lerpCapsuleFloat
+import com.raf.capsuleos.presentation.common.resolveAppShortcuts
 import com.raf.capsuleos.presentation.shader.OuterScreenExpansionAura
 import com.raf.capsuleos.presentation.shader.resolveOuterExpansionAuraColors
 import com.raf.capsuleos.presentation.shader.shouldShowOuterExpansionAura
@@ -105,7 +110,10 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import java.util.function.Consumer
 import javax.inject.Inject
@@ -141,6 +149,8 @@ class CapsuleOverlayController @Inject constructor(
     private val statusBarIconController: StatusBarIconController,
     private val settingsRepository: CapsuleSettingsRepository,
     private val audioVisualizerRepository: AudioVisualizerRepository,
+    private val marketTickerRepository: MarketTickerRepository,
+    private val appUpdateRepository: AppUpdateRepository,
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val displayManager = appContext.getSystemService(Context.DISPLAY_SERVICE) as DisplayManager
@@ -209,6 +219,9 @@ class CapsuleOverlayController @Inject constructor(
     private var notifSwipePullFraction = 0f
     private val scrubPresentationState = mutableStateOf<CapsuleScrubPresentation?>(null)
     private var activeScrubSession: ScrubSession? = null
+    private var activeBluetoothAddress: String? = null
+    private var lastAutoUpdateCheckTrigger: Boolean = false
+    private var pendingReadyApkPath: String? = null
 
     private val _isAccessibilityActive = MutableStateFlow(false)
 
@@ -661,13 +674,35 @@ class CapsuleOverlayController @Inject constructor(
                             coordinator.onEvent(CapsuleEvent.CollapseCapsule)
                         },
                         onOpenLiveActivityApp = { live ->
-                            notificationRepository.openNotificationOrApp(live.key, live.packageName.orEmpty())
-                            coordinator.onEvent(CapsuleEvent.CollapseCapsule)
+                            if (live.key == IslandStateCoordinator.STACK_UPDATE_LIVE_KEY) {
+                                val apkPath = pendingReadyApkPath
+                                if (apkPath != null) {
+                                    appUpdateRepository.launchInstaller(apkPath)
+                                }
+                                coordinator.onEvent(CapsuleEvent.CollapseCapsule)
+                            } else {
+                                notificationRepository.openNotificationOrApp(live.key, live.packageName.orEmpty())
+                                coordinator.onEvent(CapsuleEvent.CollapseCapsule)
+                            }
                         },
                         onTriggerLiveActivityAction = { live, actionId ->
-                            coordinator.onEvent(CapsuleEvent.UserInteractedInCard)
-                            notificationRepository.executeNotificationAction(live.key, actionId, null)
-                            coordinator.onEvent(CapsuleEvent.CollapseCapsule)
+                            if (live.key == IslandStateCoordinator.STACK_UPDATE_LIVE_KEY) {
+                                when (actionId) {
+                                    UPDATE_ACTION_CANCEL -> appUpdateRepository.cancelDownload()
+                                    UPDATE_ACTION_INSTALL -> {
+                                        val apkPath = pendingReadyApkPath
+                                        if (apkPath != null) {
+                                            appUpdateRepository.launchInstaller(apkPath)
+                                        }
+                                    }
+                                    UPDATE_ACTION_DISMISS -> appUpdateRepository.dismissUpdatePrompt()
+                                }
+                                coordinator.onEvent(CapsuleEvent.CollapseCapsule)
+                            } else {
+                                coordinator.onEvent(CapsuleEvent.UserInteractedInCard)
+                                notificationRepository.executeNotificationAction(live.key, actionId, null)
+                                coordinator.onEvent(CapsuleEvent.CollapseCapsule)
+                            }
                         },
                         onOpenSystemStatusSettings = { kind ->
                             coordinator.onEvent(CapsuleEvent.CollapseCapsule)
@@ -722,6 +757,25 @@ class CapsuleOverlayController @Inject constructor(
                                     runCatching { appContext.startActivity(fallbackUriIntent) }
                                 }
                             }
+                        },
+                        onSelectMarketSymbol = { sym ->
+                            coordinator.onEvent(CapsuleEvent.SelectMarketSymbol(sym))
+                        },
+                        onLaunchAppShortcut = { pkg ->
+                            notificationRepository.openNotificationOrApp(null, pkg)
+                            coordinator.onEvent(CapsuleEvent.CollapseCapsule)
+                        },
+                        onStartSleepTimer = { mins ->
+                            coordinator.onEvent(CapsuleEvent.StartSleepTimer(mins))
+                        },
+                        onCancelSleepTimer = {
+                            coordinator.onEvent(CapsuleEvent.CancelSleepTimer)
+                        },
+                        onToggleStopwatch = {
+                            coordinator.onEvent(CapsuleEvent.ToggleStopwatch)
+                        },
+                        onResetStopwatch = {
+                            coordinator.onEvent(CapsuleEvent.ResetStopwatch)
                         },
                         modifier = Modifier.fillMaxSize(),
                     )
@@ -966,6 +1020,7 @@ class CapsuleOverlayController @Inject constructor(
         statusBarIconController.restoreIcons()
         statusBarIconController.setSystemHeadsUpSuppressed(false)
         audioVisualizerRepository.setCaptureSession(shouldAttach = false, isPlaying = false)
+        marketTickerRepository.setSubscription(enabled = false, symbols = emptyList())
         runCatching { activeDialog?.dismiss() }
         activeDialog = null
         runCatching { activeAuraDialog?.dismiss() }
@@ -977,14 +1032,109 @@ class CapsuleOverlayController @Inject constructor(
         cardBlurDrawable = null
     }
 
+    private fun applyEffectiveAudioSyncConfig(
+        prefs: com.raf.capsuleos.domain.model.CapsulePreferences = coordinator.uiState.value.preferences,
+    ) {
+        val btOverride = activeBluetoothAddress?.let { prefs.perDeviceBluetoothSyncOffsetsMs[it] }
+        val effectiveOffset = btOverride ?: prefs.bluetoothAudioSyncOffsetMs
+        audioVisualizerRepository.setAudioSyncConfig(
+            bluetoothDelayMs = effectiveOffset,
+            autoBluetoothDelay = true,
+        )
+    }
+
     private fun collectDomainStreams() {
         scope.launch {
             settingsRepository.observePreferences().collectLatest { prefs ->
-                audioVisualizerRepository.setAudioSyncConfig(
-                    bluetoothDelayMs = prefs.bluetoothAudioSyncOffsetMs,
-                    autoBluetoothDelay = true,
-                )
+                applyEffectiveAudioSyncConfig(prefs)
                 coordinator.updatePreferences(prefs)
+                if (prefs.autoCheckAppUpdates && !lastAutoUpdateCheckTrigger) {
+                    lastAutoUpdateCheckTrigger = true
+                    appUpdateRepository.checkForUpdates(force = false)
+                } else if (!prefs.autoCheckAppUpdates) {
+                    lastAutoUpdateCheckTrigger = false
+                }
+            }
+        }
+        scope.launch {
+            settingsRepository.observePreferences()
+                .map { it.shortcutAppPackages }
+                .distinctUntilChanged()
+                .collectLatest { packages ->
+                    val resolved = resolveAppShortcuts(appContext, packages)
+                    coordinator.onEvent(CapsuleEvent.AppShortcutsUpdated(resolved))
+                }
+        }
+        scope.launch {
+            combine(
+                marketTickerRepository.snapshots,
+                marketTickerRepository.isConnected,
+            ) { snaps, connected -> snaps to connected }
+                .collectLatest { (snaps, connected) ->
+                    coordinator.onEvent(CapsuleEvent.MarketTickersUpdated(snaps, connected))
+                }
+        }
+        scope.launch {
+            appUpdateRepository.updateState.collectLatest { updateState ->
+                val liveActivity = when (updateState) {
+                    is AppUpdateState.Downloading -> {
+                        pendingReadyApkPath = null
+                        CapsuleContent.LiveActivity(
+                            key = IslandStateCoordinator.STACK_UPDATE_LIVE_KEY,
+                            title = "RAF Capsule v${updateState.info.versionName}",
+                            statusText = "${updateState.progressPercent}%",
+                            subtitle = "Downloading update…",
+                            packageName = appContext.packageName,
+                            progress = updateState.progressPercent,
+                            progressMax = 100,
+                            actions = listOf(
+                                CapsuleContent.NotificationActionItem(
+                                    actionId = UPDATE_ACTION_CANCEL,
+                                    label = "Cancel",
+                                ),
+                            ),
+                        )
+                    }
+                    is AppUpdateState.Verifying -> {
+                        pendingReadyApkPath = null
+                        CapsuleContent.LiveActivity(
+                            key = IslandStateCoordinator.STACK_UPDATE_LIVE_KEY,
+                            title = "RAF Capsule v${updateState.info.versionName}",
+                            statusText = "99%",
+                            subtitle = "Verifying signature & SHA-256…",
+                            packageName = appContext.packageName,
+                            progress = 99,
+                            progressMax = 100,
+                        )
+                    }
+                    is AppUpdateState.ReadyToInstall -> {
+                        pendingReadyApkPath = updateState.apkFilePath
+                        CapsuleContent.LiveActivity(
+                            key = IslandStateCoordinator.STACK_UPDATE_LIVE_KEY,
+                            title = "RAF Capsule v${updateState.info.versionName}",
+                            statusText = "Install",
+                            subtitle = "Verified update ready to install",
+                            packageName = appContext.packageName,
+                            progress = 100,
+                            progressMax = 100,
+                            actions = listOf(
+                                CapsuleContent.NotificationActionItem(
+                                    actionId = UPDATE_ACTION_INSTALL,
+                                    label = "Install",
+                                ),
+                                CapsuleContent.NotificationActionItem(
+                                    actionId = UPDATE_ACTION_DISMISS,
+                                    label = "Dismiss",
+                                ),
+                            ),
+                        )
+                    }
+                    else -> {
+                        pendingReadyApkPath = null
+                        null
+                    }
+                }
+                coordinator.onEvent(CapsuleEvent.AppUpdateLiveActivityUpdated(liveActivity))
             }
         }
         scope.launch {
@@ -1014,6 +1164,10 @@ class CapsuleOverlayController @Inject constructor(
         }
         scope.launch {
             bluetoothRepository.observeBluetoothEvents().collectLatest { event ->
+                if (event is CapsuleEvent.BluetoothDeviceUpdated) {
+                    activeBluetoothAddress = event.device?.takeIf { it.isConnected }?.address
+                    applyEffectiveAudioSyncConfig()
+                }
                 coordinator.onEvent(event)
             }
         }
@@ -1050,6 +1204,23 @@ class CapsuleOverlayController @Inject constructor(
                     CapsuleEffect.ToggleMediaPlayPause -> {
                         mediaSessionRepository.togglePlayPause()
                     }
+                    CapsuleEffect.PauseMediaPlayback -> {
+                        mediaSessionRepository.pauseActiveMedia()
+                    }
+                    is CapsuleEffect.LoadMarketKlines -> {
+                        val symbol = effect.symbol
+                        coordinator.onEvent(CapsuleEvent.MarketKlinesUpdated(symbol, emptyList(), isLoading = true))
+                        scope.launch(Dispatchers.IO) {
+                            val result = marketTickerRepository.fetchKlines(symbol)
+                            coordinator.onEvent(
+                                CapsuleEvent.MarketKlinesUpdated(
+                                    symbol = symbol,
+                                    klines = result.getOrDefault(emptyList()),
+                                    isLoading = false,
+                                ),
+                            )
+                        }
+                    }
                     is CapsuleEffect.SwitchMediaSession -> {
                         mediaSessionRepository.selectMediaSession(effect.sessionTokenKey)
                     }
@@ -1076,6 +1247,17 @@ class CapsuleOverlayController @Inject constructor(
 
                 val isBatterySaverThrottled = state.isBatterySaverActive &&
                     state.preferences.throttleShadersOnBatterySaver
+                val isMarketEligible = _isAccessibilityActive.value &&
+                    !_isUserPaused.value &&
+                    state.preferences.enableLiveMarketTicker &&
+                    state.preferences.selectedMarketSymbols.isNotEmpty() &&
+                    state.visualState != CapsuleVisualState.HIDDEN_SYSTEM &&
+                    !isBatterySaverThrottled
+                marketTickerRepository.setSubscription(
+                    enabled = isMarketEligible,
+                    symbols = state.preferences.selectedMarketSymbols,
+                )
+
                 val activeMedia = state.content as? CapsuleContent.Media
                 val anySessionPlaying = activeMedia?.isPlaying == true || state.mediaSessions.any { it.isPlaying }
                 val isMediaSurfaceVisible = !_isUserPaused.value &&
@@ -1107,16 +1289,22 @@ class CapsuleOverlayController @Inject constructor(
                 setOverlayNotTouchableForQs(win, state.isQsRingOnlyActive)
 
                 val isVisible = state.visualState != CapsuleVisualState.HIDDEN_SYSTEM
-                val targetViewVis = if (isVisible) View.VISIBLE else View.GONE
-                if (win.decorView.visibility != targetViewVis) {
-                    win.decorView.visibility = targetViewVis
-                }
-                activeAuraDialog?.window?.decorView?.let { auraDecor ->
-                    if (auraDecor.visibility != targetViewVis) {
-                        auraDecor.visibility = targetViewVis
+                val auraDecor = activeAuraDialog?.window?.decorView
+                if (isVisible) {
+                    container.animate().cancel()
+                    auraDecor?.animate()?.cancel()
+                    if (win.decorView.visibility != View.VISIBLE) {
+                        win.decorView.visibility = View.VISIBLE
+                    }
+                    if (auraDecor != null && auraDecor.visibility != View.VISIBLE) {
+                        auraDecor.visibility = View.VISIBLE
+                    }
+                    container.visibility = View.VISIBLE
+                    auraDecor?.let { if (it.alpha < 0.999f) it.animate().alpha(1f).setDuration(140L).start() }
+                    if (container.alpha < 0.999f && lastVisualState != CapsuleVisualState.HIDDEN_SYSTEM) {
+                        container.animate().alpha(1f).setDuration(120L).start()
                     }
                 }
-                container.visibility = targetViewVis
                 if (state.visualState != CapsuleVisualState.STATE3_FULL_EXPANDED) {
                     setOverlayKeyboardFocus(false)
                 }
@@ -1165,6 +1353,22 @@ class CapsuleOverlayController @Inject constructor(
                     skipNextCollapseStaging = false
                     activeMotionStiffness = CAPSULE_SPRING_STIFFNESS
                     activeMotionDamping = CAPSULE_SPRING_DAMPING
+                    if (win.decorView.isVisible || container.isVisible) {
+                        container.animate().cancel()
+                        auraDecor?.animate()?.cancel()
+                        auraDecor?.animate()?.alpha(0f)?.setDuration(130L)?.start()
+                        container.animate()
+                            .alpha(0f)
+                            .setDuration(130L)
+                            .withEndAction {
+                                if (coordinator.uiState.value.visualState == CapsuleVisualState.HIDDEN_SYSTEM) {
+                                    win.decorView.visibility = View.GONE
+                                    activeAuraDialog?.window?.decorView?.visibility = View.GONE
+                                    container.visibility = View.GONE
+                                }
+                            }
+                            .start()
+                    }
                     return@collect
                 }
 
@@ -1182,7 +1386,7 @@ class CapsuleOverlayController @Inject constructor(
                     applySpringsToWindow(host, win)
                     container.animate().cancel()
                     container.alpha = 0f
-                    container.animate().alpha(1f).setDuration(140L).start()
+                    container.animate().alpha(1f).setDuration(160L).start()
                     return@collect
                 }
 
@@ -1822,5 +2026,11 @@ class CapsuleOverlayController @Inject constructor(
         override fun getOutline(outline: Outline) {
             inner.getOutline(outline)
         }
+    }
+
+    private companion object {
+        const val UPDATE_ACTION_CANCEL = 9001
+        const val UPDATE_ACTION_INSTALL = 9002
+        const val UPDATE_ACTION_DISMISS = 9003
     }
 }

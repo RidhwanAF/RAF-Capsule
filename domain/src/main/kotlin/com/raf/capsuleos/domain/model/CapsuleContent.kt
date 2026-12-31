@@ -439,6 +439,34 @@ sealed interface CapsuleContent {
     ) : CapsuleContent
 
     /**
+     * Live spot price ticker and interactive chart backed by free public Binance streams.
+     *
+     * @property symbols Ordered user-selected symbols (max 5).
+     * @property activeSymbol Currently displayed symbol in State 2 rotation or State 3 chart.
+     * @property snapshots Latest ticker snapshots keyed by uppercase symbol.
+     * @property activeKlines Recent 1-minute kline points for [activeSymbol].
+     * @property isKlinesLoading True while fetching candlestick history for [activeSymbol].
+     * @property isStreamConnected True while the Binance WebSocket connection is open.
+     */
+    data class MarketTicker(
+        val symbols: List<String>,
+        val activeSymbol: String,
+        val snapshots: Map<String, MarketTickerSnapshot>,
+        val activeKlines: List<MarketKlinePoint> = emptyList(),
+        val isKlinesLoading: Boolean = false,
+        val isStreamConnected: Boolean = false,
+    ) : CapsuleContent
+
+    /**
+     * User-curated app shortcuts grid shown when swiping horizontally on the idle camera pill.
+     *
+     * @property apps Ordered selected launcher applications (max 10, rendered in up to 2 rows).
+     */
+    data class AppShortcuts(
+        val apps: List<AppShortcutItem>,
+    ) : CapsuleContent
+
+    /**
      * Icon-only detached satellite indicator positioned to the left of the camera cutout.
      *
      * @property source Prioritized source identity across hardware, live activity, and system modes.

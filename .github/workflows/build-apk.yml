@@ -43,12 +43,16 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
 
-      - name: Read app versionName
+      - name: Read app version metadata
         id: meta
         run: |
           VERSION_NAME=$(grep -E 'versionName\s*=' app/build.gradle.kts | head -n 1 | sed -E 's/.*"([^"]+)".*/\1/')
+          VERSION_CODE=$(grep -E 'versionCode\s*=' app/build.gradle.kts | head -n 1 | sed -E 's/.*=\s*([0-9]+).*/\1/')
+          MIN_SDK=$(grep -E 'minSdk\s*=' app/build.gradle.kts | head -n 1 | sed -E 's/.*=\s*([0-9]+).*/\1/')
           echo "version_name=$VERSION_NAME" >> "$GITHUB_OUTPUT"
-          echo "Detected versionName: $VERSION_NAME"
+          echo "version_code=$VERSION_CODE" >> "$GITHUB_OUTPUT"
+          echo "min_sdk=$MIN_SDK" >> "$GITHUB_OUTPUT"
+          echo "Detected versionName=$VERSION_NAME versionCode=$VERSION_CODE minSdk=$MIN_SDK"
 
       - name: Run domain tests and lintDebug
         run: ./gradlew :domain:test lintDebug --stacktrace
@@ -74,18 +78,50 @@ jobs:
             echo "has_signing=false" >> "$GITHUB_OUTPUT"
           fi
 
-      - name: Decode keystore and build signed Release APK
+      - name: Decode keystore, build signed Release APK, and generate update manifest
         if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch' || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository)) && steps.signing.outputs.has_signing == 'true'
         env:
           RELEASE_KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
           RELEASE_STORE_PASSWORD: ${{ secrets.RELEASE_STORE_PASSWORD }}
           RELEASE_KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
           RELEASE_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
+          VERSION_NAME: ${{ steps.meta.outputs.version_name }}
+          VERSION_CODE: ${{ steps.meta.outputs.version_code }}
+          MIN_SDK: ${{ steps.meta.outputs.min_sdk }}
         run: |
           KEYSTORE_PATH="$RUNNER_TEMP/release.keystore"
           printf '%s' "$RELEASE_KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE_PATH"
           RELEASE_STORE_FILE="$KEYSTORE_PATH" ./gradlew assembleRelease --stacktrace
-          cp app/build/outputs/apk/release/app-release.apk "build-artifacts/RAF-Capsule-v${{ steps.meta.outputs.version_name }}-release.apk"
+          APK_FILE_NAME="RAF-Capsule-v${VERSION_NAME}-release.apk"
+          RELEASE_APK="build-artifacts/${APK_FILE_NAME}"
+          cp app/build/outputs/apk/release/app-release.apk "$RELEASE_APK"
+          APK_FILE_NAME="$APK_FILE_NAME" RELEASE_APK="$RELEASE_APK" python3 - << 'PY'
+          import hashlib, json, os
+          release_apk = os.environ["RELEASE_APK"]
+          apk_name = os.environ["APK_FILE_NAME"]
+          version_name = os.environ["VERSION_NAME"]
+          version_code = int(os.environ["VERSION_CODE"])
+          min_sdk = int(os.environ["MIN_SDK"])
+          repo = os.environ["GITHUB_REPOSITORY"]
+          h = hashlib.sha256()
+          with open(release_apk, "rb") as f:
+              for chunk in iter(lambda: f.read(65536), b""):
+                  h.update(chunk)
+          manifest = {
+              "versionCode": version_code,
+              "versionName": version_name,
+              "minSdk": min_sdk,
+              "apkFileName": apk_name,
+              "apkUrl": f"https://github.com/{repo}/releases/download/v{version_name}/{apk_name}",
+              "sha256": h.hexdigest().lower(),
+              "sizeBytes": os.path.getsize(release_apk),
+              "releaseNotes": f"RAF Capsule OS v{version_name}",
+          }
+          with open("build-artifacts/update-manifest.json", "w", encoding="utf-8") as out:
+              json.dump(manifest, out, indent=2)
+              out.write("\n")
+          print(json.dumps(manifest, indent=2))
+          PY
 
       - name: Clean up temporary keystore
         if: always()
@@ -96,11 +132,11 @@ jobs:
         run: |
           echo "::notice::Release signing secrets are not configured yet; uploaded debug APK artifact only."
 
-      - name: Upload APK artifacts
+      - name: Upload APK and manifest artifacts
         uses: actions/upload-artifact@v4
         with:
           name: RAF-Capsule-v${{ steps.meta.outputs.version_name }}-apks
-          path: build-artifacts/*.apk
+          path: build-artifacts/*
           retention-days: 30
 
       - name: Publish GitHub Release
@@ -112,10 +148,11 @@ jobs:
           TAG="v${VERSION_NAME}"
           RELEASE_APK="build-artifacts/RAF-Capsule-v${VERSION_NAME}-release.apk"
           DEBUG_APK="build-artifacts/RAF-Capsule-v${VERSION_NAME}-debug.apk"
+          MANIFEST_JSON="build-artifacts/update-manifest.json"
           if gh release view "$TAG" > /dev/null 2>&1; then
-            gh release upload "$TAG" "$RELEASE_APK" "$DEBUG_APK" --clobber
+            gh release upload "$TAG" "$RELEASE_APK" "$DEBUG_APK" "$MANIFEST_JSON" --clobber
           else
-            gh release create "$TAG" "$RELEASE_APK" "$DEBUG_APK" \
+            gh release create "$TAG" "$RELEASE_APK" "$DEBUG_APK" "$MANIFEST_JSON" \
               --title "RAF Capsule OS $TAG" \
               --generate-notes
           fi

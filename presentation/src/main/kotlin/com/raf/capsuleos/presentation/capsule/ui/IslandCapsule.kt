@@ -7,6 +7,7 @@ import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
@@ -192,6 +193,12 @@ fun IslandCapsule(
     onOpenNotificationShade: () -> Unit = {},
     onOpenClock: () -> Unit,
     onOpenCalendar: () -> Unit = {},
+    onSelectMarketSymbol: (String) -> Unit = {},
+    onLaunchAppShortcut: (String) -> Unit = {},
+    onStartSleepTimer: (Int) -> Unit = {},
+    onCancelSleepTimer: () -> Unit = {},
+    onToggleStopwatch: () -> Unit = {},
+    onResetStopwatch: () -> Unit = {},
 ) {
     if (uiState.visualState == CapsuleVisualState.HIDDEN_SYSTEM && scrubPresentation == null) {
         return
@@ -340,7 +347,19 @@ fun IslandCapsule(
             expandedMediaBorderEnabled &&
             isExpandedCard &&
             isMediaContext &&
-            prefs.keepExpandedMediaGlowAlways
+            (prefs.keepExpandedMediaGlowAlways || (uiState.isDrivingModeActive && isMediaPlaying))
+        val presetRimScale = when (prefs.glowVisualPreset) {
+            com.raf.capsuleos.domain.model.GlowVisualPreset.GEMINI_STARDUST -> 1.0f
+            com.raf.capsuleos.domain.model.GlowVisualPreset.AURORA_MIST -> 1.18f
+            com.raf.capsuleos.domain.model.GlowVisualPreset.MINIMAL_RIM -> 0.58f
+            com.raf.capsuleos.domain.model.GlowVisualPreset.CLASSIC_DOTS -> 0.80f
+        }
+        val presetDotScale = when (prefs.glowVisualPreset) {
+            com.raf.capsuleos.domain.model.GlowVisualPreset.GEMINI_STARDUST -> 1.0f
+            com.raf.capsuleos.domain.model.GlowVisualPreset.AURORA_MIST -> 0.0f
+            com.raf.capsuleos.domain.model.GlowVisualPreset.MINIMAL_RIM -> 0.0f
+            com.raf.capsuleos.domain.model.GlowVisualPreset.CLASSIC_DOTS -> 1.25f
+        }
         val usePrimaryMediaColor = prefs.mediaAnimationColorMode == MediaAnimationColorMode.PRIMARY_COLOR
         val animatedMediaPrimary by animateColorAsState(
             targetValue = if (usePrimaryMediaColor) {
@@ -363,7 +382,7 @@ fun IslandCapsule(
         val mediaAccentPrimary: Color? = if (isMediaContext) animatedMediaPrimary else null
         val mediaAccentSecondary: Color? = if (isMediaContext) animatedMediaSecondary else null
 
-        val targetGlowIntensity = when {
+        val targetGlowIntensity = (when {
             allowExpandedBorderPulse || isCollapseWave -> 1.0f
             keepMediaExpandedGlow -> 0.90f
             pillMediaGlow -> 0.88f
@@ -372,12 +391,12 @@ fun IslandCapsule(
             isHolding -> 0.58f
             stageKey == CapsuleStageKey.STATE2_SIDE_PILL -> 0f
             else -> 0f
-        }
-        val targetDotIntensity = when {
+        } * presetRimScale).coerceIn(0f, 1.25f)
+        val targetDotIntensity = (when {
             allowExpandedBorderPulse || isCollapseWave -> 1.0f
             keepMediaExpandedGlow -> 0.55f
             else -> 0f
-        }
+        } * presetDotScale).coerceIn(0f, 1.25f)
         val targetNeuralMode = when {
             isExpandedCard || isCollapseWave || pillMediaGlow -> 1.0f
             isScrubbing -> (scrubFractionClamped ?: 0f)
@@ -473,6 +492,7 @@ fun IslandCapsule(
             isMediaPlaying = isMediaPlaying,
             audioBeatState = audioBeatState,
             isBatterySaverThrottled = isBatterySaverThrottled,
+            beatSensitivity = prefs.beatSensitivity,
         )
         val neuralShader = remember { NeuralBorderShader.create() }
 
@@ -481,7 +501,8 @@ fun IslandCapsule(
                 pillMediaGlow ||
                 cameraRingMediaGlow
             )
-        val revealProgress = remember { Animatable(if (isExpandedCard) 1f else 0f) }
+        val revealProgress = remember { Animatable(1f) }
+        val emphasizedDecelerate = remember { CubicBezierEasing(0.05f, 0.7f, 0.1f, 1.0f) }
         LaunchedEffect(isExpandedCard, isBatterySaverThrottled) {
             if (isExpandedCard) {
                 if (isBatterySaverThrottled) {
@@ -490,11 +511,11 @@ fun IslandCapsule(
                     revealProgress.snapTo(0f)
                     revealProgress.animateTo(
                         targetValue = 1f,
-                        animationSpec = tween(durationMillis = 360),
+                        animationSpec = tween(durationMillis = 440, easing = emphasizedDecelerate),
                     )
                 }
             } else {
-                revealProgress.snapTo(0f)
+                revealProgress.snapTo(1f)
             }
         }
         val cutoutTransformOrigin = remember(uiState.isLandscape, uiState.cutout.landscapeCameraSide, prefs.cameraPosition) {
@@ -668,25 +689,25 @@ fun IslandCapsule(
                                 val smoothBass = if (live) beatEnvelope.bass else 0f
                                 val smoothEnergy = if (live) beatEnvelope.energy else 0f
                                 val strokePx = if (live) {
-                                    (1.4f + smoothBass * 1.3f + smoothBeat * 2.0f) * density.density
+                                    (1.85f + smoothBass * 0.55f + smoothBeat * 0.75f) * density.density
                                 } else {
                                     baseStrokePx
                                 }
                                 val effectiveIntensity = if (live && animatedIntensity > 0.01f) {
-                                    (animatedIntensity * (0.24f + smoothEnergy * 0.46f + smoothBeat * 0.50f))
-                                        .coerceIn(0.18f, 1f)
+                                    (animatedIntensity * (0.64f + smoothEnergy * 0.18f + smoothBeat * 0.22f))
+                                        .coerceIn(0.48f, 1f)
                                 } else {
                                     animatedIntensity
                                 }
                                 val effectiveDotIntensity = if (live && animatedDotIntensity > 0.01f) {
-                                    (animatedDotIntensity * (0.15f + smoothEnergy * 0.55f + smoothBeat * 0.65f))
-                                        .coerceIn(0.08f, 1f)
+                                    (animatedDotIntensity * (0.52f + smoothEnergy * 0.24f + smoothBeat * 0.30f))
+                                        .coerceIn(0.32f, 1f)
                                 } else {
                                     animatedDotIntensity
                                 }
                                 val effectiveRingGlow = if (cameraRingMediaGlow && beatEnvelope.isAudioLive && animatedRingGlow > 0.01f) {
-                                    (animatedRingGlow * (0.28f + smoothEnergy * 0.44f + smoothBeat * 0.50f))
-                                        .coerceIn(0.22f, 1f)
+                                    (animatedRingGlow * (0.60f + smoothEnergy * 0.20f + smoothBeat * 0.24f))
+                                        .coerceIn(0.48f, 1f)
                                 } else {
                                     animatedRingGlow
                                 }
@@ -709,6 +730,7 @@ fun IslandCapsule(
                                     revealProgress = revealProgress.value,
                                     beatPulse = smoothBeat,
                                     beatRipple = if (live) beatEnvelope.beatRippleProgress else 0f,
+                                    density = density.density,
                                 )
                                 drawRect(brush = neuralBrush)
                             }
@@ -1199,18 +1221,18 @@ fun IslandCapsule(
                         transitionSpec = {
                             val isBigCardTransition = targetState == CapsuleStageKey.STATE3_BIG_CARD ||
                                 initialState == CapsuleStageKey.STATE3_BIG_CARD
-                            val initialScaleVal = if (isBigCardTransition) 0.84f else 0.90f
-                            (fadeIn(animationSpec = tween(210)) +
+                            val initialScaleVal = if (isBigCardTransition) 0.91f else 0.94f
+                            (fadeIn(animationSpec = tween(240, easing = emphasizedDecelerate)) +
                                 scaleIn(
                                     initialScale = initialScaleVal,
                                     transformOrigin = cutoutTransformOrigin,
-                                    animationSpec = spring(dampingRatio = 0.82f, stiffness = 390f),
+                                    animationSpec = spring(dampingRatio = 0.88f, stiffness = 360f),
                                 )) togetherWith
-                                (fadeOut(animationSpec = tween(150)) +
+                                (fadeOut(animationSpec = tween(170)) +
                                     scaleOut(
                                         targetScale = initialScaleVal,
                                         transformOrigin = cutoutTransformOrigin,
-                                        animationSpec = tween(165),
+                                        animationSpec = tween(185),
                                     )) using SizeTransform(clip = false)
                         },
                         label = "capsuleStageSwitch",
@@ -1371,6 +1393,15 @@ fun IslandCapsule(
                                         onOpenNotificationShade = onOpenNotificationShade,
                                         onOpenClock = onOpenClock,
                                         onOpenCalendar = onOpenCalendar,
+                                        onSelectMarketSymbol = onSelectMarketSymbol,
+                                        onLaunchAppShortcut = onLaunchAppShortcut,
+                                        sleepTimer = uiState.sleepTimer,
+                                        stopwatch = uiState.stopwatch,
+                                        isDrivingModeActive = uiState.isDrivingModeActive,
+                                        onStartSleepTimer = onStartSleepTimer,
+                                        onCancelSleepTimer = onCancelSleepTimer,
+                                        onToggleStopwatch = onToggleStopwatch,
+                                        onResetStopwatch = onResetStopwatch,
                                         modifier = Modifier.fillMaxSize(),
                                     )
                                 }
@@ -1529,6 +1560,15 @@ fun IslandCapsule(
                                     onOpenNotificationShade = onOpenNotificationShade,
                                     onOpenClock = onOpenClock,
                                     onOpenCalendar = onOpenCalendar,
+                                    onSelectMarketSymbol = onSelectMarketSymbol,
+                                    onLaunchAppShortcut = onLaunchAppShortcut,
+                                    sleepTimer = uiState.sleepTimer,
+                                    stopwatch = uiState.stopwatch,
+                                    isDrivingModeActive = uiState.isDrivingModeActive,
+                                    onStartSleepTimer = onStartSleepTimer,
+                                    onCancelSleepTimer = onCancelSleepTimer,
+                                    onToggleStopwatch = onToggleStopwatch,
+                                    onResetStopwatch = onResetStopwatch,
                                     modifier = Modifier.fillMaxSize(),
                                 )
                             }

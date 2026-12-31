@@ -96,6 +96,15 @@ fun State3ExpandedCard(
     onOpenNotificationShade: () -> Unit = {},
     onOpenClock: () -> Unit,
     onOpenCalendar: () -> Unit = {},
+    onSelectMarketSymbol: (String) -> Unit = {},
+    onLaunchAppShortcut: (String) -> Unit = {},
+    sleepTimer: com.raf.capsuleos.domain.model.SleepTimerState = com.raf.capsuleos.domain.model.SleepTimerState(),
+    stopwatch: com.raf.capsuleos.domain.model.StopwatchState = com.raf.capsuleos.domain.model.StopwatchState(),
+    isDrivingModeActive: Boolean = false,
+    onStartSleepTimer: (Int) -> Unit = {},
+    onCancelSleepTimer: () -> Unit = {},
+    onToggleStopwatch: () -> Unit = {},
+    onResetStopwatch: () -> Unit = {},
 ) {
     val flankBarHeightDp = if (!isLandscape && !belowStatusBar) {
         topClearanceDp.coerceAtLeast(38f)
@@ -298,6 +307,23 @@ fun State3ExpandedCard(
                     onLockScreen = onLockScreen,
                     onOpenNotificationShade = onOpenNotificationShade,
                     onOpenClock = onOpenClock,
+                    sleepTimer = sleepTimer,
+                    stopwatch = stopwatch,
+                    onStartSleepTimer = onStartSleepTimer,
+                    onCancelSleepTimer = onCancelSleepTimer,
+                    onToggleStopwatch = onToggleStopwatch,
+                    onResetStopwatch = onResetStopwatch,
+                )
+                is CapsuleContent.MarketTicker -> MarketExpandedContent(
+                    market = active,
+                    onSelectSymbol = onSelectMarketSymbol,
+                    onUserInteraction = onUserInteraction,
+                    modifier = sideInsetModifier.padding(top = effectiveTopClearanceDp.dp),
+                )
+                is CapsuleContent.AppShortcuts -> AppShortcutsExpandedContent(
+                    shortcuts = active.apps,
+                    onLaunchApp = onLaunchAppShortcut,
+                    modifier = sideInsetModifier.padding(top = effectiveTopClearanceDp.dp),
                 )
                 is CapsuleContent.LiveActivity -> LiveActivityExpandedContent(
                     liveActivity = active,
@@ -406,5 +432,7 @@ private fun state3CategoryKey(content: CapsuleContent): String = when (content) 
     is CapsuleContent.Alarm -> "alarm"
     is CapsuleContent.Unlock -> "unlock"
     is CapsuleContent.NowBrief -> "nowbrief"
+    is CapsuleContent.MarketTicker -> "market"
+    is CapsuleContent.AppShortcuts -> "shortcuts"
     else -> "other"
 }

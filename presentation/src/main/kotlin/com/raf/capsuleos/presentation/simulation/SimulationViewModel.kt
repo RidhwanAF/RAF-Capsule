@@ -199,6 +199,13 @@ class SimulationViewModel @Inject constructor(
                     is CapsuleEffect.LaunchApp -> {
                         recordSandboxAction("Sandbox Launch App (${effect.packageName})")
                     }
+                    CapsuleEffect.PauseMediaPlayback -> {
+                        if (simMetaState.value.isMediaPlaying) {
+                            toggleMediaPlaying()
+                        }
+                        recordSandboxAction("Sandbox Sleep Timer Paused Media")
+                    }
+                    is CapsuleEffect.LoadMarketKlines -> Unit
                 }
             }
         }

@@ -39,10 +39,10 @@ class CapsuleBeatEnvelopeState {
     /** Frame-rate-independent smoothed overall energy (`0f..1f`). */
     val energyState = mutableFloatStateOf(0f)
 
-    /** Slow rolling musical mood/tempo score (`0f..1f`, calm ballads `0.05..0.25`, EDM `0.65..1.0`). */
+    /** Slow rolling musical mood/tempo score (`0f..1f`, calm ballads `0.0..0.15`, EDM `0.45..0.95`). */
     val moodState = mutableFloatStateOf(0f)
 
-    /** Fast-attack, musical-decay beat onset pulse (`0f..1f`). */
+    /** Silky 120 Hz attack/release beat onset pulse (`0f..1f`). */
     val beatPulseState = mutableFloatStateOf(0f)
 
     /** Expanding beat shockwave progress (`0f` = idle, `0.001..0.999` = active expanding wave). */
@@ -78,8 +78,8 @@ class CapsuleBeatEnvelopeState {
 
 /**
  * Remembers and drives a single unified [CapsuleBeatEnvelopeState] synced to display VSYNC.
- * Halts frame callbacks entirely when [!isClockActive] or [isBatterySaverThrottled] is true so
- * LTPO displays can drop down to idle refresh rates.
+ * Latches discrete beat hits into a silky 42 ms attack ramp to eliminate 20 Hz staircase stepping
+ * and stops frame callbacks completely when [!isClockActive] or [isBatterySaverThrottled] is true.
  *
  * @param isClockActive True while any animated shader, aura, or playing media surface is visible.
  * @param isMediaPlaying True while an active media session is currently playing.
@@ -92,10 +92,12 @@ fun rememberCapsuleBeatEnvelope(
     isMediaPlaying: Boolean,
     audioBeatState: AudioBeatState,
     isBatterySaverThrottled: Boolean = false,
+    beatSensitivity: Float = 1.0f,
 ): CapsuleBeatEnvelopeState {
     val envelope = remember { CapsuleBeatEnvelopeState() }
     val latestBeat by rememberUpdatedState(audioBeatState)
     val latestPlaying by rememberUpdatedState(isMediaPlaying)
+    val latestSensitivity by rememberUpdatedState(beatSensitivity.coerceIn(0.5f, 1.5f))
 
     val shouldRun = isClockActive && !isBatterySaverThrottled
     LaunchedEffect(shouldRun) {
@@ -109,6 +111,8 @@ fun rememberCapsuleBeatEnvelope(
 
         var lastNanos = 0L
         var lastSeenHitSeq = latestBeat.beatHitSeq
+        var pendingBeatAttackTarget = 0f
+        var beatAttackRemainingSec = 0f
 
         while (isActive) {
             withFrameNanos { nowNanos ->
@@ -117,37 +121,66 @@ fun rememberCapsuleBeatEnvelope(
                     val beat = latestBeat
                     val playing = latestPlaying
                     val live = beat.isLive && playing
+                    val gain = latestSensitivity
                     envelope.isAudioLive = live
 
-                    val targetBass = if (live) beat.bass else 0f
-                    val targetMid = if (live) beat.mid else 0f
-                    val targetHigh = if (live) beat.high else 0f
-                    val targetEnergy = if (live) beat.energy else 0f
-                    val targetMood = if (live) beat.moodIntensity else 0f
-                    val targetPulse = if (live) beat.beatPulse else 0f
+                    val targetBass = if (live) (beat.bass * gain).coerceIn(0f, 1f) else 0f
+                    val targetMid = if (live) (beat.mid * gain).coerceIn(0f, 1f) else 0f
+                    val targetHigh = if (live) (beat.high * gain).coerceIn(0f, 1f) else 0f
+                    val targetEnergy = if (live) (beat.energy * gain).coerceIn(0f, 1f) else 0f
+                    val targetMood = if (live) (beat.moodIntensity * (0.75f + gain * 0.25f)).coerceIn(0f, 1f) else 0f
 
                     val bass = stepExponential(envelope.bassState.floatValue, targetBass, dtSec, BAND_ATTACK_TAU, BAND_RELEASE_TAU)
                     val mid = stepExponential(envelope.midState.floatValue, targetMid, dtSec, BAND_ATTACK_TAU, BAND_RELEASE_TAU)
                     val high = stepExponential(envelope.highState.floatValue, targetHigh, dtSec, BAND_ATTACK_TAU, BAND_RELEASE_TAU)
                     val energy = stepExponential(envelope.energyState.floatValue, targetEnergy, dtSec, BAND_ATTACK_TAU, BAND_RELEASE_TAU)
                     val mood = stepExponential(envelope.moodState.floatValue, targetMood, dtSec, MOOD_TAU, MOOD_TAU)
-                    val pulse = stepExponential(envelope.beatPulseState.floatValue, targetPulse, dtSec, PULSE_ATTACK_TAU, PULSE_RELEASE_TAU)
 
                     envelope.bassState.floatValue = bass
                     envelope.midState.floatValue = mid
                     envelope.highState.floatValue = high
                     envelope.energyState.floatValue = energy
                     envelope.moodState.floatValue = mood
-                    envelope.beatPulseState.floatValue = pulse
 
-                    // Detect genuine discrete beat onset hits to spawn expanding AGSL shockwaves
+                    // Latch confirmed discrete beat hits into a silky 42 ms attack ramp (zero 20 Hz staircase stepping)
                     if (live && beat.beatHitSeq != lastSeenHitSeq) {
                         lastSeenHitSeq = beat.beatHitSeq
-                        envelope.beatRippleProgressState.floatValue = 0.001f
-                        envelope.beatRippleStrengthState.floatValue = beat.beatHitStrength.coerceIn(0.25f, 1f)
+                        val scaledStrength = (beat.beatHitStrength * gain).coerceIn(0.28f, 1f)
+                        pendingBeatAttackTarget = scaledStrength
+                        beatAttackRemainingSec = BEAT_ATTACK_HOLD_SEC
+                        val currentRipple = envelope.beatRippleProgressState.floatValue
+                        if (scaledStrength >= RIPPLE_MIN_STRENGTH &&
+                            (currentRipple <= 0.001f || currentRipple >= RIPPLE_RETRIGGER_MIN_PROGRESS)
+                        ) {
+                            envelope.beatRippleProgressState.floatValue = 0.001f
+                            envelope.beatRippleStrengthState.floatValue = scaledStrength.coerceIn(0.40f, 1f)
+                        }
                     } else if (!live) {
                         lastSeenHitSeq = beat.beatHitSeq
+                        pendingBeatAttackTarget = 0f
+                        beatAttackRemainingSec = 0f
                     }
+
+                    val nextPulse = if (beatAttackRemainingSec > 0f) {
+                        beatAttackRemainingSec = (beatAttackRemainingSec - dtSec).coerceAtLeast(0f)
+                        stepExponential(
+                            current = envelope.beatPulseState.floatValue,
+                            target = pendingBeatAttackTarget,
+                            dtSec = dtSec,
+                            attackTau = PULSE_ATTACK_TAU,
+                            releaseTau = PULSE_RELEASE_TAU,
+                        )
+                    } else {
+                        val floorTarget = if (live) bass * 0.14f else 0f
+                        stepExponential(
+                            current = envelope.beatPulseState.floatValue,
+                            target = floorTarget,
+                            dtSec = dtSec,
+                            attackTau = PULSE_ATTACK_TAU,
+                            releaseTau = PULSE_RELEASE_TAU,
+                        )
+                    }
+                    envelope.beatPulseState.floatValue = nextPulse
 
                     val ripple = envelope.beatRippleProgressState.floatValue
                     if (ripple > 0f) {
@@ -160,20 +193,20 @@ fun rememberCapsuleBeatEnvelope(
                         }
                     }
 
-                    // Decoupled calm vs. energetic drift speed — zero frantic 5x-8x time-warping
+                    // Calm, fluid drift speed decoupled from momentary loudness peaks
                     envelope.shaderTimeState.floatValue += dtSec
                     val moodFlowSpeed = if (live) {
-                        0.24f + mood * 0.96f
+                        0.24f + mood * 0.56f
                     } else if (playing) {
-                        0.68f
+                        0.48f
                     } else {
-                        0.22f
+                        0.18f
                     }
                     envelope.moodFlowTimeState.floatValue += dtSec * moodFlowSpeed
 
                     if (playing) {
-                        val cookieSpeed = if (live) 7f + mood * 36f else 22f
-                        val glowSpeed = if (live) 22f + mood * 78f else 68f
+                        val cookieSpeed = if (live) 6f + mood * 24f else 16f
+                        val glowSpeed = if (live) 18f + mood * 52f else 48f
                         envelope.cookieAngleDegState.floatValue =
                             (envelope.cookieAngleDegState.floatValue + dtSec * cookieSpeed) % 360f
                         envelope.albumGlowAngleDegState.floatValue =
@@ -200,9 +233,12 @@ private fun stepExponential(
     return (current + (target - current) * alpha).coerceIn(0f, 1f)
 }
 
-private const val BAND_ATTACK_TAU = 0.025f
-private const val BAND_RELEASE_TAU = 0.14f
-private const val MOOD_TAU = 0.45f
-private const val PULSE_ATTACK_TAU = 0.014f
-private const val PULSE_RELEASE_TAU = 0.20f
-private const val RIPPLE_SPEED_PER_SEC = 1.85f
+private const val BAND_ATTACK_TAU = 0.045f
+private const val BAND_RELEASE_TAU = 0.24f
+private const val MOOD_TAU = 0.65f
+private const val PULSE_ATTACK_TAU = 0.022f
+private const val PULSE_RELEASE_TAU = 0.28f
+private const val BEAT_ATTACK_HOLD_SEC = 0.042f
+private const val RIPPLE_SPEED_PER_SEC = 1.15f
+private const val RIPPLE_MIN_STRENGTH = 0.40f
+private const val RIPPLE_RETRIGGER_MIN_PROGRESS = 0.58f

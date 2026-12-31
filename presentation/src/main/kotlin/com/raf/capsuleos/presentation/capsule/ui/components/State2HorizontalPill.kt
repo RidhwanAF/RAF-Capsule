@@ -41,6 +41,7 @@ import androidx.compose.material.icons.automirrored.rounded.VolumeOff
 import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.AirplanemodeActive
 import androidx.compose.material.icons.rounded.Alarm
+import androidx.compose.material.icons.rounded.Apps
 import androidx.compose.material.icons.rounded.Battery2Bar
 import androidx.compose.material.icons.rounded.Battery4Bar
 import androidx.compose.material.icons.rounded.Battery6Bar
@@ -55,9 +56,12 @@ import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.NotificationsOff
 import androidx.compose.material.icons.rounded.Timer
+import androidx.compose.material.icons.rounded.TrendingDown
+import androidx.compose.material.icons.rounded.TrendingUp
 import androidx.compose.material.icons.rounded.Vibration
 import androidx.compose.material.icons.rounded.VpnKey
 import androidx.compose.material.icons.rounded.WifiTethering
+import com.raf.capsuleos.domain.model.BinancePopularSymbols
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -227,6 +231,17 @@ private fun estimateWrappedRightWingDp(content: CapsuleContent): Float {
                 UnlockMethod.FACE -> 7
                 UnlockMethod.GENERIC -> 8
             }
+            len * charWidthDp + paddingHorizontalDp
+        }
+        is CapsuleContent.MarketTicker -> {
+            val priceLen = content.snapshots[content.activeSymbol]
+                ?.let { MarketPriceFormatter.formatCompactPrice(it.lastPrice).length }
+                ?: 6
+            val baseLen = content.activeSymbol.removeSuffix("USDT").length
+            (baseLen + 1 + priceLen).coerceIn(6, 14) * charWidthDp + paddingHorizontalDp
+        }
+        is CapsuleContent.AppShortcuts -> {
+            val len = "Apps (${content.apps.size})".length
             len * charWidthDp + paddingHorizontalDp
         }
         is CapsuleContent.NowBrief, CapsuleContent.Idle -> MIN_RIGHT_WING_DP
@@ -580,7 +595,7 @@ private fun PrimaryLeftIcon(
                         .graphicsLayer {
                             val live = beatEnvelope.isAudioLive && active.isPlaying
                             val scale = if (live) {
-                                0.96f + beatEnvelope.beatPulse * 0.06f + beatEnvelope.bass * 0.03f
+                                0.985f + beatEnvelope.beatPulse * 0.022f + beatEnvelope.bass * 0.010f
                             } else {
                                 1f
                             }
@@ -592,17 +607,17 @@ private fun PrimaryLeftIcon(
                             onDrawBehind {
                                 val live = beatEnvelope.isAudioLive && active.isPlaying
                                 val drive = if (live) {
-                                    (beatEnvelope.beatPulse * 0.65f + beatEnvelope.bass * 0.42f + beatEnvelope.energy * 0.16f)
+                                    (beatEnvelope.beatPulse * 0.50f + beatEnvelope.bass * 0.34f + beatEnvelope.energy * 0.16f)
                                         .coerceIn(0f, 1f)
                                 } else {
-                                    0.38f + 0.24f * sin(beatEnvelope.shaderTime * 2.2f).coerceAtLeast(0f)
+                                    0.38f + 0.18f * sin(beatEnvelope.shaderTime * 1.8f).coerceAtLeast(0f)
                                 }
                                 AlbumGlowRingShader.updateUniforms(
                                     shader = ringShader,
                                     widthPx = size.width,
                                     heightPx = size.height,
                                     cornerRadiusPx = size.minDimension * 0.5f,
-                                    strokeWidthPx = (1.5f + drive * 1.4f) * density,
+                                    strokeWidthPx = (1.45f + drive * 0.75f) * density,
                                     angleRad = (beatEnvelope.albumGlowAngleDeg * (PI / 180.0)).toFloat(),
                                     drive = drive,
                                     beatPulse = if (live) beatEnvelope.beatPulse else 0f,
@@ -740,6 +755,37 @@ private fun PrimaryLeftIcon(
                     modifier = sharedMod.size(18.dp),
                 )
             }
+            is CapsuleContent.MarketTicker -> {
+                val snap = active.snapshots[active.activeSymbol]
+                val isUp = (snap?.changePercent24h ?: 0.0) >= 0.0
+                val tint = if (snap == null) primaryColor else if (isUp) Color(0xFF34D399) else Color(0xFFFB7185)
+                val (base, _) = BinancePopularSymbols.splitSymbol(active.activeSymbol)
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(2.dp),
+                    modifier = sharedMod,
+                ) {
+                    Icon(
+                        imageVector = if (isUp) Icons.Rounded.TrendingUp else Icons.Rounded.TrendingDown,
+                        contentDescription = active.activeSymbol,
+                        tint = tint,
+                        modifier = Modifier.size(14.dp),
+                    )
+                    Text(
+                        text = base.take(4),
+                        color = tint,
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                    )
+                }
+            }
+            is CapsuleContent.AppShortcuts -> Icon(
+                imageVector = Icons.Rounded.Apps,
+                contentDescription = stringResource(R.string.label_app_shortcuts),
+                tint = primaryColor,
+                modifier = sharedMod.size(18.dp),
+            )
             is CapsuleContent.NowBrief, CapsuleContent.Idle -> Spacer(modifier = modifier.size(18.dp))
         }
     }
@@ -888,6 +934,25 @@ private fun RightWingContent(
                 ),
                 color = primaryColor,
                 fontWeight = FontWeight.SemiBold,
+                useMarquee = true,
+                modifier = modifier,
+            )
+            is CapsuleContent.MarketTicker -> {
+                val snap = active.snapshots[active.activeSymbol]
+                val isUp = (snap?.changePercent24h ?: 0.0) >= 0.0
+                val tint = if (snap == null) Color.White else if (isUp) Color(0xFF34D399) else Color(0xFFFB7185)
+                MarqueeValueText(
+                    text = snap?.let { MarketPriceFormatter.formatCompactPrice(it.lastPrice) } ?: "—",
+                    color = tint,
+                    fontWeight = FontWeight.Bold,
+                    useMarquee = false,
+                    modifier = modifier,
+                )
+            }
+            is CapsuleContent.AppShortcuts -> MarqueeValueText(
+                text = stringResource(R.string.label_app_shortcuts_pill, active.apps.size),
+                color = primaryColor,
+                fontWeight = FontWeight.Bold,
                 useMarquee = true,
                 modifier = modifier,
             )
@@ -1154,17 +1219,17 @@ internal fun CameraCutoutMediaGlowRing(
                     val smoothBass = if (live) beatEnvelope.bass else 0f
                     val smoothEnergy = if (live) beatEnvelope.energy else 0f
                     val strokeDp = if (live) {
-                        1.5f + smoothBass * 0.9f + smoothBeat * 1.3f
+                        1.8f + smoothBass * 0.45f + smoothBeat * 0.60f
                     } else {
-                        2.4f
+                        2.2f
                     }
                     val effectiveIntensity = if (live) {
-                        (0.28f + smoothEnergy * 0.44f + smoothBeat * 0.50f).coerceIn(0.24f, 1f)
+                        (0.62f + smoothEnergy * 0.20f + smoothBeat * 0.22f).coerceIn(0.62f, 1f)
                     } else {
-                        0.96f
+                        0.92f
                     }
                     val effectiveDotIntensity = if (live) {
-                        (0.16f + smoothEnergy * 0.46f + smoothBeat * 0.56f).coerceIn(0.12f, 0.92f)
+                        (0.42f + smoothEnergy * 0.24f + smoothBeat * 0.30f).coerceIn(0.42f, 0.92f)
                     } else {
                         0.72f
                     }
@@ -1185,6 +1250,7 @@ internal fun CameraCutoutMediaGlowRing(
                         colorB = artB,
                         beatPulse = smoothBeat,
                         beatRipple = if (live) beatEnvelope.beatRippleProgress else 0f,
+                        density = density,
                     )
                     drawRect(brush = brush)
                 }
@@ -1320,6 +1386,8 @@ private fun contentCarouselKey(content: CapsuleContent): String = when (content)
     is CapsuleContent.NotificationAlert -> "notif:${content.key}"
     is CapsuleContent.NotificationSummary -> "notif_summary"
     is CapsuleContent.LiveActivity -> "live:${content.key}"
+    is CapsuleContent.MarketTicker -> "market:${content.activeSymbol}"
+    is CapsuleContent.AppShortcuts -> "shortcuts"
     is CapsuleContent.NowBrief -> "brief"
     CapsuleContent.Idle -> "idle"
 }
@@ -1416,17 +1484,17 @@ private fun MiniEqualizerBars(
         val live = isPlaying && beatEnvelope.isAudioLive
         val h0 = when {
             !isPlaying -> 0.24f
-            live -> (0.18f + beatEnvelope.bass * 0.68f + beatEnvelope.beatPulse * 0.24f).coerceIn(0.18f, 1f)
+            live -> (0.22f + beatEnvelope.bass * 0.54f + beatEnvelope.beatPulse * 0.22f).coerceIn(0.22f, 1f)
             else -> fallback1.value
         }
         val h1 = when {
             !isPlaying -> 0.24f
-            live -> (0.18f + beatEnvelope.mid * 0.62f + beatEnvelope.beatPulse * 0.34f).coerceIn(0.18f, 1f)
+            live -> (0.22f + beatEnvelope.mid * 0.50f + beatEnvelope.beatPulse * 0.24f).coerceIn(0.22f, 1f)
             else -> fallback2.value
         }
         val h2 = when {
             !isPlaying -> 0.24f
-            live -> (0.18f + beatEnvelope.high * 0.64f + beatEnvelope.energy * 0.26f).coerceIn(0.18f, 1f)
+            live -> (0.22f + beatEnvelope.high * 0.52f + beatEnvelope.energy * 0.22f).coerceIn(0.22f, 1f)
             else -> fallback3.value
         }
         val barH0 = (size.height * h0).coerceAtLeast(3.dp.toPx())

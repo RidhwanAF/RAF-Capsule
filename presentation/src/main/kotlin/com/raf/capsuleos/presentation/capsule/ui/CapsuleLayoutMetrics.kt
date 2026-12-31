@@ -350,7 +350,9 @@ internal fun computeCapsuleLayoutDpSpec(
                     is CapsuleContent.LiveActivity -> computeLiveActivityExpandedHeightDp(content)
                     is CapsuleContent.SystemStatus -> 176f
                     is CapsuleContent.Volume -> 276f
-                    is CapsuleContent.NowBrief -> 298f
+                    is CapsuleContent.NowBrief -> 338f
+                    is CapsuleContent.MarketTicker -> 324f
+                    is CapsuleContent.AppShortcuts -> if (content.apps.size > 5) 232f else 172f
                     is CapsuleContent.NotificationAlert -> computeNotificationExpandedHeightDp(content)
                     else -> 154f
                 }

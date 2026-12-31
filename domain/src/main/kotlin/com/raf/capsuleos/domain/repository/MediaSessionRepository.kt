@@ -28,6 +28,9 @@ interface MediaSessionRepository {
     /** Seeks to [positionMs] within the selected or target track. */
     fun seekTo(positionMs: Long, sessionTokenKey: String? = null)
 
+    /** Pauses currently playing media session without accidentally resuming paused sessions. */
+    fun pauseActiveMedia() = Unit
+
     /** Opens the modern system audio output switcher dialog for the active or target media session. */
     fun showSystemAudioOutputSwitcher(sessionTokenKey: String? = null): Boolean
 }

@@ -556,7 +556,7 @@ fun IndicatorsAndMediaCard(
                     )
                 }
 
-                val btOffsetMs = preferences.bluetoothAudioSyncOffsetMs.coerceIn(0, 300)
+                val btOffsetMs = preferences.bluetoothAudioSyncOffsetMs.coerceIn(0, 400)
                 PrecisionTuningSliderRow(
                     label = stringResource(R.string.label_bt_audio_sync_offset),
                     valueLabel = if (btOffsetMs == 0) {
@@ -565,10 +565,10 @@ fun IndicatorsAndMediaCard(
                         "$btOffsetMs ms"
                     },
                     value = btOffsetMs.toFloat(),
-                    valueRange = 0f..300f,
+                    valueRange = 0f..400f,
                     stepSize = 10f,
                     onValueChange = { nextMs ->
-                        val snappedMs = ((nextMs / 10f).roundToInt() * 10).coerceIn(0, 300)
+                        val snappedMs = ((nextMs / 10f).roundToInt() * 10).coerceIn(0, 400)
                         onUpdatePreferences { it.copy(bluetoothAudioSyncOffsetMs = snappedMs) }
                     },
                 )

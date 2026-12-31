@@ -37,6 +37,7 @@ import androidx.compose.foundation.pager.VerticalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Bedtime
 import androidx.compose.material.icons.rounded.BluetoothAudio
 import androidx.compose.material.icons.rounded.Cast
 import androidx.compose.material.icons.rounded.Headphones
@@ -141,6 +142,10 @@ fun MediaExpandedContent(
     onSkipNext: (String) -> Unit,
     onSkipPrevious: (String) -> Unit,
     onSeekTo: (String, Long) -> Unit,
+    isDrivingModeActive: Boolean = false,
+    sleepTimer: com.raf.capsuleos.domain.model.SleepTimerState = com.raf.capsuleos.domain.model.SleepTimerState(),
+    onStartSleepTimer: (Int) -> Unit = {},
+    onCancelSleepTimer: () -> Unit = {},
 ) {
     val sessions = remember(media, mediaSessions) {
         mediaSessions.ifEmpty { listOf(media) }
@@ -209,6 +214,10 @@ fun MediaExpandedContent(
                 onSkipNext = { onSkipNext(pageMedia.sessionTokenKey) },
                 onSkipPrevious = { onSkipPrevious(pageMedia.sessionTokenKey) },
                 onSeekTo = { targetMs -> onSeekTo(pageMedia.sessionTokenKey, targetMs) },
+                isDrivingModeActive = isDrivingModeActive,
+                sleepTimer = sleepTimer,
+                onStartSleepTimer = onStartSleepTimer,
+                onCancelSleepTimer = onCancelSleepTimer,
             )
         }
 
@@ -260,6 +269,10 @@ private fun MediaPlayerPage(
     onSkipNext: () -> Unit,
     onSkipPrevious: () -> Unit,
     onSeekTo: (Long) -> Unit,
+    isDrivingModeActive: Boolean = false,
+    sleepTimer: com.raf.capsuleos.domain.model.SleepTimerState = com.raf.capsuleos.domain.model.SleepTimerState(),
+    onStartSleepTimer: (Int) -> Unit = {},
+    onCancelSleepTimer: () -> Unit = {},
 ) {
     val haptics = rememberCapsuleHaptics()
     val (resolvedPrimary, resolvedSecondary) = resolveMediaAnimationColors(
@@ -308,7 +321,7 @@ private fun MediaPlayerPage(
 
     val cookieMorph = rememberCookieToCircleMorph()
     val playPauseInteraction = remember { MutableInteractionSource() }
-    val cookieSparkleRipple = rememberGeminiSparkleRipple(color = Color.Black.copy(alpha = 0.65f), bounded = true)
+    val cookieSparkleRipple = rememberGeminiSparkleRipple(color = Color.White.copy(alpha = 0.82f), bounded = true)
     val isPlayPausePressed by playPauseInteraction.collectIsPressedAsState()
     val targetMorphProgress = when {
         !media.isPlaying -> 1f
@@ -391,17 +404,17 @@ private fun MediaPlayerPage(
                             val bass = if (live) beatEnvelope.bass else 0f
                             val energy = if (live) beatEnvelope.energy else 0f
                             val drive = if (live) {
-                                (pulse * 0.58f + bass * 0.42f + energy * 0.22f).coerceIn(0f, 1f)
+                                (pulse * 0.48f + bass * 0.34f + energy * 0.18f).coerceIn(0f, 1f)
                             } else {
-                                val breath = 0.5f + 0.5f * sin(beatEnvelope.moodFlowTime * 2.1f)
-                                0.25f + 0.30f * breath
+                                val breath = 0.5f + 0.5f * sin(beatEnvelope.moodFlowTime * 1.7f)
+                                0.25f + 0.22f * breath
                             }
                             AlbumGlowRingShader.updateUniforms(
                                 shader = albumGlowShader,
                                 widthPx = size.width,
                                 heightPx = size.height,
                                 cornerRadiusPx = artCornerDp.value * density,
-                                strokeWidthPx = (1.35f + drive * 1.45f) * density,
+                                strokeWidthPx = (1.55f + drive * 0.75f) * density,
                                 angleRad = beatEnvelope.albumGlowAngleDeg * (PI.toFloat() / 180f),
                                 drive = drive,
                                 beatPulse = pulse,
@@ -427,11 +440,11 @@ private fun MediaPlayerPage(
                             val innerScale = if (showAlbumGlow) {
                                 val live = isActivePage && beatEnvelope.isAudioLive && media.isPlaying
                                 val innerDrive = if (live) {
-                                    (beatEnvelope.beatPulse * 0.62f + beatEnvelope.bass * 0.38f).coerceIn(0f, 1f)
+                                    (beatEnvelope.beatPulse * 0.55f + beatEnvelope.bass * 0.35f).coerceIn(0f, 1f)
                                 } else {
                                     0.25f
                                 }
-                                (0.955f + innerDrive * 0.045f).coerceIn(0.95f, 1f)
+                                (0.975f + innerDrive * 0.025f).coerceIn(0.97f, 1f)
                             } else {
                                 1f
                             }
@@ -592,7 +605,7 @@ private fun MediaPlayerPage(
                         .graphicsLayer {
                             val live = isActivePage && beatEnvelope.isAudioLive && media.isPlaying
                             val beatScale = if (live) {
-                                1f + beatEnvelope.beatPulse * 0.10f + beatEnvelope.bass * 0.04f
+                                1f + beatEnvelope.beatPulse * 0.032f + beatEnvelope.bass * 0.015f
                             } else {
                                 1f
                             }
@@ -933,6 +946,47 @@ private fun MediaPlayerPage(
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                             )
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.width(6.dp))
+                    CapsuleExpressiveSurface(
+                        enabled = interactionsEnabled,
+                        onClick = {
+                            haptics.click()
+                            onUserInteraction()
+                            when {
+                                !sleepTimer.isActive -> onStartSleepTimer(15)
+                                sleepTimer.totalDurationMinutes == 15 -> onStartSleepTimer(30)
+                                sleepTimer.totalDurationMinutes == 30 -> onStartSleepTimer(60)
+                                else -> onCancelSleepTimer()
+                            }
+                        },
+                        restCornerDp = 14f,
+                        pressedCornerDp = 7f,
+                        backgroundColor = if (sleepTimer.isActive) primaryColor else Color.White.copy(alpha = 0.14f),
+                        modifier = Modifier.height(28.dp),
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(3.dp),
+                            modifier = Modifier.padding(horizontal = 7.dp),
+                        ) {
+                            Icon(
+                                imageVector = androidx.compose.material.icons.Icons.Rounded.Bedtime,
+                                contentDescription = stringResource(R.string.label_sleep_timer),
+                                tint = if (sleepTimer.isActive) Color.Black else Color.White,
+                                modifier = Modifier.size(13.dp),
+                            )
+                            if (sleepTimer.isActive) {
+                                Text(
+                                    text = "${sleepTimer.totalDurationMinutes}m",
+                                    color = Color.Black,
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1,
+                                )
+                            }
                         }
                     }
 

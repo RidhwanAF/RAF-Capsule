@@ -16,7 +16,7 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/Version-v1.4.0-1976D2" alt="Versión v1.4.0" />
+  <img src="https://img.shields.io/badge/Version-v1.6.0-1976D2" alt="Versión v1.6.0" />
   <img src="https://img.shields.io/badge/Min%20SDK-33%20(Android%2013)-3DDC84?logo=android&logoColor=white" alt="Min SDK 33" />
   <img src="https://img.shields.io/badge/Target%20SDK-37%20(Android%2017)-0078D7?logo=android&logoColor=white" alt="Target SDK 37" />
   <img src="https://img.shields.io/badge/Languages-14%20Idiomas-9C27B0" alt="14 Idiomas" />
@@ -65,9 +65,16 @@
 - **Modo Horizontal Completo**: Sigue la cámara rotada con píldora lateral vertical, burbuja de estado separada con puntos verticales, tarjetas de altura completa, gesto horizontal para expandir/contraer y gesto vertical para cambiar tarjetas.
 - **Barra Lateral de Cámara**: Muestra el icono y nombre de la app junto a la cámara, más un reloj en vivo con segundos y la fecha completa con acceso directo al Calendario.
 - **Burbuja de Estado Separada**: Hasta 9 indicadores del sistema (Linterna, Zona Wi-Fi, Actividad en vivo, Modo avión, No molestar, Ahorro de batería, VPN, Silencio/Vibración y Ahorro de datos).
-- **Visualizador de Audio Reactivo al Ritmo (Cero Librerías de Terceros)**: Utiliza `Visualizer` nativo de Android (`audioSessionId = 0`), medición `MEASUREMENT_MODE_PEAK_RMS` de 32 bits compensada con `AudioManager.getStreamVolumeDb` y análisis FFT de 3 bandas en Kotlin puro (`bass`, `mid`, `high`, `beatPulse`) con respuesta proporcional tipo ecualizador — música relajante fluye suave y los golpes intensos impulsan la **Tarjeta Expandida (State 3)** (ondas AGSL, borde neuronal, aura exterior, marco de álbum limpio y botón cookie M3 giratorio) y los **Modos Compactos (State 2 / State 1)** (`Píldora Horizontal`, `Anillo de Cámara`, `Tarjeta de Álbum` y barras EQ en vivo).
+- **Visualizador de Audio y Shaders AGSL Suaves (v1.6.0)**: `Visualizer` nativo (`audioSessionId = 0`), `MEASUREMENT_MODE_PEAK_RMS` 32-bit, FFT de 3 bandas, ruido simplex 2D, neuronas de puntos analíticas en espacio `dp`, mezcla de color lineal y tramado IGN — con **4 estilos de brillo** (*Gemini Stardust*, *Aurora Mist*, *Minimal Rim*, *Classic Dots*) y sensibilidad al ritmo (`0.5x–1.5x`).
+- **Perfiles Bluetooth y Modo Conducción Inteligente**: Desfase de audio por dispositivo Bluetooth, **Calibrador de ritmo 120 BPM** y **Modo conducción** (controles multimedia grandes, brillo ambiental y silencio opcional para apps no VIP).
+- **Utilidades Now Brief y Reglas de Notificación**: **Temporizador de sueño** (`15 / 30 / 60 min`), **Cronómetro mini en vivo**, reglas por app (`Predeterminado`, `VIP`, `Compacto`, `Silenciado`) y **Copia y restauración JSON** vía Android SAF (sin permisos de almacenamiento).
+- **Mercado en Vivo de Binance (Desactivado por Defecto)**: WebSocket público sin clave (máx. 5 símbolos, rotación de píldora cada 4,5 s, selector de chips, gráfico Bézier animado con **1 dedo** para inspeccionar y **2 dedos regla Δ**). Nunca se conecta si está desactivado.
+- **Accesos Rápidos Deslizables**: Desliza la cápsula de la cámara para ver hasta **10 apps en máximo 2 filas**, totalmente personalizable.
+- **Actualizador Integrado (GitHub Releases)**: Descarga en segundo plano dentro del servicio overlay como **Live Activity** con barra de progreso. Incluye lista blanca HTTPS, protección anti-downgrade, suma **SHA-256** y **fijación de firma APK** con `FileProvider` limitado.
 - **Multimedia, Letras LRC y Nuevo Mezclador de Volumen**: Carrusel multisesión, letras sincronizadas, selector de salida de audio y tarjetas de volumen con silencio al tocar, porcentaje en vivo y barra segmentada Sonido/Vibración/Silencio.
-- **Centro de Permisos + Shizuku + Compatibilidad Xiaomi HyperOS**: Concesión de `WRITE_SECURE_SETTINGS` en un toque con **Shizuku** (sin PC), guía **ADB** copiable y protecciones + accesos directos de Inicio automático/Batería/Ventanas emergentes exclusivos para **Xiaomi / Redmi / POCO** (cero cambios en Pixel).
+- **Centro de Permisos + Shizuku + Compatibilidad Xiaomi HyperOS**: Concesión de `WRITE_SECURE_SETTINGS` en un toque con **Shizuku** (sin PC), guía **ADB** copiable y protecciones exclusivas para **Xiaomi / Redmi / POCO**.
+
+**Stack Actualizado (v1.6.0)**: Gradle `9.9.4` • AGP `9.5.3` • Kotlin `2.4.21` • KSP `2.3.16` • Compose BOM `2026.12.00` • Material 3 `1.5.0` • Hilt `2.61` • Navigation 3 `1.2.2` • OkHttp `5.5.1` • `kotlinx-serialization-json:1.13.0`
 
 ---
 
@@ -75,7 +82,8 @@
 
 1. Descarga el último `app-release.apk` desde [GitHub Releases](https://github.com/RidhwanAF/RAF-Capsule/releases/latest) e instálalo (`adb install -r app-release.apk` recomendado).
 2. Abre **RAF Capsule OS → Configurar permisos** y concede Accesibilidad y Acceso a notificaciones.
-3. Para conceder `WRITE_SECURE_SETTINGS` (ocultar notificaciones emergentes duplicadas) y `RECORD_AUDIO` (visualizador reactivo al ritmo):
+3. Permiso opcional adicional: **`REQUEST_INSTALL_PACKAGES`** (solo necesario para el actualizador integrado vía instalador del sistema + `FileProvider`).
+4. Para conceder `WRITE_SECURE_SETTINGS` (ocultar notificaciones emergentes duplicadas) y `RECORD_AUDIO` (visualizador reactivo al ritmo):
    - **Shizuku (Sin PC)**: Inicia [Shizuku](https://shizuku.rikka.app/) con Depuración inalámbrica y toca **Conceder con Shizuku**.
    - **ADB**:
      ```bash

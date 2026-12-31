@@ -41,6 +41,7 @@ import androidx.compose.material.icons.rounded.Battery4Bar
 import androidx.compose.material.icons.rounded.Battery5Bar
 import androidx.compose.material.icons.rounded.Battery6Bar
 import androidx.compose.material.icons.rounded.BatteryFull
+import androidx.compose.material.icons.rounded.Bedtime
 import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.BrightnessAuto
 import androidx.compose.material.icons.rounded.BrightnessHigh
@@ -53,7 +54,11 @@ import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.NotificationsOff
+import androidx.compose.material.icons.rounded.Pause
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.RestartAlt
 import androidx.compose.material.icons.rounded.Thunderstorm
+import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material.icons.rounded.Vibration
 import androidx.compose.material.icons.rounded.WaterDrop
 import androidx.compose.material.icons.rounded.WbSunny
@@ -62,7 +67,11 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
+import kotlinx.coroutines.delay
+import kotlin.time.Duration.Companion.milliseconds
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -88,6 +97,7 @@ import com.raf.capsuleos.presentation.R
 import com.raf.capsuleos.presentation.common.CapsuleExpressiveSurface
 import com.raf.capsuleos.presentation.common.CapsuleSlider
 import kotlin.math.roundToInt
+import java.util.Locale
 
 /**
  * State 3 "Now Brief" control center showing At-a-Glance weather/notification counts,
@@ -115,6 +125,12 @@ fun QuickHubExpandedContent(
     onLockScreen: () -> Unit,
     onOpenNotificationShade: () -> Unit = {},
     onOpenClock: () -> Unit,
+    sleepTimer: com.raf.capsuleos.domain.model.SleepTimerState = com.raf.capsuleos.domain.model.SleepTimerState(),
+    stopwatch: com.raf.capsuleos.domain.model.StopwatchState = com.raf.capsuleos.domain.model.StopwatchState(),
+    onStartSleepTimer: (Int) -> Unit = {},
+    onCancelSleepTimer: () -> Unit = {},
+    onToggleStopwatch: () -> Unit = {},
+    onResetStopwatch: () -> Unit = {},
 ) {
     val localHapticFeedback = LocalHapticFeedback.current
     val primary = MaterialTheme.colorScheme.primary
@@ -804,6 +820,154 @@ fun QuickHubExpandedContent(
             }
             Box(modifier = Modifier.capsuleEnterReveal(tier = 2)) {
                 brightnessRowContent()
+            }
+
+            Box(modifier = Modifier.capsuleEnterReveal(tier = 2)) {
+                QuickHubUtilityRow(
+                    sleepTimer = sleepTimer,
+                    stopwatch = stopwatch,
+                    primary = primary,
+                    interactionsEnabled = interactionsEnabled,
+                    onUserInteraction = onUserInteraction,
+                    onStartSleepTimer = onStartSleepTimer,
+                    onCancelSleepTimer = onCancelSleepTimer,
+                    onToggleStopwatch = onToggleStopwatch,
+                    onResetStopwatch = onResetStopwatch,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun QuickHubUtilityRow(
+    modifier: Modifier = Modifier,
+    sleepTimer: com.raf.capsuleos.domain.model.SleepTimerState,
+    stopwatch: com.raf.capsuleos.domain.model.StopwatchState,
+    primary: Color,
+    interactionsEnabled: Boolean,
+    onUserInteraction: () -> Unit,
+    onStartSleepTimer: (Int) -> Unit,
+    onCancelSleepTimer: () -> Unit,
+    onToggleStopwatch: () -> Unit,
+    onResetStopwatch: () -> Unit,
+) {
+    val haptics = LocalHapticFeedback.current
+    var nowMs by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(stopwatch.isRunning, sleepTimer.isActive) {
+        while (stopwatch.isRunning || sleepTimer.isActive) {
+            nowMs = System.currentTimeMillis()
+            delay(250.milliseconds)
+        }
+        nowMs = System.currentTimeMillis()
+    }
+    val elapsedSec = (stopwatch.elapsedMs(nowMs) / 1000L).coerceAtLeast(0L)
+    val swLabel = "%02d:%02d".format(Locale.US, elapsedSec / 60L, elapsedSec % 60L)
+
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = modifier.fillMaxWidth(),
+    ) {
+        // Mini Stopwatch Pill
+        CapsuleExpressiveSurface(
+            enabled = interactionsEnabled,
+            onClick = {
+                haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                onUserInteraction()
+                onToggleStopwatch()
+            },
+            restCornerDp = 16f,
+            pressedCornerDp = 8f,
+            backgroundColor = if (stopwatch.isRunning) primary.copy(alpha = 0.24f) else Color.White.copy(alpha = 0.10f),
+            modifier = Modifier
+                .weight(1.15f)
+                .height(34.dp),
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 10.dp),
+            ) {
+                Icon(
+                    imageVector = if (stopwatch.isRunning) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                    contentDescription = stringResource(R.string.label_stopwatch),
+                    tint = if (stopwatch.isRunning) primary else Color.White,
+                    modifier = Modifier.size(16.dp),
+                )
+                Text(
+                    text = swLabel,
+                    color = Color.White,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    modifier = Modifier.weight(1f),
+                )
+                if (elapsedSec > 0L || stopwatch.isRunning) {
+                    Icon(
+                        imageVector = Icons.Rounded.RestartAlt,
+                        contentDescription = stringResource(R.string.action_reset),
+                        tint = Color.White.copy(alpha = 0.72f),
+                        modifier = Modifier
+                            .size(16.dp)
+                            .clip(CircleShape)
+                            .clickable(enabled = interactionsEnabled) {
+                                haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                                onUserInteraction()
+                                onResetStopwatch()
+                            },
+                    )
+                }
+            }
+        }
+
+        // Sleep Timer Cycle Pill (Off -> 15m -> 30m -> 60m -> Off)
+        CapsuleExpressiveSurface(
+            enabled = interactionsEnabled,
+            onClick = {
+                haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                onUserInteraction()
+                when {
+                    !sleepTimer.isActive -> onStartSleepTimer(15)
+                    sleepTimer.totalDurationMinutes == 15 -> onStartSleepTimer(30)
+                    sleepTimer.totalDurationMinutes == 30 -> onStartSleepTimer(60)
+                    else -> onCancelSleepTimer()
+                }
+            },
+            restCornerDp = 16f,
+            pressedCornerDp = 8f,
+            backgroundColor = if (sleepTimer.isActive) primary.copy(alpha = 0.24f) else Color.White.copy(alpha = 0.10f),
+            modifier = Modifier
+                .weight(0.85f)
+                .height(34.dp),
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.Center,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 8.dp),
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Bedtime,
+                    contentDescription = stringResource(R.string.label_sleep_timer),
+                    tint = if (sleepTimer.isActive) primary else Color.White.copy(alpha = 0.85f),
+                    modifier = Modifier.size(15.dp),
+                )
+                Spacer(modifier = Modifier.width(5.dp))
+                Text(
+                    text = if (sleepTimer.isActive) {
+                        "${sleepTimer.totalDurationMinutes}m"
+                    } else {
+                        stringResource(R.string.label_sleep_short)
+                    },
+                    color = if (sleepTimer.isActive) primary else Color.White.copy(alpha = 0.85f),
+                    fontSize = 11.5.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                )
             }
         }
     }

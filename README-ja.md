@@ -16,7 +16,7 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/Version-v1.4.0-1976D2" alt="Version v1.4.0" />
+  <img src="https://img.shields.io/badge/Version-v1.6.0-1976D2" alt="Version v1.6.0" />
   <img src="https://img.shields.io/badge/Min%20SDK-33%20(Android%2013)-3DDC84?logo=android&logoColor=white" alt="Min SDK 33" />
   <img src="https://img.shields.io/badge/Target%20SDK-37%20(Android%2017)-0078D7?logo=android&logoColor=white" alt="Target SDK 37" />
   <img src="https://img.shields.io/badge/Languages-14%20言語-9C27B0" alt="14 Languages" />
@@ -75,9 +75,16 @@
 - **完全横画面モード**: 回転したカメラ位置に追従し、縦型ピル、縦型ステータスバブル＆縦ドットインジケーター、フルハイトカード、横スワイプ開閉・縦スワイプ切替に対応。
 - **カメラ横ライブバー**: 展開カード上部でアプリアイコン＋名前、秒表示付き時計、カレンダーアプリを起動できる日付表示を無駄なく配置。
 - **独立ステータスバブル**: ライト、テザリング、ライブアクティビティ、機内モード、サイレント、バッテリーセーバー、VPN、マナー/バイブ、データセーバーの9種に対応。
-- **ビート連動オーディオビジュアライザー（外部ライブラリ不使用）**: Android純正 `Visualizer` (`audioSessionId = 0`)、32bit `MEASUREMENT_MODE_PEAK_RMS`（`AudioManager.getStreamVolumeDb` 補正）、純粋なKotlin 3バンドFFT解析（`bass`・`mid`・`high`・`beatPulse`）により、静かな曲では穏やかに、力強いビートではダイナミックに反応。**展開メディアカード（State 3）**（AGSLウェーブ背景、ニューロン枠線、画面外周オーラ、収まりの良いアルバムフレーム、回転するM3クッキー）および **コンパクト表示（State 2 / State 1）**（`横型ピル`・`カメラリング`・`アルバムカード`・リアルタイム3バンドEQバー）すべてが音楽に同期します。
+- **スムーズなAGSLシェーダー＆オーディオ同期（v1.6.0）**: Android純正 `Visualizer` (`audioSessionId = 0`)、32bit `MEASUREMENT_MODE_PEAK_RMS`、純粋なKotlin 3バンドFFT、2Dシンプレックスノイズ、解析的`dp`空間ドットニューロン、リニアカラー合成、IGNディザリングを採用。**4種のグロープリセット**（*Gemini Stardust* / *Aurora Mist* / *Minimal Rim* / *Classic Dots*）とビート感度（`0.5x–1.5x`）に対応。
+- **Bluetooth機器別プロファイル＆スマートドライブモード**: ペアリング済み機器ごとの音声オフセット設定、**120 BPM タップ同期キャリブレーター**、車載Bluetooth接続時の**ドライブモード**（大型メディアボタン、アンビエントグロー維持、VIP以外の通知ミュート）。
+- **Now Brief ユーティリティ＆通知ルール**: **スリープタイマー**（`15 / 30 / 60分`）、**ライブミニストップウォッチ**、アプリ別通知ルール（標準・VIP自動展開・コンパクト・ミュート）、Android SAF 経由の **JSON バックアップ・復元**（ストレージ権限不要）。
+- **Binance ライブ相場ティッカー（既定オフ）**: キー不要の公開WebSocket使用（最大5銘柄、4.5秒ローテーション、チップ切替、滑らかなベジェチャート＋**1本指長押しクロスヘア**＆**2本指 Δ ルーラー**）。無効時は一切接続しません。
+- **スワイプ式アプリショートカット**: カメラピルをスライドして表示し、展開すると最大 **2行・10アプリ** のクイック起動グリッドを表示。
+- **アプリ内自動アップデート（GitHub Releases）**: オーバーレイサービス内でダウンロードし、アプリを閉じても **Live Activity プログレスバー** で継続。HTTPS許可リスト、ダウングレード防止、**SHA-256検証**、**APK署名証明書ピンニング** に対応し、限定 `FileProvider` 経由でインストールします。
 - **メディアプレーヤー＆新音量ミキサー**: マルチセッション切替、LRC同期歌詞、オーディオ出力切替、ワンタップミュート＆パーセント表示付きフロスト音量ミキサー。
-- **フルスクリーン権限ハブ＋Shizuku＋Xiaomi HyperOS対応**: PC不要の **Shizuku** ワンタップ権限付与、ADB手順コピー、さらにXiaomi/Redmi/POCO端末専用のクラッシュ保護と自動起動・バッテリー制限解除ショートカット（Pixel動作には一切影響なし）。
+- **フルスクリーン権限ハブ＋Shizuku＋Xiaomi HyperOS対応**: PC不要の **Shizuku** ワンタップ権限付与、ADB手順コピー、Xiaomi/Redmi/POCO端末専用のクラッシュ保護とバックグラウンド許可ショートカット。
+
+**主要スタック (v1.6.0)**: Gradle `9.9.4` • AGP `9.5.3` • Kotlin `2.4.21` • KSP `2.3.16` • Compose BOM `2026.12.00` • Material 3 `1.5.0` • Hilt `2.61` • Navigation 3 `1.2.2` • OkHttp `5.5.1` • `kotlinx-serialization-json:1.13.0`
 
 ---
 
@@ -85,7 +92,8 @@
 
 1. [GitHub Releases](https://github.com/RidhwanAF/RAF-Capsule/releases/latest) から最新の `app-release.apk` をダウンロードしてインストールします（`adb install -r app-release.apk` 推奨）。
 2. アプリ内の **権限とセットアップ** 画面から「ユーザー補助」と「通知アクセス」を許可します。
-3. システムの重複ヘッドアップ通知を非表示にする `WRITE_SECURE_SETTINGS` およびビート連動ビジュアライザー用 `RECORD_AUDIO` の付与：
+3. 追加の任意権限: **`REQUEST_INSTALL_PACKAGES`**（アプリ内アップデートのシステムインストーラー起動時のみ使用・限定 `FileProvider` 経由）。
+4. システムの重複ヘッドアップ通知を非表示にする `WRITE_SECURE_SETTINGS` およびビート連動ビジュアライザー用 `RECORD_AUDIO` の付与：
    - **Shizuku（PC不要）**: [Shizuku](https://shizuku.rikka.app/) をワイヤレスデバッグで起動し、アプリ内で **Shizukuで付与** をタップ。
    - **ADB**:
      ```bash

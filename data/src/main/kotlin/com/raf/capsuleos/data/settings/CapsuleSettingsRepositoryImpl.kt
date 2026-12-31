@@ -11,6 +11,7 @@ import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.raf.capsuleos.domain.model.AppThemeMode
+import com.raf.capsuleos.domain.model.BinancePopularSymbols
 import com.raf.capsuleos.domain.model.CameraAnchorPosition
 import com.raf.capsuleos.domain.model.CapsuleGestureAction
 import com.raf.capsuleos.domain.model.CapsulePreferences
@@ -18,8 +19,10 @@ import com.raf.capsuleos.domain.model.CardGestureConfig
 import com.raf.capsuleos.domain.model.ExpandedMediaGlowEffect
 import com.raf.capsuleos.domain.model.GestureActionBinding
 import com.raf.capsuleos.domain.model.GestureCardTarget
+import com.raf.capsuleos.domain.model.GlowVisualPreset
 import com.raf.capsuleos.domain.model.HorizontalMediaGlowStyle
 import com.raf.capsuleos.domain.model.MediaAnimationColorMode
+import com.raf.capsuleos.domain.model.NotificationRuleMode
 import com.raf.capsuleos.domain.model.SatellitePosition
 import com.raf.capsuleos.domain.repository.CapsuleSettingsRepository
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -93,12 +96,36 @@ class CapsuleSettingsRepositoryImpl @Inject constructor(
             prefs[KEY_APP_THEME_MODE] = updated.appThemeMode.name
             prefs[KEY_USE_DYNAMIC_COLOR] = updated.useDynamicColor
             prefs[KEY_ENABLE_WAVY_MEDIA_SEEKBAR] = updated.enableWavyMediaSeekbar
-            prefs[KEY_BT_AUDIO_SYNC_OFFSET_MS] = updated.bluetoothAudioSyncOffsetMs.coerceIn(0, 300)
+            prefs[KEY_BT_AUDIO_SYNC_OFFSET_MS] = updated.bluetoothAudioSyncOffsetMs.coerceIn(0, 400)
             prefs[KEY_THROTTLE_SHADERS_BATTERY_SAVER] = updated.throttleShadersOnBatterySaver
             prefs[KEY_MUTED_NOTIFICATION_PACKAGES] = updated.mutedNotificationPackages
                 .filter(String::isNotBlank)
                 .sorted()
                 .joinToString(separator = ",")
+            prefs[KEY_GLOW_VISUAL_PRESET] = updated.glowVisualPreset.name
+            prefs[KEY_BEAT_SENSITIVITY] = updated.beatSensitivity.coerceIn(0.5f, 1.5f)
+            prefs[KEY_PER_DEVICE_BT_OFFSETS] = encodeIntMap(updated.perDeviceBluetoothSyncOffsetsMs)
+            prefs[KEY_ENABLE_DRIVING_MODE] = updated.enableDrivingMode
+            prefs[KEY_DRIVING_MODE_DEVICES] = updated.drivingModeDeviceAddresses
+                .filter(String::isNotBlank)
+                .sorted()
+                .joinToString(separator = ",")
+            prefs[KEY_DRIVING_MODE_MUTE_NON_VIP] = updated.drivingModeMuteNonVipNotifications
+            prefs[KEY_NOTIFICATION_APP_RULES] = encodeNotificationRules(updated.notificationAppRules)
+            prefs[KEY_ENABLE_LIVE_MARKET_TICKER] = updated.enableLiveMarketTicker
+            prefs[KEY_SELECTED_MARKET_SYMBOLS] = updated.selectedMarketSymbols
+                .map { it.trim().uppercase() }
+                .filter { BinancePopularSymbols.isValidSymbol(it) }
+                .distinct()
+                .take(BinancePopularSymbols.MAX_SELECTED_SYMBOLS)
+                .joinToString(separator = ",")
+            prefs[KEY_SHORTCUT_APP_PACKAGES] = updated.shortcutAppPackages
+                .map { it.trim() }
+                .filter(String::isNotEmpty)
+                .distinct()
+                .take(10)
+                .joinToString(separator = ",")
+            prefs[KEY_AUTO_CHECK_APP_UPDATES] = updated.autoCheckAppUpdates
         }
     }
 
@@ -172,7 +199,7 @@ class CapsuleSettingsRepositoryImpl @Inject constructor(
         useDynamicColor = prefs[KEY_USE_DYNAMIC_COLOR] ?: DEFAULT_PREFS.useDynamicColor,
         enableWavyMediaSeekbar = prefs[KEY_ENABLE_WAVY_MEDIA_SEEKBAR] ?: DEFAULT_PREFS.enableWavyMediaSeekbar,
         bluetoothAudioSyncOffsetMs = (prefs[KEY_BT_AUDIO_SYNC_OFFSET_MS]
-            ?: DEFAULT_PREFS.bluetoothAudioSyncOffsetMs).coerceIn(0, 300),
+            ?: DEFAULT_PREFS.bluetoothAudioSyncOffsetMs).coerceIn(0, 400),
         throttleShadersOnBatterySaver = prefs[KEY_THROTTLE_SHADERS_BATTERY_SAVER]
             ?: DEFAULT_PREFS.throttleShadersOnBatterySaver,
         mutedNotificationPackages = prefs[KEY_MUTED_NOTIFICATION_PACKAGES]
@@ -180,7 +207,68 @@ class CapsuleSettingsRepositoryImpl @Inject constructor(
             ?.mapNotNull { pkg -> pkg.trim().takeIf(String::isNotEmpty) }
             ?.toSet()
             ?: DEFAULT_PREFS.mutedNotificationPackages,
+        glowVisualPreset = prefs[KEY_GLOW_VISUAL_PRESET]
+            ?.let { raw -> runCatching { GlowVisualPreset.valueOf(raw) }.getOrNull() }
+            ?: DEFAULT_PREFS.glowVisualPreset,
+        beatSensitivity = (prefs[KEY_BEAT_SENSITIVITY] ?: DEFAULT_PREFS.beatSensitivity).coerceIn(0.5f, 1.5f),
+        perDeviceBluetoothSyncOffsetsMs = prefs[KEY_PER_DEVICE_BT_OFFSETS]?.let(::decodeIntMap).orEmpty(),
+        enableDrivingMode = prefs[KEY_ENABLE_DRIVING_MODE] ?: DEFAULT_PREFS.enableDrivingMode,
+        drivingModeDeviceAddresses = prefs[KEY_DRIVING_MODE_DEVICES]
+            ?.split(",")
+            ?.mapNotNull { addr -> addr.trim().takeIf(String::isNotEmpty) }
+            ?.toSet()
+            ?: DEFAULT_PREFS.drivingModeDeviceAddresses,
+        drivingModeMuteNonVipNotifications = prefs[KEY_DRIVING_MODE_MUTE_NON_VIP]
+            ?: DEFAULT_PREFS.drivingModeMuteNonVipNotifications,
+        notificationAppRules = prefs[KEY_NOTIFICATION_APP_RULES]?.let(::decodeNotificationRules).orEmpty(),
+        enableLiveMarketTicker = prefs[KEY_ENABLE_LIVE_MARKET_TICKER] ?: DEFAULT_PREFS.enableLiveMarketTicker,
+        selectedMarketSymbols = prefs[KEY_SELECTED_MARKET_SYMBOLS]
+            ?.split(",")
+            ?.mapNotNull { sym -> sym.trim().uppercase().takeIf(BinancePopularSymbols::isValidSymbol) }
+            ?.distinct()
+            ?.take(BinancePopularSymbols.MAX_SELECTED_SYMBOLS)
+            ?: DEFAULT_PREFS.selectedMarketSymbols,
+        shortcutAppPackages = prefs[KEY_SHORTCUT_APP_PACKAGES]
+            ?.split(",")
+            ?.mapNotNull { pkg -> pkg.trim().takeIf(String::isNotEmpty) }
+            ?.distinct()
+            ?.take(10)
+            ?: DEFAULT_PREFS.shortcutAppPackages,
+        autoCheckAppUpdates = prefs[KEY_AUTO_CHECK_APP_UPDATES] ?: DEFAULT_PREFS.autoCheckAppUpdates,
     )
+
+    private fun encodeIntMap(map: Map<String, Int>): String =
+        map.entries
+            .filter { it.key.isNotBlank() }
+            .joinToString(separator = ";") { (k, v) -> "$k=${v.coerceIn(0, 400)}" }
+
+    private fun decodeIntMap(raw: String): Map<String, Int> {
+        if (raw.isBlank()) return emptyMap()
+        return raw.split(";").mapNotNull { entry ->
+            val idx = entry.lastIndexOf('=')
+            if (idx <= 0) return@mapNotNull null
+            val key = entry.substring(0, idx).trim()
+            val value = entry.substring(idx + 1).trim().toIntOrNull()?.coerceIn(0, 400) ?: return@mapNotNull null
+            if (key.isEmpty()) null else key to value
+        }.toMap()
+    }
+
+    private fun encodeNotificationRules(map: Map<String, NotificationRuleMode>): String =
+        map.entries
+            .filter { it.key.isNotBlank() && it.value != NotificationRuleMode.DEFAULT }
+            .joinToString(separator = ";") { (pkg, mode) -> "$pkg=${mode.name}" }
+
+    private fun decodeNotificationRules(raw: String): Map<String, NotificationRuleMode> {
+        if (raw.isBlank()) return emptyMap()
+        return raw.split(";").mapNotNull { entry ->
+            val idx = entry.lastIndexOf('=')
+            if (idx <= 0) return@mapNotNull null
+            val pkg = entry.substring(0, idx).trim()
+            val mode = runCatching { NotificationRuleMode.valueOf(entry.substring(idx + 1).trim()) }.getOrNull()
+                ?: return@mapNotNull null
+            if (pkg.isEmpty()) null else pkg to mode
+        }.toMap()
+    }
 
     private fun encodeCardGestures(map: Map<GestureCardTarget, CardGestureConfig>): String =
         map.entries.joinToString(separator = ";") { (target, config) ->
@@ -279,5 +367,16 @@ class CapsuleSettingsRepositoryImpl @Inject constructor(
         val KEY_BT_AUDIO_SYNC_OFFSET_MS = intPreferencesKey("v19_bt_audio_sync_offset_ms")
         val KEY_THROTTLE_SHADERS_BATTERY_SAVER = booleanPreferencesKey("v19_throttle_shaders_battery_saver")
         val KEY_MUTED_NOTIFICATION_PACKAGES = stringPreferencesKey("v19_muted_notification_packages")
+        val KEY_GLOW_VISUAL_PRESET = stringPreferencesKey("v20_glow_visual_preset")
+        val KEY_BEAT_SENSITIVITY = floatPreferencesKey("v20_beat_sensitivity")
+        val KEY_PER_DEVICE_BT_OFFSETS = stringPreferencesKey("v20_per_device_bt_offsets")
+        val KEY_ENABLE_DRIVING_MODE = booleanPreferencesKey("v20_enable_driving_mode")
+        val KEY_DRIVING_MODE_DEVICES = stringPreferencesKey("v20_driving_mode_devices")
+        val KEY_DRIVING_MODE_MUTE_NON_VIP = booleanPreferencesKey("v20_driving_mode_mute_non_vip")
+        val KEY_NOTIFICATION_APP_RULES = stringPreferencesKey("v20_notification_app_rules")
+        val KEY_ENABLE_LIVE_MARKET_TICKER = booleanPreferencesKey("v20_enable_live_market_ticker")
+        val KEY_SELECTED_MARKET_SYMBOLS = stringPreferencesKey("v20_selected_market_symbols")
+        val KEY_SHORTCUT_APP_PACKAGES = stringPreferencesKey("v20_shortcut_app_packages")
+        val KEY_AUTO_CHECK_APP_UPDATES = booleanPreferencesKey("v20_auto_check_app_updates")
     }
 }

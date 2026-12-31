@@ -117,6 +117,43 @@ sealed interface CapsuleEvent {
 
     /** Active notification badge count updated for Now Brief header/at-a-glance row. */
     data class ActiveNotificationCountUpdated(val count: Int) : CapsuleEvent
+
+    /** Live Binance ticker map and connection status updated. */
+    data class MarketTickersUpdated(
+        val snapshots: Map<String, MarketTickerSnapshot>,
+        val isConnected: Boolean,
+    ) : CapsuleEvent
+
+    /** On-demand kline candlestick history updated for [symbol]. */
+    data class MarketKlinesUpdated(
+        val symbol: String,
+        val klines: List<MarketKlinePoint>,
+        val isLoading: Boolean = false,
+    ) : CapsuleEvent
+
+    /** User selected a symbol chip inside the expanded Market Ticker chart card. */
+    data class SelectMarketSymbol(val symbol: String) : CapsuleEvent
+
+    /** Resolved user-selected launcher app shortcuts loaded for the capsule grid. */
+    data class AppShortcutsUpdated(val apps: List<AppShortcutItem>) : CapsuleEvent
+
+    /** In-app update download/install Live Activity state pushed by the overlay host. */
+    data class AppUpdateLiveActivityUpdated(val liveActivity: CapsuleContent.LiveActivity?) : CapsuleEvent
+
+    /** Starts the Quick Hub / Media sleep timer for [durationMinutes]. */
+    data class StartSleepTimer(val durationMinutes: Int) : CapsuleEvent
+
+    /** Cancels any active sleep timer countdown. */
+    data object CancelSleepTimer : CapsuleEvent
+
+    /** Starts or pauses the Quick Hub mini stopwatch. */
+    data object ToggleStopwatch : CapsuleEvent
+
+    /** Stops and resets the Quick Hub mini stopwatch. */
+    data object ResetStopwatch : CapsuleEvent
+
+    /** Explicit override updating Driving Mode active state. */
+    data class DrivingModeActiveChanged(val isActive: Boolean) : CapsuleEvent
 }
 
 /**
@@ -140,6 +177,12 @@ sealed interface CapsuleEffect {
 
     /** Toggles play/pause on the active media playback session. */
     data object ToggleMediaPlayPause : CapsuleEffect
+
+    /** Pauses currently playing media session (never resumes paused media). */
+    data object PauseMediaPlayback : CapsuleEffect
+
+    /** Requests on-demand kline chart history load for [symbol]. */
+    data class LoadMarketKlines(val symbol: String) : CapsuleEffect
 
     /** Switches coordinator active media session token so controls dispatch to the selected player. */
     data class SwitchMediaSession(val sessionTokenKey: String) : CapsuleEffect

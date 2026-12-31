@@ -4,8 +4,13 @@ import android.content.Context
 import androidx.core.app.NotificationManagerCompat
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.raf.capsuleos.domain.backup.CapsulePreferencesJsonCodec
+import com.raf.capsuleos.domain.model.AppUpdateInfo
+import com.raf.capsuleos.domain.model.AppUpdateState
 import com.raf.capsuleos.domain.model.CameraAnchorPosition
+import com.raf.capsuleos.domain.model.CapsuleContent
 import com.raf.capsuleos.domain.model.CapsulePreferences
+import com.raf.capsuleos.domain.repository.AppUpdateRepository
 import com.raf.capsuleos.domain.repository.AudioVisualizerRepository
 import com.raf.capsuleos.domain.repository.BluetoothRepository
 import com.raf.capsuleos.domain.repository.BrightnessRepository
@@ -43,7 +48,7 @@ sealed interface SetupFeedback {
 
 /**
  * Coordinates accessibility overlay status, permissions, initial/manual camera cutout detection,
- * tuning preferences, and live quick-test triggers.
+ * tuning preferences, live quick-test triggers, settings backup/restore, and in-app updates.
  */
 @HiltViewModel
 class SetupViewModel @Inject constructor(
@@ -55,6 +60,7 @@ class SetupViewModel @Inject constructor(
     private val bluetoothRepository: BluetoothRepository,
     private val systemEventsRepository: SystemEventsRepository,
     private val audioVisualizerRepository: AudioVisualizerRepository,
+    private val appUpdateRepository: AppUpdateRepository,
     private val overlayController: CapsuleOverlayController,
 ) : ViewModel() {
 
@@ -64,6 +70,9 @@ class SetupViewModel @Inject constructor(
 
     /** One-shot user feedback events (e.g. hardware camera auto-detect results). */
     val feedback: Flow<SetupFeedback> = feedbackChannel.receiveAsFlow()
+
+    /** Reactive GitHub Releases in-app update lifecycle shared with the overlay host. */
+    val updateState: StateFlow<AppUpdateState> = appUpdateRepository.updateState
 
     init {
         viewModelScope.launch {
@@ -148,4 +157,31 @@ class SetupViewModel @Inject constructor(
     fun triggerTestAction(action: CapsuleTestAction) {
         overlayController.dispatchTestAction(action)
     }
+
+    /** Returns paired Bluetooth peripherals when `BLUETOOTH_CONNECT` permission is granted. */
+    fun pairedBluetoothDevices(): List<CapsuleContent.BluetoothDevice> =
+        bluetoothRepository.pairedDevices()
+
+    /** Serializes current preferences to a portable versioned JSON string. */
+    fun exportPreferencesJson(): String =
+        CapsulePreferencesJsonCodec.encode(uiState.value.preferences)
+
+    /** Parses and applies a JSON preferences backup string via SAF with strict validation. */
+    fun importPreferencesJson(rawJson: String): Result<Unit> {
+        val decoded = CapsulePreferencesJsonCodec.decode(rawJson)
+        return decoded.map { imported ->
+            viewModelScope.launch {
+                settingsRepository.updatePreferences { imported }
+            }
+        }
+    }
+
+    fun currentVersionName(): String = appUpdateRepository.currentVersionName()
+    fun canRequestPackageInstalls(): Boolean = appUpdateRepository.canRequestPackageInstalls()
+    fun checkForUpdates(force: Boolean = true) = appUpdateRepository.checkForUpdates(force)
+    fun startUpdateDownload(info: AppUpdateInfo) = appUpdateRepository.startDownload(info)
+    fun cancelUpdateDownload() = appUpdateRepository.cancelDownload()
+    fun dismissUpdatePrompt() = appUpdateRepository.dismissUpdatePrompt()
+    fun installUpdate(apkFilePath: String): Boolean = appUpdateRepository.launchInstaller(apkFilePath)
+    fun openUnknownSourcesSettings() = appUpdateRepository.openUnknownSourcesSettings()
 }

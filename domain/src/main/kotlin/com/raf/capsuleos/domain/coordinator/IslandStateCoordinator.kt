@@ -1,6 +1,8 @@
 package com.raf.capsuleos.domain.coordinator
 
+import com.raf.capsuleos.domain.model.AppShortcutItem
 import com.raf.capsuleos.domain.model.AudioStreamType
+import com.raf.capsuleos.domain.model.BluetoothDeviceCategory
 import com.raf.capsuleos.domain.model.BrightnessInfo
 import com.raf.capsuleos.domain.model.CapsuleContent
 import com.raf.capsuleos.domain.model.CapsuleEffect
@@ -11,7 +13,12 @@ import com.raf.capsuleos.domain.model.CapsuleUiState
 import com.raf.capsuleos.domain.model.CapsuleVisualState
 import com.raf.capsuleos.domain.model.CutoutGeometry
 import com.raf.capsuleos.domain.model.GestureActionBinding
+import com.raf.capsuleos.domain.model.MarketKlinePoint
+import com.raf.capsuleos.domain.model.MarketTickerSnapshot
+import com.raf.capsuleos.domain.model.NotificationRuleMode
 import com.raf.capsuleos.domain.model.SatelliteSource
+import com.raf.capsuleos.domain.model.SleepTimerState
+import com.raf.capsuleos.domain.model.StopwatchState
 import com.raf.capsuleos.domain.model.SystemStatusKind
 import com.raf.capsuleos.domain.model.WeatherSummary
 import kotlinx.coroutines.CoroutineScope
@@ -28,6 +35,7 @@ import kotlinx.coroutines.launch
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.minutes
 
 /**
  * Pure Kotlin state machine orchestrating the 3-state camera cutout capsule:
@@ -71,6 +79,8 @@ class IslandStateCoordinator(
     private var allMediaSessions: List<CapsuleContent.Media> = emptyList()
     private var selectedMediaSessionKey: String? = null
     private var activeLiveActivity: CapsuleContent.LiveActivity? = null
+    private var activeUpdateLiveActivity: CapsuleContent.LiveActivity? = null
+    private var activeStopwatchLiveActivity: CapsuleContent.LiveActivity? = null
     private var activeTorch: CapsuleContent.Torch? = null
     private var activeHotspot: CapsuleContent.Hotspot? = null
     private val activeSystemStatuses = LinkedHashMap<SystemStatusKind, CapsuleContent.SystemStatus>()
@@ -78,11 +88,19 @@ class IslandStateCoordinator(
     private var satelliteSwipeSeq: Int = 0
     private var satelliteJiggleSeq: Int = 0
     private var activeBluetooth: CapsuleContent.BluetoothDevice? = null
+    private val connectedBluetoothDevices = LinkedHashMap<String, CapsuleContent.BluetoothDevice>()
     private var activeCall: CapsuleContent.CallAlert? = null
     private var autoExpandedCallKey: String? = null
     private var activeBrightness: BrightnessInfo? = null
     private var activeWeather: WeatherSummary? = null
     private var activeNotificationCount: Int? = null
+    private var marketSnapshots: Map<String, MarketTickerSnapshot> = emptyMap()
+    private var marketConnected: Boolean = false
+    private var marketRotatingIndex: Int = 0
+    private var marketSelectedSymbol: String? = null
+    private var marketKlinesBySymbol = LinkedHashMap<String, List<MarketKlinePoint>>()
+    private var marketKlinesLoading: Boolean = false
+    private var configuredAppShortcuts: List<AppShortcutItem> = emptyList()
     private var batteryPercent: Int = 85
     private var isCharging: Boolean = false
     private var isLandscape: Boolean = false
@@ -118,6 +136,8 @@ class IslandStateCoordinator(
     private var ringGlowJob: Job? = null
     private var satelliteGlowJob: Job? = null
     private var notifSummaryPeriodicJob: Job? = null
+    private var marketRotateJob: Job? = null
+    private var sleepTimerJob: Job? = null
     private var isHoldFromRingActive: Boolean = false
     private var hasInteractedInCurrentState3: Boolean = false
     private var hasInteractedNotificationInCard: Boolean = false
@@ -152,8 +172,20 @@ class IslandStateCoordinator(
             if (routingChanged) {
                 reconcileSatelliteAndMainStack(preferences)
             }
-            if (prev.mutedNotificationPackages != preferences.mutedNotificationPackages) {
-                pruneMutedNotifications(preferences.mutedNotificationPackages)
+            if (prev.mutedNotificationPackages != preferences.mutedNotificationPackages ||
+                prev.notificationAppRules != preferences.notificationAppRules
+            ) {
+                pruneMutedNotifications(preferences)
+            }
+            if (prev.enableDrivingMode != preferences.enableDrivingMode ||
+                prev.drivingModeDeviceAddresses != preferences.drivingModeDeviceAddresses
+            ) {
+                recomputeDrivingModeActive()
+            }
+            if (prev.enableLiveMarketTicker != preferences.enableLiveMarketTicker ||
+                prev.selectedMarketSymbols != preferences.selectedMarketSymbols
+            ) {
+                reconcileMarketTickerStack(preferences)
             }
             if (wasHidden != isHiddenByEnvironment) {
                 syncHiddenOrActive()
@@ -261,6 +293,16 @@ class IslandStateCoordinator(
             is CapsuleEvent.BrightnessChanged -> handleBrightnessChanged(event.brightness)
             is CapsuleEvent.WeatherUpdated -> handleWeatherUpdated(event.weather)
             is CapsuleEvent.ActiveNotificationCountUpdated -> handleActiveNotificationCountUpdated(event.count)
+            is CapsuleEvent.MarketTickersUpdated -> handleMarketTickersUpdated(event.snapshots, event.isConnected)
+            is CapsuleEvent.MarketKlinesUpdated -> handleMarketKlinesUpdated(event.symbol, event.klines, event.isLoading)
+            is CapsuleEvent.SelectMarketSymbol -> handleSelectMarketSymbol(event.symbol)
+            is CapsuleEvent.AppShortcutsUpdated -> handleAppShortcutsUpdated(event.apps)
+            is CapsuleEvent.AppUpdateLiveActivityUpdated -> handleAppUpdateLiveActivityUpdated(event.liveActivity)
+            is CapsuleEvent.StartSleepTimer -> handleStartSleepTimer(event.durationMinutes)
+            CapsuleEvent.CancelSleepTimer -> handleCancelSleepTimer()
+            CapsuleEvent.ToggleStopwatch -> handleToggleStopwatch()
+            CapsuleEvent.ResetStopwatch -> handleResetStopwatch()
+            is CapsuleEvent.DrivingModeActiveChanged -> _uiState.update { it.copy(isDrivingModeActive = event.isActive) }
         }
     }
 
@@ -409,22 +451,49 @@ class IslandStateCoordinator(
 
     private fun handleLiveActivityUpdated(liveActivity: CapsuleContent.LiveActivity?) {
         activeLiveActivity = liveActivity
+        reconcileEffectiveLiveActivity()
+    }
 
+    private fun handleAppUpdateLiveActivityUpdated(liveActivity: CapsuleContent.LiveActivity?) {
+        activeUpdateLiveActivity = liveActivity
+        reconcileEffectiveLiveActivity()
+    }
+
+    private fun effectiveLiveActivity(): CapsuleContent.LiveActivity? =
+        activeUpdateLiveActivity ?: activeLiveActivity ?: activeStopwatchLiveActivity
+
+    private fun reconcileEffectiveLiveActivity() {
+        val effective = effectiveLiveActivity()
         val currentState = _uiState.value
         if (currentState.visualState == CapsuleVisualState.STATE3_FULL_EXPANDED) {
             val content = currentState.content
             if (content is CapsuleContent.NowBrief) {
-                _uiState.update { it.copy(content = content.copy(liveActivity = liveActivity)) }
+                _uiState.update { it.copy(content = content.copy(liveActivity = effective)) }
+            } else if (content is CapsuleContent.LiveActivity) {
+                val updateLive = activeUpdateLiveActivity
+                val stopwatchLive = activeStopwatchLiveActivity
+                if (content.key == STACK_UPDATE_LIVE_KEY && updateLive != null) {
+                    _uiState.update { it.copy(content = updateLive) }
+                } else if (content.key == STACK_UPDATE_LIVE_KEY && updateLive == null) {
+                    collapseToBaseState(dismissShownTransient = false)
+                } else if (content.key == STACK_STOPWATCH_LIVE_KEY && stopwatchLive != null) {
+                    _uiState.update { it.copy(content = stopwatchLive) }
+                }
             }
         }
 
         val prefs = currentState.preferences
         val routeToSatellite = prefs.enableLeftSatelliteBubble && prefs.showLiveActivityInSatellite
-        if (liveActivity != null && !routeToSatellite) {
+        val keepUpdateInMainStack = effective?.key == STACK_UPDATE_LIVE_KEY
+        if (effective != null && (!routeToSatellite || keepUpdateInMainStack)) {
+            removeMatchingStackItems(allowImmediateReplace = false) {
+                it.stackId.startsWith("live:") && it.stackId != "live:${effective.key}"
+            }
             upsertPersistent(
-                stackId = "live:${liveActivity.key}",
-                content = liveActivity,
-                priority = PRIORITY_LIVE_ACTIVITY,
+                stackId = "live:${effective.key}",
+                content = effective,
+                priority = if (keepUpdateInMainStack) PRIORITY_LIVE_ACTIVITY + 5 else PRIORITY_LIVE_ACTIVITY,
+                refreshTimestamp = false,
             )
         } else {
             removeMatchingStackItems(allowImmediateReplace = false) { it.stackId.startsWith("live:") }
@@ -433,7 +502,15 @@ class IslandStateCoordinator(
     }
 
     private fun handleNotificationPosted(notification: CapsuleContent.NotificationAlert) {
-        if (notification.packageName in _uiState.value.preferences.mutedNotificationPackages) {
+        val prefs = _uiState.value.preferences
+        val rule = prefs.effectiveNotificationRule(notification.packageName)
+        if (rule == NotificationRuleMode.MUTED) {
+            return
+        }
+        if (_uiState.value.isDrivingModeActive &&
+            prefs.drivingModeMuteNonVipNotifications &&
+            rule != NotificationRuleMode.VIP_AUTO_EXPAND
+        ) {
             return
         }
         val stackId = "notif:${notification.key}"
@@ -480,6 +557,11 @@ class IslandStateCoordinator(
         if (isHiddenByEnvironment || isHoldFromRingActive || isRestrictedToRingByQs) return
 
         val currentState = _uiState.value
+        if (rule == NotificationRuleMode.VIP_AUTO_EXPAND && !isFullscreen && activeCall == null && !isReplyingInCard) {
+            clearManualOverride()
+            enterState3Expanded(notification)
+            return
+        }
         if (currentState.visualState == CapsuleVisualState.STATE3_FULL_EXPANDED) {
             val shown = currentState.content
             if (shown is CapsuleContent.NotificationAlert) {
@@ -555,18 +637,17 @@ class IslandStateCoordinator(
         handleCardInteraction()
     }
 
-    private fun pruneMutedNotifications(mutedPackages: Set<String>) {
-        if (mutedPackages.isEmpty()) {
-            syncActiveNotificationsInUiState()
-            return
-        }
+    private fun pruneMutedNotifications(prefs: CapsulePreferences) {
         val removedKeys = viewStack
             .filter { entry ->
                 val alert = entry.content as? CapsuleContent.NotificationAlert
-                alert != null && alert.packageName in mutedPackages
+                alert != null && prefs.effectiveNotificationRule(alert.packageName) == NotificationRuleMode.MUTED
             }
             .map { entry -> (entry.content as CapsuleContent.NotificationAlert).key }
-        if (removedKeys.isEmpty()) return
+        if (removedKeys.isEmpty()) {
+            syncActiveNotificationsInUiState()
+            return
+        }
         removedKeys.forEach { key ->
             handleNotificationRemoved(key)
         }
@@ -712,6 +793,16 @@ class IslandStateCoordinator(
 
     private fun handleBluetoothDeviceUpdated(device: CapsuleContent.BluetoothDevice?) {
         activeBluetooth = device?.takeIf { it.isConnected }
+        if (device != null) {
+            if (device.isConnected) {
+                connectedBluetoothDevices[device.address] = device
+            } else {
+                connectedBluetoothDevices.remove(device.address)
+            }
+        } else {
+            connectedBluetoothDevices.clear()
+        }
+        recomputeDrivingModeActive()
         if (isHiddenByEnvironment) return
         val prefs = _uiState.value.preferences
         if (!prefs.enableBluetoothAlerts) {
@@ -730,6 +821,20 @@ class IslandStateCoordinator(
                 clearManualOverride()
             }
             removeStackItem(STACK_BLUETOOTH, allowImmediateReplace = true)
+        }
+    }
+
+    private fun recomputeDrivingModeActive() {
+        val prefs = _uiState.value.preferences
+        val nextActive = prefs.enableDrivingMode && connectedBluetoothDevices.values.any { bt ->
+            if (prefs.drivingModeDeviceAddresses.isEmpty()) {
+                bt.category == BluetoothDeviceCategory.CAR
+            } else {
+                bt.address in prefs.drivingModeDeviceAddresses
+            }
+        }
+        if (_uiState.value.isDrivingModeActive != nextActive) {
+            _uiState.update { it.copy(isDrivingModeActive = nextActive) }
         }
     }
 
@@ -964,7 +1069,7 @@ class IslandStateCoordinator(
     }
 
     private fun buildNowBrief(
-        liveOverride: CapsuleContent.LiveActivity? = activeLiveActivity,
+        liveOverride: CapsuleContent.LiveActivity? = effectiveLiveActivity(),
     ): CapsuleContent.NowBrief {
         val base = nowBriefProvider()
         return base.copy(
@@ -1026,6 +1131,8 @@ class IslandStateCoordinator(
     fun resolveExpandTargetContent(): CapsuleContent {
         if (isHoldFromRingActive) return buildNowBrief()
         return when (val content = _uiState.value.content) {
+            is CapsuleContent.MarketTicker -> buildMarketTickerContent(symbolOverride = content.activeSymbol)
+            is CapsuleContent.AppShortcuts -> CapsuleContent.AppShortcuts(apps = configuredAppShortcuts.ifEmpty { content.apps })
             is CapsuleContent.Media,
             is CapsuleContent.NotificationAlert,
             is CapsuleContent.CallAlert,
@@ -1098,7 +1205,15 @@ class IslandStateCoordinator(
             (entry.stackId == STACK_CHARGING_PEEK || entry.stackId == STACK_BATTERY_PEEK) &&
                 entry.stackId != overrideId
         }
-        enterState3Expanded(expandedContent)
+        if (expandedContent is CapsuleContent.MarketTicker) {
+            marketSelectedSymbol = expandedContent.activeSymbol
+            marketRotateJob?.cancel()
+            marketRotateJob = null
+            enterState3Expanded(expandedContent)
+            requestKlinesIfNeeded(expandedContent.activeSymbol)
+        } else {
+            enterState3Expanded(expandedContent)
+        }
     }
 
     private fun handleExpandNowBrief() {
@@ -1156,11 +1271,17 @@ class IslandStateCoordinator(
         if (_uiState.value.visualState == CapsuleVisualState.STATE3_FULL_EXPANDED) {
             val resolvedCard = when (targetEntry.content) {
                 is CapsuleContent.Charging, is CapsuleContent.BatteryPeek -> buildNowBrief()
+                is CapsuleContent.MarketTicker -> buildMarketTickerContent(symbolOverride = targetEntry.content.activeSymbol)
                 else -> targetEntry.content
             }
             enterState3Expanded(resolvedCard)
+            if (resolvedCard is CapsuleContent.MarketTicker) {
+                marketSelectedSymbol = resolvedCard.activeSymbol
+                requestKlinesIfNeeded(resolvedCard.activeSymbol)
+            }
         } else {
             forceShowStackEntry(targetEntry.stackId, targetEntry.content, withPulse = true)
+            scheduleMarketRotationIfNeeded()
         }
     }
 
@@ -1195,8 +1316,28 @@ class IslandStateCoordinator(
             }
             CapsuleVisualState.STATE2_HORIZONTAL_PILL -> {
                 when (val content = currentState.content) {
+                    is CapsuleContent.NotificationAlert -> {
+                        if (currentState.preferences.effectiveNotificationRule(content.packageName) ==
+                            NotificationRuleMode.COMPACT_ONLY
+                        ) {
+                            _effects.tryEmit(CapsuleEffect.LaunchApp(packageName = content.packageName, notificationKey = content.key))
+                            collapseToBaseState()
+                        } else {
+                            enterState3Expanded(content)
+                        }
+                    }
+                    is CapsuleContent.MarketTicker -> {
+                        val locked = buildMarketTickerContent(symbolOverride = content.activeSymbol)
+                        marketSelectedSymbol = locked.activeSymbol
+                        marketRotateJob?.cancel()
+                        marketRotateJob = null
+                        enterState3Expanded(locked)
+                        requestKlinesIfNeeded(locked.activeSymbol)
+                    }
+                    is CapsuleContent.AppShortcuts -> {
+                        enterState3Expanded(CapsuleContent.AppShortcuts(apps = configuredAppShortcuts.ifEmpty { content.apps }))
+                    }
                     is CapsuleContent.Media,
-                    is CapsuleContent.NotificationAlert,
                     is CapsuleContent.CallAlert,
                     is CapsuleContent.BluetoothDevice,
                     is CapsuleContent.Hotspot,
@@ -1421,7 +1562,9 @@ class IslandStateCoordinator(
             activeHotspot?.takeIf { it.isEnabled && prefs.showHotspotInSatellite }?.let { hotspot ->
                 add(CapsuleContent.LeftSatelliteItem(source = SatelliteSource.HOTSPOT, content = hotspot))
             }
-            activeLiveActivity?.takeIf { prefs.showLiveActivityInSatellite }?.let { live ->
+            effectiveLiveActivity()?.takeIf {
+                prefs.showLiveActivityInSatellite && it.key != STACK_UPDATE_LIVE_KEY
+            }?.let { live ->
                 add(CapsuleContent.LeftSatelliteItem(source = SatelliteSource.LIVE_ACTIVITY, content = live))
             }
             addSystemSatelliteIfEnabled(
@@ -1537,10 +1680,12 @@ class IslandStateCoordinator(
             }
         }
 
-        if (liveToSatellite) {
+        val effectiveLive = effectiveLiveActivity()
+        val keepUpdateInMain = effectiveLive?.key == STACK_UPDATE_LIVE_KEY
+        if (liveToSatellite && !keepUpdateInMain) {
             viewStack.removeAll { it.stackId.startsWith("live:") }
         } else {
-            activeLiveActivity?.let { live ->
+            effectiveLive?.let { live ->
                 val stackId = "live:${live.key}"
                 if (viewStack.none { it.stackId == stackId }) {
                     viewStack.add(
@@ -1549,7 +1694,7 @@ class IslandStateCoordinator(
                             content = live,
                             isTransient = false,
                             expiresAtMs = Long.MAX_VALUE,
-                            priority = PRIORITY_LIVE_ACTIVITY,
+                            priority = if (keepUpdateInMain) PRIORITY_LIVE_ACTIVITY + 5 else PRIORITY_LIVE_ACTIVITY,
                             updatedAtMs = clockMillis(),
                         ),
                     )
@@ -1925,6 +2070,7 @@ class IslandStateCoordinator(
                 isNeuralPulseActive = withPulse ?: current.isNeuralPulseActive,
             )
         }
+        scheduleMarketRotationIfNeeded()
     }
 
     private fun buildCarouselEntries(now: Long): List<StackEntry> {
@@ -1971,6 +2117,35 @@ class IslandStateCoordinator(
             )
         }
 
+        if (configuredAppShortcuts.isNotEmpty()) {
+            items.putIfAbsent(
+                STACK_APP_SHORTCUTS,
+                StackEntry(
+                    stackId = STACK_APP_SHORTCUTS,
+                    content = CapsuleContent.AppShortcuts(apps = configuredAppShortcuts),
+                    isTransient = true,
+                    expiresAtMs = now + MANUAL_CYCLE_TIMEOUT_MS,
+                    priority = PRIORITY_APP_SHORTCUTS,
+                    updatedAtMs = now,
+                ),
+            )
+        }
+
+        val marketPrefs = _uiState.value.preferences
+        if (marketPrefs.enableLiveMarketTicker && marketPrefs.selectedMarketSymbols.isNotEmpty()) {
+            items.putIfAbsent(
+                STACK_MARKET_TICKER,
+                StackEntry(
+                    stackId = STACK_MARKET_TICKER,
+                    content = buildMarketTickerContent(),
+                    isTransient = false,
+                    expiresAtMs = Long.MAX_VALUE,
+                    priority = PRIORITY_MARKET_TICKER,
+                    updatedAtMs = now,
+                ),
+            )
+        }
+
         return items.values.sortedWith(
             compareByDescending<StackEntry> { it.priority }.thenByDescending { it.updatedAtMs },
         )
@@ -1991,6 +2166,8 @@ class IslandStateCoordinator(
         is CapsuleContent.NotificationAlert -> "notif:${content.key}"
         is CapsuleContent.NotificationSummary -> STACK_NOTIF_SUMMARY
         is CapsuleContent.LiveActivity -> "live:${content.key}"
+        is CapsuleContent.MarketTicker -> STACK_MARKET_TICKER
+        is CapsuleContent.AppShortcuts -> STACK_APP_SHORTCUTS
         is CapsuleContent.NowBrief, CapsuleContent.Idle -> null
     }
 
@@ -2105,6 +2282,8 @@ class IslandStateCoordinator(
             }
             _uiState.value.content is CapsuleContent.NotificationAlert ->
                 min(rawDelayMs, MAX_NOTIFICATION_AUTO_DISMISS_MS)
+            _uiState.value.content is CapsuleContent.MarketTicker ->
+                max(rawDelayMs, MARKET_EXPANDED_MIN_COLLAPSE_MS)
             _uiState.value.content is CapsuleContent.Volume && !hasInteractedInCurrentState3 ->
                 (rawDelayMs / 2L).coerceAtLeast(MIN_LOW_PRIORITY_COLLAPSE_MS)
             else -> rawDelayMs
@@ -2155,6 +2334,269 @@ class IslandStateCoordinator(
         }
     }
 
+    private fun buildMarketTickerContent(symbolOverride: String? = null): CapsuleContent.MarketTicker {
+        val symbols = _uiState.value.preferences.selectedMarketSymbols
+            .map { it.trim().uppercase() }
+            .filter { it.isNotEmpty() }
+            .distinct()
+            .take(5)
+        val activeSymbol = when {
+            symbolOverride != null && symbolOverride in symbols -> symbolOverride
+            symbols.isNotEmpty() -> symbols[marketRotatingIndex.mod(symbols.size)]
+            else -> symbolOverride.orEmpty()
+        }
+        return CapsuleContent.MarketTicker(
+            symbols = symbols,
+            activeSymbol = activeSymbol,
+            snapshots = marketSnapshots,
+            activeKlines = marketKlinesBySymbol[activeSymbol].orEmpty(),
+            isKlinesLoading = marketKlinesLoading && _uiState.value.visualState == CapsuleVisualState.STATE3_FULL_EXPANDED,
+            isStreamConnected = marketConnected,
+        )
+    }
+
+    private fun reconcileMarketTickerStack(prefs: CapsulePreferences) {
+        val symbols = prefs.selectedMarketSymbols
+            .map { it.trim().uppercase() }
+            .filter { it.isNotEmpty() }
+            .distinct()
+            .take(5)
+        if (!prefs.enableLiveMarketTicker || symbols.isEmpty()) {
+            marketRotateJob?.cancel()
+            marketRotateJob = null
+            marketRotatingIndex = 0
+            marketSelectedSymbol = null
+            if (_uiState.value.visualState == CapsuleVisualState.STATE3_FULL_EXPANDED &&
+                _uiState.value.content is CapsuleContent.MarketTicker
+            ) {
+                collapseToBaseState(dismissShownTransient = false)
+            }
+            if (manualOverrideStackId == STACK_MARKET_TICKER) {
+                clearManualOverride()
+            }
+            removeStackItem(STACK_MARKET_TICKER, allowImmediateReplace = true)
+            return
+        }
+        marketRotatingIndex = marketRotatingIndex.mod(symbols.size)
+        val content = buildMarketTickerContent(
+            symbolOverride = if (_uiState.value.visualState == CapsuleVisualState.STATE3_FULL_EXPANDED) {
+                marketSelectedSymbol
+            } else {
+                null
+            },
+        )
+        upsertPersistent(
+            stackId = STACK_MARKET_TICKER,
+            content = content,
+            priority = PRIORITY_MARKET_TICKER,
+            refreshTimestamp = false,
+        )
+        if (_uiState.value.visualState == CapsuleVisualState.STATE3_FULL_EXPANDED &&
+            _uiState.value.content is CapsuleContent.MarketTicker
+        ) {
+            _uiState.update { it.copy(content = content) }
+        }
+        scheduleMarketRotationIfNeeded()
+    }
+
+    private fun handleMarketTickersUpdated(
+        snapshots: Map<String, MarketTickerSnapshot>,
+        isConnected: Boolean,
+    ) {
+        marketSnapshots = snapshots
+        marketConnected = isConnected
+        val prefs = _uiState.value.preferences
+        if (!prefs.enableLiveMarketTicker || prefs.selectedMarketSymbols.isEmpty()) return
+        val updatedContent = buildMarketTickerContent(
+            symbolOverride = if (_uiState.value.visualState == CapsuleVisualState.STATE3_FULL_EXPANDED &&
+                _uiState.value.content is CapsuleContent.MarketTicker
+            ) {
+                marketSelectedSymbol
+            } else {
+                null
+            },
+        )
+        upsertInPlaceIfPresent(STACK_MARKET_TICKER) { updatedContent }
+        val current = _uiState.value
+        if (current.content is CapsuleContent.MarketTicker) {
+            _uiState.update { it.copy(content = updatedContent) }
+        }
+        scheduleMarketRotationIfNeeded()
+    }
+
+    private fun handleMarketKlinesUpdated(
+        symbol: String,
+        klines: List<MarketKlinePoint>,
+        isLoading: Boolean,
+    ) {
+        val normalized = symbol.trim().uppercase()
+        if (klines.isNotEmpty()) {
+            marketKlinesBySymbol[normalized] = klines
+        }
+        if (normalized == marketSelectedSymbol || marketSelectedSymbol == null) {
+            marketKlinesLoading = isLoading
+        }
+        val current = _uiState.value
+        if (current.visualState == CapsuleVisualState.STATE3_FULL_EXPANDED &&
+            current.content is CapsuleContent.MarketTicker &&
+            current.content.activeSymbol == normalized
+        ) {
+            _uiState.update {
+                it.copy(content = buildMarketTickerContent(symbolOverride = normalized))
+            }
+        }
+    }
+
+    private fun handleSelectMarketSymbol(symbol: String) {
+        val normalized = symbol.trim().uppercase()
+        val symbols = _uiState.value.preferences.selectedMarketSymbols.map { it.trim().uppercase() }
+        if (normalized !in symbols) return
+        marketSelectedSymbol = normalized
+        val idx = symbols.indexOf(normalized)
+        if (idx >= 0) {
+            marketRotatingIndex = idx
+        }
+        marketKlinesLoading = marketKlinesBySymbol[normalized].isNullOrEmpty()
+        val updated = buildMarketTickerContent(symbolOverride = normalized)
+        upsertInPlaceIfPresent(STACK_MARKET_TICKER) { updated }
+        _uiState.update { it.copy(content = updated) }
+        handleCardInteraction()
+        requestKlinesIfNeeded(normalized)
+    }
+
+    private fun requestKlinesIfNeeded(symbol: String) {
+        val normalized = symbol.trim().uppercase()
+        if (normalized.isEmpty()) return
+        marketKlinesLoading = marketKlinesBySymbol[normalized].isNullOrEmpty()
+        _effects.tryEmit(CapsuleEffect.LoadMarketKlines(normalized))
+    }
+
+    private fun scheduleMarketRotationIfNeeded() {
+        val prefs = _uiState.value.preferences
+        val symbols = prefs.selectedMarketSymbols
+        val shouldRotate = prefs.enableLiveMarketTicker &&
+            symbols.size > 1 &&
+            !isHiddenByEnvironment &&
+            !isRestrictedToRingByQs &&
+            _uiState.value.visualState == CapsuleVisualState.STATE2_HORIZONTAL_PILL &&
+            _uiState.value.content is CapsuleContent.MarketTicker
+        if (!shouldRotate) {
+            marketRotateJob?.cancel()
+            marketRotateJob = null
+            return
+        }
+        if (marketRotateJob?.isActive == true) return
+        marketRotateJob = scope.launch {
+            while (true) {
+                delay(MARKET_ROTATE_INTERVAL_MS.milliseconds)
+                val latestPrefs = _uiState.value.preferences
+                val latestSymbols = latestPrefs.selectedMarketSymbols
+                if (!latestPrefs.enableLiveMarketTicker ||
+                    latestSymbols.size <= 1 ||
+                    _uiState.value.visualState != CapsuleVisualState.STATE2_HORIZONTAL_PILL ||
+                    _uiState.value.content !is CapsuleContent.MarketTicker
+                ) {
+                    break
+                }
+                marketRotatingIndex = (marketRotatingIndex + 1).mod(latestSymbols.size)
+                val rotated = buildMarketTickerContent()
+                upsertInPlaceIfPresent(STACK_MARKET_TICKER) { rotated }
+                _uiState.update { it.copy(content = rotated) }
+            }
+        }
+    }
+
+    private fun handleAppShortcutsUpdated(apps: List<AppShortcutItem>) {
+        configuredAppShortcuts = apps.take(MAX_APP_SHORTCUTS)
+        val current = _uiState.value
+        if (configuredAppShortcuts.isEmpty()) {
+            removeStackItem(STACK_APP_SHORTCUTS, allowImmediateReplace = true)
+            if (current.visualState == CapsuleVisualState.STATE3_FULL_EXPANDED &&
+                current.content is CapsuleContent.AppShortcuts
+            ) {
+                collapseToBaseState(dismissShownTransient = false)
+            }
+            return
+        }
+        val payload = CapsuleContent.AppShortcuts(apps = configuredAppShortcuts)
+        upsertInPlaceIfPresent(STACK_APP_SHORTCUTS) { payload }
+        if (current.content is CapsuleContent.AppShortcuts) {
+            _uiState.update { it.copy(content = payload) }
+        }
+    }
+
+    private fun handleStartSleepTimer(durationMinutes: Int) {
+        val safeMinutes = durationMinutes.coerceIn(1, 240)
+        sleepTimerJob?.cancel()
+        val endsAt = clockMillis() + safeMinutes * 60_000L
+        val next = SleepTimerState(
+            isActive = true,
+            endsAtEpochMs = endsAt,
+            totalDurationMinutes = safeMinutes,
+        )
+        _uiState.update { it.copy(sleepTimer = next) }
+        sleepTimerJob = scope.launch {
+            delay(safeMinutes.minutes)
+            _uiState.update { it.copy(sleepTimer = SleepTimerState()) }
+            _effects.tryEmit(CapsuleEffect.PauseMediaPlayback)
+        }
+    }
+
+    private fun handleCancelSleepTimer() {
+        sleepTimerJob?.cancel()
+        sleepTimerJob = null
+        _uiState.update { it.copy(sleepTimer = SleepTimerState()) }
+    }
+
+    private fun handleToggleStopwatch() {
+        val nowWallMs = System.currentTimeMillis()
+        val current = _uiState.value.stopwatch
+        val next = if (current.isRunning) {
+            StopwatchState(
+                isRunning = false,
+                accumulatedMs = current.elapsedMs(nowWallMs),
+                startedAtEpochMs = 0L,
+            )
+        } else {
+            StopwatchState(
+                isRunning = true,
+                accumulatedMs = current.accumulatedMs,
+                startedAtEpochMs = nowWallMs,
+            )
+        }
+        _uiState.update { it.copy(stopwatch = next) }
+        activeStopwatchLiveActivity = if (next.isRunning) {
+            CapsuleContent.LiveActivity(
+                key = STACK_STOPWATCH_LIVE_KEY,
+                title = "Stopwatch",
+                statusText = formatStopwatchElapsed(next.accumulatedMs),
+                subtitle = "Running",
+                showChronometer = true,
+                chronometerBaseEpochMs = nowWallMs - next.accumulatedMs,
+                isCountdown = false,
+            )
+        } else {
+            null
+        }
+        reconcileEffectiveLiveActivity()
+    }
+
+    private fun handleResetStopwatch() {
+        _uiState.update { it.copy(stopwatch = StopwatchState()) }
+        activeStopwatchLiveActivity = null
+        reconcileEffectiveLiveActivity()
+    }
+
+    private fun formatStopwatchElapsed(elapsedMs: Long): String {
+        val totalSec = (elapsedMs / 1000L).coerceAtLeast(0L)
+        val hours = totalSec / 3600L
+        val minutes = (totalSec % 3600L) / 60L
+        val seconds = totalSec % 60L
+        val minStr = minutes.toString().padStart(2, '0')
+        val secStr = seconds.toString().padStart(2, '0')
+        return if (hours > 0L) "$hours:$minStr:$secStr" else "$minStr:$secStr"
+    }
+
     private fun cancelAllTimers() {
         stackScheduleJob?.cancel()
         stackScheduleJob = null
@@ -2170,6 +2612,8 @@ class IslandStateCoordinator(
         collapseWaveJob = null
         ringGlowJob?.cancel()
         ringGlowJob = null
+        marketRotateJob?.cancel()
+        marketRotateJob = null
     }
 
     companion object {
@@ -2178,10 +2622,16 @@ class IslandStateCoordinator(
         const val NON_ACTION_HORIZONTAL_DISMISS_MS = 1_000L
         const val MIN_NOTIFICATION_STANDALONE_DWELL_MS = 6_000L
         const val MAX_NOTIFICATION_AUTO_DISMISS_MS = 15_000L
+        const val MARKET_EXPANDED_MIN_COLLAPSE_MS = 15_000L
+        const val MARKET_ROTATE_INTERVAL_MS = 4_500L
         const val NEURAL_DOT_BURST_HOLD_MS = 1_900L
         const val COLLAPSE_WAVE_HOLD_MS = 760L
         const val RING_GLOW_HOLD_MS = 760L
         const val MANUAL_CYCLE_TIMEOUT_MS = 10_000L
+        const val MAX_APP_SHORTCUTS = 10
+
+        const val STACK_UPDATE_LIVE_KEY = "raf_capsule_in_app_update"
+        const val STACK_STOPWATCH_LIVE_KEY = "raf_capsule_stopwatch"
 
         private const val STACK_MEDIA = "media"
         private const val STACK_TORCH = "torch"
@@ -2193,11 +2643,15 @@ class IslandStateCoordinator(
         private const val STACK_CHARGING_PEEK = "charging_peek"
         private const val STACK_BATTERY_PEEK = "battery_peek"
         private const val STACK_NOTIF_SUMMARY = "notif_summary"
+        private const val STACK_APP_SHORTCUTS = "app_shortcuts"
+        private const val STACK_MARKET_TICKER = "market_ticker"
         private const val NOTIF_SUMMARY_REAPPEAR_INTERVAL_MS = 60_000L
         private const val NOTIF_SUMMARY_VISIBLE_DURATION_MS = 3_000L
 
-        // Resting canonical priority order: Call > Notification > Media > LiveActivity > Bluetooth > Other > Volume > NotifSummary
+        // Resting canonical priority order: Call > Notification > Media > LiveActivity > Bluetooth > Other > Volume > MarketTicker > AppShortcuts > NotifSummary
         private const val PRIORITY_BATTERY_IDLE = 10
+        private const val PRIORITY_APP_SHORTCUTS = 15
+        private const val PRIORITY_MARKET_TICKER = 18
         private const val PRIORITY_PAUSED_MEDIA = 20
         private const val PRIORITY_NOTIF_SUMMARY = 25
         private const val PRIORITY_VOLUME = 30

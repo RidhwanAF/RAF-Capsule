@@ -10,6 +10,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.raf.capsuleos.domain.model.AppThemeMode
+import com.raf.capsuleos.domain.model.AppUpdateState
 import com.raf.capsuleos.domain.model.AudioStreamType
 import com.raf.capsuleos.domain.model.BrightnessInfo
 import com.raf.capsuleos.domain.model.CameraAnchorPosition
@@ -134,10 +135,23 @@ fun PreviewAppSettingsLanguages() {
             appThemeMode = AppThemeMode.DARK,
             useDynamicColor = true,
             activeLocaleTag = "",
+            currentVersionName = "1.6.0",
+            autoCheckAppUpdates = true,
+            canInstallPackages = true,
+            updateState = AppUpdateState.Idle,
+            snackbarHostState = remember { SnackbarHostState() },
             onBack = {},
             onSelectThemeMode = {},
             onToggleDynamicColor = {},
             onSelectLanguageTag = {},
+            onExportBackup = {},
+            onImportBackup = {},
+            onToggleAutoCheckUpdates = {},
+            onCheckForUpdates = {},
+            onDownloadUpdate = {},
+            onCancelUpdateDownload = {},
+            onDismissUpdate = {},
+            onInstallUpdate = {},
         )
     }
 }

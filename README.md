@@ -16,7 +16,7 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/Version-v1.4.0-1976D2" alt="Version v1.4.0" />
+  <img src="https://img.shields.io/badge/Version-v1.6.0-1976D2" alt="Version v1.6.0" />
   <img src="https://img.shields.io/badge/Min%20SDK-33%20(Android%2013)-3DDC84?logo=android&logoColor=white" alt="Min SDK 33" />
   <img src="https://img.shields.io/badge/Target%20SDK-37%20(Android%2017)-0078D7?logo=android&logoColor=white" alt="Target SDK 37" />
   <img src="https://img.shields.io/badge/UI-Jetpack%20Compose%20M3%20Expressive-4285F4?logo=jetpackcompose&logoColor=white" alt="Jetpack Compose" />
@@ -144,6 +144,17 @@
 - **Dedicated Permissions Hub + Shizuku + Xiaomi HyperOS Support**: Full-screen Permissions screen with one-tap **Shizuku** `WRITE_SECURE_SETTINGS` granting, step-by-step **ADB** copy card, and Xiaomi/Redmi/POCO-only MIUI/HyperOS crash guards & AutoStart/Battery/Background-Popup shortcuts (zero behavioral changes on Pixel devices).
 - **Material 3 Expressive & 14 Languages**: Dynamic Color or Monochrome themes (`System`, `Light`, `Dark`) and searchable per-app localization across 14 languages synced with Android System App Info.
 
+### Pro Features, Live Market Ticker, App Shortcuts & In-App Updater (v1.6.0)
+- **Smooth AGSL Shaders & Glow Presets**: Upgraded shaders with 2D simplex noise, analytical `dp`-space dot neurons, linear-color blending (`layout(color) uniform half4`), and IGN dithering. Choose from **4 presets** (*Gemini Stardust*, *Aurora Mist*, *Minimal Rim*, *Classic Dots*) and tune **Beat Sensitivity (`0.5x–1.5x`)**.
+- **Per-Bluetooth Audio Sync Profiles & 120 BPM Tap-Sync Calibrator**: Store separate latency offsets per paired Bluetooth device and measure delay interactively by tapping along to 120 BPM.
+- **Smart Car / Driving Mode**: Auto-activates on selected car Bluetooth devices with larger media controls, persistent subtle ambient glow, and optional auto-mute for non-VIP notifications.
+- **Quick Hub Utilities**: Built-in **Media Sleep Timer** (`15 / 30 / 60 min` auto-pause) and **Live Mini Stopwatch** with chronometer satellite support.
+- **Per-App Notification Rules**: Customize expansion behavior per app (`Default`, `VIP Auto-Expand`, `Compact Only`, `Muted`).
+- **JSON Settings Backup & Restore**: Export or restore all capsule preferences as a portable JSON file via Android Storage Access Framework (SAF) — zero storage permissions.
+- **Live Market Price Ticker (Default OFF)**: Uses Binance public keyless WebSocket streams (`wss://data-stream.binance.vision`) — never connects when disabled or empty. Select up to **5 symbols** with `4.5 s` pill auto-rotation, top chip switcher inside State 3, smooth animated cubic Bézier chart, **1-finger tap-and-hold scrub crosshair**, and **2-finger ruler (`Δ Price`, `Δ %`, `Δ Time`)** with haptics.
+- **Swipeable App Shortcuts Card**: Slide horizontally on the camera pill to surface your **App Shortcuts** card; expand for up to **10 apps in at most 2 rows** configured from a dedicated customization screen.
+- **Safe In-App Auto-Updater (GitHub Releases)**: Zero-server updater driven by `update-manifest.json` on GitHub Releases. Downloads continue inside the singleton/overlay service with a **Live Activity progress bar** even after closing the app. Protected by HTTPS host allowlisting, anti-downgrade `versionCode` + `minSdk` checks, streaming **SHA-256 checksum**, and **APK signing certificate SHA-256 pinning** before handing off to Android's package installer via scoped `FileProvider`.
+
 ---
 
 ## Installation
@@ -202,8 +213,9 @@ Open **RAF Capsule OS** and tap **Open Permission Setup** (or **Manage**) to ope
 | **`WRITE_SETTINGS`** | Enables Brightness slider & Adaptive Brightness toggle in Now Brief | Optional | In-app Permissions Hub or ADB |
 | **`RECORD_AUDIO`** | Powers the real-time Beat-Reactive Audio Visualizer on global output mix (`Visualizer(0)`) | Optional | In-app Permissions Hub or ADB |
 | **Do Not Disturb Policy** | Allows cycling into full Silent mode from Now Brief & Volume Mixer | Optional | In-app Permissions Hub or ADB |
-| **`BLUETOOTH_CONNECT`** | Detects connected Bluetooth headphones/accessories & battery level | Optional | In-app Permissions Hub or ADB |
+| **`BLUETOOTH_CONNECT`** | Detects connected Bluetooth headphones/accessories, battery level, per-device audio offsets & Driving Mode triggers | Optional | In-app Permissions Hub or ADB |
 | **`ACCESS_COARSE_LOCATION`** | Uses coarse location with Open-Meteo for local weather in Now Brief | Optional | In-app Permissions Hub or ADB |
+| **`REQUEST_INSTALL_PACKAGES`** | Hands verified GitHub Releases APK updates to Android's system package installer via scoped `FileProvider` | Optional | Runtime "Install unknown apps" prompt |
 | **Xiaomi / HyperOS AutoStart & Battery** *(Xiaomi/Redmi/POCO only)* | Prevents MIUI/HyperOS from stopping the Accessibility overlay in the background | Xiaomi Only | One-tap shortcuts in Permissions Hub |
 
 #### Option 1: Grant `WRITE_SECURE_SETTINGS` in One Tap via Shizuku (No PC)
@@ -242,27 +254,38 @@ RAF Capsule OS follows strict multi-module **Clean Architecture + MVVM**:
 
 ```text
 CapsuleOS/
-├── app/            # Application entry point, MainActivity, Hilt root, ShizukuProvider & manifest
+├── app/            # Application entry point, MainActivity, Hilt root, ShizukuProvider, FileProvider & manifest
 ├── domain/         # Pure Kotlin business logic (zero android.* dependencies)
-│   ├── coordinator/  # IslandStateCoordinator priority stack, timers & gesture state machine
-│   ├── model/        # CapsuleUiState, CapsuleContent, CapsuleEvent, CapsulePreferences, LrcLyricsParser
-│   └── repository/   # Pure repository interfaces
+│   ├── audio/      # Pure Kotlin FFT & onset beat analyzer
+│   ├── backup/     # CapsulePreferencesJsonCodec (portable JSON export/import)
+│   ├── coordinator/# IslandStateCoordinator priority stack, market/shortcut rotation, timers & gestures
+│   ├── model/      # CapsuleUiState, CapsuleContent, MarketModels, UtilityModels, AppUpdateModels, LrcLyricsParser
+│   └── repository/ # Pure repository interfaces
 ├── data/           # Android platform implementations & Hilt bindings
-│   ├── hardware/     # Torch, Volume, Brightness, Bluetooth repositories
-│   ├── media/        # CapsuleNotificationListenerService & MediaSessionRepositoryImpl
-│   ├── settings/     # DataStore Preferences persistence
-│   ├── statusbar/    # StatusBarIconControllerImpl (heads-up suppression via WRITE_SECURE_SETTINGS)
-│   └── system/       # SystemEventsRepositoryImpl (Battery, Calls, Hotspot, Weather, System toggles)
+│   ├── hardware/   # Torch, Volume, Brightness, Bluetooth repositories
+│   ├── market/     # BinanceMarketTickerRepositoryImpl (OkHttp 5 WebSocket + REST klines cache)
+│   ├── media/      # CapsuleNotificationListenerService, AudioVisualizer & MediaSessionRepositoryImpl
+│   ├── settings/   # DataStore Preferences persistence
+│   ├── statusbar/  # StatusBarIconControllerImpl (heads-up suppression via WRITE_SECURE_SETTINGS)
+│   ├── system/     # SystemEventsRepositoryImpl (Battery, Calls, Hotspot, Weather, System toggles)
+│   └── update/     # AppUpdateRepositoryImpl (GitHub Releases manifest, SHA-256 & cert pinning)
 └── presentation/   # Jetpack Compose UI, Navigation 3, AGSL Shaders & Accessibility Overlay host
     ├── capsule/      # CapsuleAccessibilityService, CapsuleOverlayController, Portrait & Landscape cards
+    ├── profeatures/  # Visuals/Audio/Driving, Notification Rules, Market Ticker & App Shortcuts screens
     ├── permissions/  # Full-screen PermissionsScreen with Shizuku, ADB & Xiaomi HyperOS shortcuts
-    ├── shader/       # NeuralBorderShader & OuterExpansionAuraShader (AGSL)
+    ├── shader/       # Upgraded AGSL shaders (simplex noise, analytical dot neurons, dithering)
     ├── setup/        # Home Dashboard & modular M3 Expressive configuration cards
     ├── customization/# Dedicated section screens with real-time interactive mockup
     ├── simulation/   # Isolated interactive sandbox (SimulationViewModel & CapsulePhoneMockup)
-    ├── appsettings/  # Theme polarity, Dynamic Color / Monochrome & 14-language selector
+    ├── appsettings/  # Theme polarity, 14-language selector, JSON SAF Backup & In-App Updater
     └── preview/      # Jetpack Compose @Preview showcase definitions
 ```
+
+### Toolchain & Libraries (v1.6.0)
+- **Gradle `9.9.4`** • **AGP `9.5.3`** • **Kotlin `2.4.21`** • **KSP `2.3.16`**
+- **Compose BOM `2026.12.00`** • **Material 3 `1.5.0`** • **Navigation 3 `1.2.2`**
+- **Dagger Hilt `2.61`** • **OkHttp `5.5.1`** • **`kotlinx-serialization-json:1.13.0`**
+- **Coroutines `1.11.0`** • **DataStore `1.3.0`** • **Shizuku `13.1.5`**
 
 ### Verification Commands
 
