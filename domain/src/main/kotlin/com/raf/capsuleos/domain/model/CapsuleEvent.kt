@@ -157,9 +157,6 @@ sealed interface CapsuleEvent {
 
     /** Stops and resets the Quick Hub mini stopwatch. */
     data object ResetStopwatch : CapsuleEvent
-
-    /** Explicit override updating Driving Mode active state. */
-    data class DrivingModeActiveChanged(val isActive: Boolean) : CapsuleEvent
 }
 
 /**

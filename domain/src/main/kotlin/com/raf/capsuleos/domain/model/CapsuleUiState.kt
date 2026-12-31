@@ -51,14 +51,6 @@ enum class MediaAnimationColorMode {
     PRIMARY_COLOR,
 }
 
-/** Visual style preset governing border aura haze and dot-neuron particle prominence. */
-enum class GlowVisualPreset {
-    GEMINI_STARDUST,
-    AURORA_MIST,
-    MINIMAL_RIM,
-    CLASSIC_DOTS,
-}
-
 /** Per-app notification handling rule evaluated by [com.raf.capsuleos.domain.coordinator.IslandStateCoordinator]. */
 enum class NotificationRuleMode {
     DEFAULT,
@@ -201,12 +193,6 @@ data class CapsulePreferences(
     val bluetoothAudioSyncOffsetMs: Int = 0,
     val throttleShadersOnBatterySaver: Boolean = true,
     val mutedNotificationPackages: Set<String> = emptySet(),
-    val glowVisualPreset: GlowVisualPreset = GlowVisualPreset.GEMINI_STARDUST,
-    val beatSensitivity: Float = 1.0f,
-    val perDeviceBluetoothSyncOffsetsMs: Map<String, Int> = emptyMap(),
-    val enableDrivingMode: Boolean = false,
-    val drivingModeDeviceAddresses: Set<String> = emptySet(),
-    val drivingModeMuteNonVipNotifications: Boolean = true,
     val notificationAppRules: Map<String, NotificationRuleMode> = emptyMap(),
     val enableLiveMarketTicker: Boolean = false,
     val selectedMarketSymbols: List<String> = BinancePopularSymbols.DEFAULT_SELECTED_SYMBOLS,
@@ -245,7 +231,6 @@ data class CapsuleUiState(
     val batteryPercent: Int = 85,
     val isCharging: Boolean = false,
     val isBatterySaverActive: Boolean = false,
-    val isDrivingModeActive: Boolean = false,
     val sleepTimer: SleepTimerState = SleepTimerState(),
     val stopwatch: StopwatchState = StopwatchState(),
     val isNeuralPulseActive: Boolean = false,

@@ -150,7 +150,6 @@ fun MediaExpandedContent(
     onSkipNext: (String) -> Unit,
     onSkipPrevious: (String) -> Unit,
     onSeekTo: (String, Long) -> Unit,
-    isDrivingModeActive: Boolean = false,
     sleepTimer: com.raf.capsuleos.domain.model.SleepTimerState = com.raf.capsuleos.domain.model.SleepTimerState(),
     onStartSleepTimer: (Int) -> Unit = {},
     onCancelSleepTimer: () -> Unit = {},
@@ -222,7 +221,6 @@ fun MediaExpandedContent(
                 onSkipNext = { onSkipNext(pageMedia.sessionTokenKey) },
                 onSkipPrevious = { onSkipPrevious(pageMedia.sessionTokenKey) },
                 onSeekTo = { targetMs -> onSeekTo(pageMedia.sessionTokenKey, targetMs) },
-                isDrivingModeActive = isDrivingModeActive,
                 sleepTimer = sleepTimer,
                 onStartSleepTimer = onStartSleepTimer,
                 onCancelSleepTimer = onCancelSleepTimer,
@@ -277,7 +275,6 @@ private fun MediaPlayerPage(
     onSkipNext: () -> Unit,
     onSkipPrevious: () -> Unit,
     onSeekTo: (Long) -> Unit,
-    isDrivingModeActive: Boolean = false,
     sleepTimer: com.raf.capsuleos.domain.model.SleepTimerState = com.raf.capsuleos.domain.model.SleepTimerState(),
     onStartSleepTimer: (Int) -> Unit = {},
     onCancelSleepTimer: () -> Unit = {},
@@ -402,6 +399,12 @@ private fun MediaPlayerPage(
                 contentAlignment = Alignment.Center,
                 modifier = Modifier
                     .size(artSizeDp)
+                    .graphicsLayer {
+                        val live = isActivePage && beatEnvelope.isAudioLive && media.isPlaying
+                        val pulseScale = if (live) 1f + beatEnvelope.beatPulse * 0.032f else 1f
+                        scaleX = pulseScale
+                        scaleY = pulseScale
+                    }
                     .drawWithCache {
                         val ringBrush = ShaderBrush(albumGlowShader)
                         onDrawBehind {
@@ -412,17 +415,17 @@ private fun MediaPlayerPage(
                             val bass = if (live) beatEnvelope.bass else 0f
                             val energy = if (live) beatEnvelope.energy else 0f
                             val drive = if (live) {
-                                (pulse * 0.48f + bass * 0.34f + energy * 0.18f).coerceIn(0f, 1f)
+                                (pulse * 0.56f + bass * 0.30f + energy * 0.18f).coerceIn(0f, 1f)
                             } else {
-                                val breath = 0.5f + 0.5f * sin(beatEnvelope.moodFlowTime * 1.7f)
-                                0.25f + 0.22f * breath
+                                val breath = 0.5f + 0.5f * sin(beatEnvelope.moodFlowTime * 1.9f)
+                                0.25f + 0.24f * breath
                             }
                             AlbumGlowRingShader.updateUniforms(
                                 shader = albumGlowShader,
                                 widthPx = size.width,
                                 heightPx = size.height,
                                 cornerRadiusPx = artCornerDp.value * density,
-                                strokeWidthPx = (1.55f + drive * 0.75f) * density,
+                                strokeWidthPx = (1.65f + drive * 1.15f) * density,
                                 angleRad = beatEnvelope.albumGlowAngleDeg * (PI.toFloat() / 180f),
                                 drive = drive,
                                 beatPulse = pulse,
@@ -448,11 +451,11 @@ private fun MediaPlayerPage(
                             val innerScale = if (showAlbumGlow) {
                                 val live = isActivePage && beatEnvelope.isAudioLive && media.isPlaying
                                 val innerDrive = if (live) {
-                                    (beatEnvelope.beatPulse * 0.55f + beatEnvelope.bass * 0.35f).coerceIn(0f, 1f)
+                                    (beatEnvelope.beatPulse * 0.58f + beatEnvelope.bass * 0.34f).coerceIn(0f, 1f)
                                 } else {
                                     0.25f
                                 }
-                                (0.975f + innerDrive * 0.025f).coerceIn(0.97f, 1f)
+                                (0.972f + innerDrive * 0.028f).coerceIn(0.968f, 1f)
                             } else {
                                 1f
                             }

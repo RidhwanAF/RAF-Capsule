@@ -2,7 +2,7 @@ package com.raf.capsuleos.domain.coordinator
 
 import com.raf.capsuleos.domain.model.AppShortcutItem
 import com.raf.capsuleos.domain.model.AudioStreamType
-import com.raf.capsuleos.domain.model.BluetoothDeviceCategory
+import com.raf.capsuleos.domain.model.BinancePopularSymbols
 import com.raf.capsuleos.domain.model.BrightnessInfo
 import com.raf.capsuleos.domain.model.CapsuleContent
 import com.raf.capsuleos.domain.model.CapsuleEffect
@@ -89,8 +89,6 @@ class IslandStateCoordinator(
     private var selectedSatelliteSource: SatelliteSource? = null
     private var satelliteSwipeSeq: Int = 0
     private var satelliteJiggleSeq: Int = 0
-    private var activeBluetooth: CapsuleContent.BluetoothDevice? = null
-    private val connectedBluetoothDevices = LinkedHashMap<String, CapsuleContent.BluetoothDevice>()
     private var activeCall: CapsuleContent.CallAlert? = null
     private var autoExpandedCallKey: String? = null
     private var activeBrightness: BrightnessInfo? = null
@@ -179,11 +177,6 @@ class IslandStateCoordinator(
                 prev.notificationAppRules != preferences.notificationAppRules
             ) {
                 pruneMutedNotifications(preferences)
-            }
-            if (prev.enableDrivingMode != preferences.enableDrivingMode ||
-                prev.drivingModeDeviceAddresses != preferences.drivingModeDeviceAddresses
-            ) {
-                recomputeDrivingModeActive()
             }
             if (prev.enableLiveMarketTicker != preferences.enableLiveMarketTicker ||
                 prev.selectedMarketSymbols != preferences.selectedMarketSymbols
@@ -307,7 +300,6 @@ class IslandStateCoordinator(
             CapsuleEvent.CancelSleepTimer -> handleCancelSleepTimer()
             CapsuleEvent.ToggleStopwatch -> handleToggleStopwatch()
             CapsuleEvent.ResetStopwatch -> handleResetStopwatch()
-            is CapsuleEvent.DrivingModeActiveChanged -> _uiState.update { it.copy(isDrivingModeActive = event.isActive) }
         }
     }
 
@@ -510,12 +502,6 @@ class IslandStateCoordinator(
         val prefs = _uiState.value.preferences
         val rule = prefs.effectiveNotificationRule(notification.packageName)
         if (rule == NotificationRuleMode.MUTED) {
-            return
-        }
-        if (_uiState.value.isDrivingModeActive &&
-            prefs.drivingModeMuteNonVipNotifications &&
-            rule != NotificationRuleMode.VIP_AUTO_EXPAND
-        ) {
             return
         }
         val stackId = "notif:${notification.key}"
@@ -797,17 +783,6 @@ class IslandStateCoordinator(
     }
 
     private fun handleBluetoothDeviceUpdated(device: CapsuleContent.BluetoothDevice?) {
-        activeBluetooth = device?.takeIf { it.isConnected }
-        if (device != null) {
-            if (device.isConnected) {
-                connectedBluetoothDevices[device.address] = device
-            } else {
-                connectedBluetoothDevices.remove(device.address)
-            }
-        } else {
-            connectedBluetoothDevices.clear()
-        }
-        recomputeDrivingModeActive()
         if (isHiddenByEnvironment) return
         val prefs = _uiState.value.preferences
         if (!prefs.enableBluetoothAlerts) {
@@ -826,20 +801,6 @@ class IslandStateCoordinator(
                 clearManualOverride()
             }
             removeStackItem(STACK_BLUETOOTH, allowImmediateReplace = true)
-        }
-    }
-
-    private fun recomputeDrivingModeActive() {
-        val prefs = _uiState.value.preferences
-        val nextActive = prefs.enableDrivingMode && connectedBluetoothDevices.values.any { bt ->
-            if (prefs.drivingModeDeviceAddresses.isEmpty()) {
-                bt.category == BluetoothDeviceCategory.CAR
-            } else {
-                bt.address in prefs.drivingModeDeviceAddresses
-            }
-        }
-        if (_uiState.value.isDrivingModeActive != nextActive) {
-            _uiState.update { it.copy(isDrivingModeActive = nextActive) }
         }
     }
 
@@ -2365,7 +2326,7 @@ class IslandStateCoordinator(
             .map { it.trim().uppercase() }
             .filter { it.isNotEmpty() }
             .distinct()
-            .take(5)
+            .take(BinancePopularSymbols.MAX_SELECTED_SYMBOLS)
         val activeSymbol = when {
             symbolOverride != null && symbolOverride in symbols -> symbolOverride
             symbols.isNotEmpty() -> symbols[marketRotatingIndex.mod(symbols.size)]
@@ -2386,7 +2347,7 @@ class IslandStateCoordinator(
             .map { it.trim().uppercase() }
             .filter { it.isNotEmpty() }
             .distinct()
-            .take(5)
+            .take(BinancePopularSymbols.MAX_SELECTED_SYMBOLS)
         if (!prefs.enableLiveMarketTicker || symbols.isEmpty()) {
             marketRotateJob?.cancel()
             marketRotateJob = null

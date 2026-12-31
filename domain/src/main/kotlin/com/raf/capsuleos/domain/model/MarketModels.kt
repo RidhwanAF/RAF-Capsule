@@ -90,7 +90,7 @@ data class MarketCatalogEntry(
  * requiring zero API keys or user accounts.
  */
 object BinancePopularSymbols {
-    const val MAX_SELECTED_SYMBOLS = 5
+    const val MAX_SELECTED_SYMBOLS = 10
     val DEFAULT_SELECTED_SYMBOLS: List<String> = listOf("GC=F", "SI=F", "BTCUSDT", "ETHUSDT")
     private val KNOWN_QUOTES = listOf("USDT", "FDUSD", "USDC", "BTC", "ETH", "BNB")
 

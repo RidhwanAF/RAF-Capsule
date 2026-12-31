@@ -122,6 +122,7 @@ import kotlin.math.abs
 import kotlin.math.min
 import kotlin.math.roundToInt
 import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.seconds
 
 /** Supported quick-test actions triggered from the setup calibration dashboard. */
 enum class CapsuleTestAction {
@@ -219,7 +220,8 @@ class CapsuleOverlayController @Inject constructor(
     private var notifSwipePullFraction = 0f
     private val scrubPresentationState = mutableStateOf<CapsuleScrubPresentation?>(null)
     private var activeScrubSession: ScrubSession? = null
-    private var activeBluetoothAddress: String? = null
+    private var marketIdleDisconnectJob: Job? = null
+    private var marketIdlePaused: Boolean = false
     private var lastAutoUpdateCheckTrigger: Boolean = false
     private var pendingReadyApkPath: String? = null
 
@@ -868,8 +870,7 @@ class CapsuleOverlayController @Inject constructor(
                                 y = 0f,
                             )
                         }
-                        val isAuraMediaPlaying = (auraState.content as? CapsuleContent.Media)?.isPlaying == true ||
-                            auraState.mediaSessions.any { it.isPlaying }
+                        val isAuraMediaPlaying = (auraState.content as? CapsuleContent.Media)?.isPlaying == true
                         val isAuraBatteryThrottled = auraState.isBatterySaverActive &&
                             auraState.preferences.throttleShadersOnBatterySaver
                         Box(modifier = Modifier.fillMaxSize()) {
@@ -1026,6 +1027,9 @@ class CapsuleOverlayController @Inject constructor(
         statusBarIconController.restoreIcons()
         statusBarIconController.setSystemHeadsUpSuppressed(false)
         audioVisualizerRepository.setCaptureSession(shouldAttach = false, isPlaying = false)
+        marketIdleDisconnectJob?.cancel()
+        marketIdleDisconnectJob = null
+        marketIdlePaused = false
         marketTickerRepository.setSubscription(enabled = false, symbols = emptyList())
         runCatching { activeDialog?.dismiss() }
         activeDialog = null
@@ -1041,10 +1045,8 @@ class CapsuleOverlayController @Inject constructor(
     private fun applyEffectiveAudioSyncConfig(
         prefs: com.raf.capsuleos.domain.model.CapsulePreferences = coordinator.uiState.value.preferences,
     ) {
-        val btOverride = activeBluetoothAddress?.let { prefs.perDeviceBluetoothSyncOffsetsMs[it] }
-        val effectiveOffset = btOverride ?: prefs.bluetoothAudioSyncOffsetMs
         audioVisualizerRepository.setAudioSyncConfig(
-            bluetoothDelayMs = effectiveOffset,
+            bluetoothDelayMs = prefs.bluetoothAudioSyncOffsetMs,
             autoBluetoothDelay = true,
         )
     }
@@ -1170,10 +1172,6 @@ class CapsuleOverlayController @Inject constructor(
         }
         scope.launch {
             bluetoothRepository.observeBluetoothEvents().collectLatest { event ->
-                if (event is CapsuleEvent.BluetoothDeviceUpdated) {
-                    activeBluetoothAddress = event.device?.takeIf { it.isConnected }?.address
-                    applyEffectiveAudioSyncConfig()
-                }
                 coordinator.onEvent(event)
             }
         }
@@ -1258,11 +1256,35 @@ class CapsuleOverlayController @Inject constructor(
                     state.preferences.enableLiveMarketTicker &&
                     state.preferences.selectedMarketSymbols.isNotEmpty() &&
                     state.visualState != CapsuleVisualState.HIDDEN_SYSTEM &&
+                    !state.isQsRingOnlyActive &&
+                    !state.isFullscreen &&
                     !isBatterySaverThrottled
-                marketTickerRepository.setSubscription(
-                    enabled = isMarketEligible,
-                    symbols = state.preferences.selectedMarketSymbols,
-                )
+                if (!isMarketEligible) {
+                    marketIdleDisconnectJob?.cancel()
+                    marketIdleDisconnectJob = null
+                    marketIdlePaused = false
+                    marketTickerRepository.setSubscription(enabled = false, symbols = emptyList())
+                } else if (state.content is CapsuleContent.MarketTicker) {
+                    marketIdleDisconnectJob?.cancel()
+                    marketIdleDisconnectJob = null
+                    marketIdlePaused = false
+                    marketTickerRepository.setSubscription(
+                        enabled = true,
+                        symbols = state.preferences.selectedMarketSymbols,
+                    )
+                } else if (!marketIdlePaused) {
+                    marketTickerRepository.setSubscription(
+                        enabled = true,
+                        symbols = state.preferences.selectedMarketSymbols,
+                    )
+                    if (marketIdleDisconnectJob?.isActive != true) {
+                        marketIdleDisconnectJob = scope.launch {
+                            delay(30.seconds)
+                            marketIdlePaused = true
+                            marketTickerRepository.setSubscription(enabled = false, symbols = emptyList())
+                        }
+                    }
+                }
 
                 val activeMedia = state.content as? CapsuleContent.Media
                 val anySessionPlaying = activeMedia?.isPlaying == true || state.mediaSessions.any { it.isPlaying }

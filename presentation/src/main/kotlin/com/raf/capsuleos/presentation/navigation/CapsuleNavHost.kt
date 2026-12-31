@@ -23,7 +23,6 @@ import com.raf.capsuleos.presentation.permissions.PermissionsScreen
 import com.raf.capsuleos.presentation.profeatures.AppShortcutsSettingsScreen
 import com.raf.capsuleos.presentation.profeatures.MarketTickerSettingsScreen
 import com.raf.capsuleos.presentation.profeatures.NotificationRulesScreen
-import com.raf.capsuleos.presentation.profeatures.VisualsAudioDrivingScreen
 import com.raf.capsuleos.presentation.setup.SetupScreen
 import com.raf.capsuleos.presentation.simulation.SimulationScreen
 
@@ -112,11 +111,6 @@ fun CapsuleNavHost(
                                 backStack.add(CapsuleRoute.AppSettings)
                             }
                         },
-                        onOpenVisualsAudioDriving = {
-                            if (backStack.lastOrNull() != CapsuleRoute.VisualsAudioDriving) {
-                                backStack.add(CapsuleRoute.VisualsAudioDriving)
-                            }
-                        },
                         onOpenNotificationRules = {
                             if (backStack.lastOrNull() != CapsuleRoute.NotificationRules) {
                                 backStack.add(CapsuleRoute.NotificationRules)
@@ -182,13 +176,6 @@ fun CapsuleNavHost(
                 }
                 entry<CapsuleRoute.AppSettings> {
                     AppSettingsScreen(
-                        sharedTransitionScope = this@SharedTransitionLayout,
-                        animatedVisibilityScope = LocalNavAnimatedContentScope.current,
-                        onBack = popBack,
-                    )
-                }
-                entry<CapsuleRoute.VisualsAudioDriving> {
-                    VisualsAudioDrivingScreen(
                         sharedTransitionScope = this@SharedTransitionLayout,
                         animatedVisibilityScope = LocalNavAnimatedContentScope.current,
                         onBack = popBack,

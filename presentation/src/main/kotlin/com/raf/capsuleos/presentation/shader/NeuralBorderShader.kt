@@ -74,22 +74,23 @@ object NeuralBorderShader {
             return fract((p3.xx + p3.yz) * p3.zy);
         }
 
-        float dotNeuronLayer(float2 dpCoord, float cellDp, float coreRadiusDp, float timeSec, float speed) {
-            float2 g = dpCoord / cellDp;
+        float dotNeuronLayer(float2 dpCoord, float cellDp, float coreRadiusDp, float timeSec, float speed, float2 driftVel) {
+            float2 advected = dpCoord + driftVel * timeSec;
+            float2 g = advected / cellDp;
             float2 cellId = floor(g);
             float2 localDp = (fract(g) - 0.5) * cellDp;
             float2 rnd = hash22(cellId);
-            float active = step(0.24, rnd.x);
+            float active = step(0.20, rnd.x);
             if (active < 0.5) return 0.0;
-            float driftPhase = rnd.y * 6.2831853 + timeSec * speed;
-            float2 jitterDp = ((rnd - 0.5) * 0.36 + float2(cos(driftPhase), sin(driftPhase * 0.83)) * 0.05) * cellDp;
+            float driftPhase = rnd.y * 6.2831853 + timeSec * (speed + rnd.x * 1.4);
+            float2 jitterDp = ((rnd - 0.5) * 0.24 + float2(cos(driftPhase), sin(driftPhase * 0.87)) * 0.18) * cellDp;
             float d = length(localDp - jitterDp);
-            float edgeFade = 1.0 - smoothstep(cellDp * 0.18, cellDp * 0.27, d);
-            float core = 1.0 - smoothstep(coreRadiusDp * 0.35, coreRadiusDp * 1.15, d);
-            float halo = exp(-(d * d) / max(coreRadiusDp * coreRadiusDp * 2.2, 0.1)) * 0.42;
-            float twinkleWave = 0.5 + 0.5 * sin(timeSec * (1.45 + rnd.x * 1.1) + rnd.y * 6.2831853);
-            float twinkle = 0.32 + 0.68 * (twinkleWave * twinkleWave);
-            return (core * 0.85 + halo) * edgeFade * twinkle;
+            float edgeFade = 1.0 - smoothstep(cellDp * 0.22, cellDp * 0.34, d);
+            float core = 1.0 - smoothstep(coreRadiusDp * 0.35, coreRadiusDp * 1.25, d);
+            float halo = exp(-(d * d) / max(coreRadiusDp * coreRadiusDp * 2.4, 0.1)) * 0.48;
+            float twinkleWave = 0.5 + 0.5 * sin(timeSec * (4.5 + rnd.x * 3.0) + rnd.y * 6.2831853);
+            float twinkle = 0.42 + 0.58 * (twinkleWave * twinkleWave);
+            return (core * 0.90 + halo) * edgeFade * twinkle;
         }
 
         float ignDither(float2 fragCoord) {
@@ -101,8 +102,8 @@ object NeuralBorderShader {
             float t1 = 0.5 + 0.5 * sin(phase);
             float t2 = 0.5 + 0.5 * cos(phase * 1.45 + 1.3);
             float3 blend = mix(colA, colB, t1);
-            float3 hdrCrest = mix(blend, float3(0.97, 0.99, 1.0), 0.30 * shimmer);
-            return mix(blend * (0.88 + 0.20 * t2), hdrCrest, 0.26 + 0.30 * shimmer);
+            float3 hdrCrest = mix(blend, float3(0.97, 0.99, 1.0), 0.32 * shimmer);
+            return mix(blend * (0.86 + 0.22 * t2), hdrCrest, 0.26 + 0.32 * shimmer);
         }
 
         half4 main(float2 fragCoord) {
@@ -133,30 +134,30 @@ object NeuralBorderShader {
                 ? 1.0
                 : (1.0 - smoothstep(max(uRingProgress - 0.014, 0.0), max(uRingProgress + 0.014, 0.015), topAngle01));
             float ringStroke = exp(-abs(distDp) * 2.1);
-            float ringFlowWave = 0.5 + 0.5 * sin(angle * 2.0 - uTime * 1.9 + 0.35 * cos(angle * 3.0 + uTime * 0.95));
-            float glowHalo = exp(-abs(distDp) * 0.62) * (0.38 + 0.38 * ringFlowWave + 0.22 * uBeatPulse) * uRingGlow;
+            float ringFlowWave = 0.5 + 0.5 * sin(angle * 2.0 - uTime * 2.4 + 0.35 * cos(angle * 3.0 + uTime * 1.25));
+            float glowHalo = exp(-abs(distDp) * 0.62) * (0.36 + 0.40 * ringFlowWave + 0.32 * uBeatPulse) * uRingGlow;
             float arcWeight = 0.24 + 0.76 * arcMask;
-            float ringLum = clamp(ringStroke * arcWeight * (1.0 + 0.28 * uRingGlow * ringFlowWave + 0.16 * uBeatPulse) + glowHalo, 0.0, 1.0);
+            float ringLum = clamp(ringStroke * arcWeight * (1.0 + 0.30 * uRingGlow * ringFlowWave + 0.24 * uBeatPulse) + glowHalo, 0.0, 1.0);
             float3 flowingRingAccent = mix(colA, colB, ringFlowWave);
-            float3 ringBloomRgb = mix(flowingRingAccent, float3(1.0), (0.20 * ringFlowWave + 0.14 * uBeatPulse) * uRingGlow);
+            float3 ringBloomRgb = mix(flowingRingAccent, float3(1.0), (0.22 * ringFlowWave + 0.18 * uBeatPulse) * uRingGlow);
             float3 ringRgb = mix(colA, ringBloomRgb, clamp(uRingGlow * 0.90 + glowHalo * 0.95, 0.0, 1.0));
 
             // State 2: Calm compact border aura only
-            float compactMix = 0.5 + 0.5 * sin(angle * 2.0 + uTime * 0.48);
+            float compactMix = 0.5 + 0.5 * sin(angle * 2.0 + uTime * 0.95);
             float3 compactRgb = mix(colA, colB, compactMix);
-            float state2Border = exp(-abs(distDp) * 2.0) * 0.54;
+            float state2Border = exp(-abs(distDp) * 2.0) * 0.56;
 
             // State 3 & Media Pill: Smooth 2D simplex-warped Gemini perimeter ribbon + reveal sweep
-            float borderCrest = exp(-abs(distDp) * (0.48 - 0.05 * uBeatPulse));
-            float2 nCoord = dpCoord * 0.0085;
-            float causticA = 0.5 + 0.5 * snoise(nCoord + float2(uTime * 0.24, -uTime * 0.18));
-            float causticB = 0.5 + 0.5 * snoise(nCoord * 1.75 - float2(uTime * 0.28, uTime * 0.16) + float2(causticA * 0.85, -causticA * 0.55));
+            float borderCrest = exp(-abs(distDp) * (0.48 - 0.08 * uBeatPulse));
+            float2 nCoord = dpCoord * 0.0095;
+            float causticA = 0.5 + 0.5 * snoise(nCoord + float2(uTime * 0.95, -uTime * 0.72));
+            float causticB = 0.5 + 0.5 * snoise(nCoord * 1.75 - float2(uTime * 1.15, -uTime * 0.68) + float2(causticA * 0.85, -causticA * 0.55));
             float fluidWarp = causticA * 0.58 + causticB * 0.42;
 
-            float waveReachDp = 11.0 + 7.5 * fluidWarp + 3.8 * uBeatPulse + 2.2 * sin(uBeatRipple * 3.1415926);
+            float waveReachDp = 10.0 + 7.5 * fluidWarp + 11.0 * uBeatPulse + 6.5 * sin(uBeatRipple * 3.14159265);
             float inwardRatio = inwardDp / max(waveReachDp, 1.0);
-            float inwardDecay = exp(-pow(inwardRatio, 1.48) * 1.85) * (1.0 - smoothstep(6.0, 28.0, inwardDp));
-            float travelSurge = 0.44 + 0.56 * (0.5 + 0.5 * sin(angle - uTime * 1.25 + fluidWarp * 2.6));
+            float inwardDecay = exp(-pow(inwardRatio, 1.45) * 1.75) * (1.0 - smoothstep(8.0, 40.0, inwardDp));
+            float travelSurge = 0.40 + 0.60 * (0.5 + 0.5 * sin(angle - uTime * 2.65 + fluidWarp * 2.6));
             float innerMask = 1.0 - smoothstep(-0.6, 1.4, dist);
 
             // Optical entry sweep from top edge downward while expanding into State 3 (strict lo < hi)
@@ -169,31 +170,31 @@ object NeuralBorderShader {
                 ? 0.0
                 : exp(-pow((revealY - sweepFront * 0.80) / 0.16, 2.0)) * (1.0 - uRevealProgress);
 
-            float waveBody = (innerMask * inwardDecay * 0.72 + borderCrest * (0.36 + 0.12 * uBeatPulse) + sweepCrest * 0.40 * borderCrest)
+            float waveBody = (innerMask * inwardDecay * 0.78 + borderCrest * (0.38 + 0.24 * uBeatPulse) + sweepCrest * 0.44 * borderCrest)
                 * travelSurge * revealMask;
             float3 geminiGrad = sampleFluidGeminiColor(
-                angle - uTime * 0.92 + fluidWarp * 2.0,
+                angle - uTime * 2.35 + 0.45 * sin(angle * 2.0 + uTime * 1.45) + fluidWarp * 2.0,
                 colA,
                 colB,
-                clamp(causticB * 0.72 + uBeatPulse * 0.28 + sweepCrest * 0.55, 0.0, 1.0)
+                clamp(causticB * 0.72 + uBeatPulse * 0.36 + sweepCrest * 0.55, 0.0, 1.0)
             );
 
             float3 activeCapsuleRgb = mix(compactRgb, geminiGrad, uNeuralMode);
             float capsuleLum = mix(state2Border, waveBody, uNeuralMode) * uIntensity;
 
-            // Dual-layer analytical circular stardust dot neurons in dp coordinates
+            // Dual-layer advected analytical circular stardust dot neurons in dp coordinates
             float dotLum = 0.0;
-            float crestBand = smoothstep(0.10, 0.46, waveBody) * innerMask;
+            float crestBand = smoothstep(0.08, 0.42, waveBody) * innerMask;
             if (uDotIntensity > 0.004 && uNeuralMode > 0.05 && crestBand > 0.01) {
                 float2 rotCoord = float2(
                     dpCoord.x * 0.84 - dpCoord.y * 0.54,
                     dpCoord.x * 0.54 + dpCoord.y * 0.84
                 ) + float2(17.3, 9.1);
-                float dotsA = dotNeuronLayer(dpCoord, 8.5, 0.82, uTime, 0.65);
-                float dotsB = dotNeuronLayer(rotCoord, 11.5, 0.64, uTime + 3.7, 0.48);
-                float combinedDots = clamp(dotsA * 0.78 + dotsB * 0.62, 0.0, 1.0);
-                dotLum = combinedDots * crestBand * (0.78 + 0.22 * uBeatPulse + 0.28 * sweepCrest)
-                    * uDotIntensity * uNeuralMode * 0.86 * revealMask;
+                float dotsA = dotNeuronLayer(dpCoord, 8.6, 0.86, uTime, 2.6, float2(18.0, -12.0));
+                float dotsB = dotNeuronLayer(rotCoord, 11.8, 0.68, uTime + 3.7, 2.1, float2(-12.0, 15.0));
+                float combinedDots = clamp(dotsA * 0.82 + dotsB * 0.66, 0.0, 1.0);
+                dotLum = combinedDots * crestBand * (0.76 + 0.32 * uBeatPulse + 0.30 * sweepCrest)
+                    * uDotIntensity * uNeuralMode * 0.90 * revealMask;
             }
 
             float3 dotRgb = mix(activeCapsuleRgb, float3(0.97, 0.99, 1.0), 0.74);

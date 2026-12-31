@@ -170,7 +170,7 @@ internal fun computeSidePillGeometry(
         effectiveAnchor == CameraAnchorPosition.CENTER -> cutout.holeWidthDp + 8f
         else -> circleDiameterDp
     }
-    val rawIconWing = if (effectiveAnchor == CameraAnchorPosition.CENTER) PILL_SLOT_DP else CORNER_ICON_WING_DP
+    val rawIconWing = estimateWrappedLeftWingDp(content, effectiveAnchor)
     val maxTotal = (cutout.screenWidthDp - 24f).coerceAtLeast(160f)
     val availableWings = (maxTotal - cutoutGap).coerceAtLeast(PILL_SLOT_DP * 1.5f)
     val scale = (availableWings / (rawIconWing + estimatedRightDp)).coerceAtMost(1f)
@@ -184,6 +184,17 @@ internal fun computeSidePillGeometry(
         circleDiameterDp = circleDiameterDp,
         isWideRight = scaledInfo > PILL_SLOT_DP + 6f,
     )
+}
+
+private fun estimateWrappedLeftWingDp(
+    content: CapsuleContent,
+    anchorPosition: CameraAnchorPosition,
+): Float {
+    val defaultWing = if (anchorPosition == CameraAnchorPosition.CENTER) PILL_SLOT_DP else CORNER_ICON_WING_DP
+    if (content !is CapsuleContent.MarketTicker) return defaultWing
+    val shortLabel = BinancePopularSymbols.displayShortLabel(content.activeSymbol).take(6)
+    val horizontalPaddingDp = if (anchorPosition == CameraAnchorPosition.CENTER) 20f else 8f
+    return (16f + shortLabel.length * 6.8f + horizontalPaddingDp).coerceIn(54f, 86f)
 }
 
 private fun estimateWrappedRightWingDp(content: CapsuleContent): Float {
@@ -234,11 +245,10 @@ private fun estimateWrappedRightWingDp(content: CapsuleContent): Float {
             len * charWidthDp + paddingHorizontalDp
         }
         is CapsuleContent.MarketTicker -> {
-            val priceLen = content.snapshots[content.activeSymbol]
-                ?.let { MarketPriceFormatter.formatCompactPrice(it.lastPrice).length }
-                ?: 6
-            val baseLen = BinancePopularSymbols.displayShortLabel(content.activeSymbol).length
-            (baseLen + 1 + priceLen).coerceIn(6, 14) * charWidthDp + paddingHorizontalDp
+            val priceText = content.snapshots[content.activeSymbol]
+                ?.let { MarketPriceFormatter.formatCompactPrice(it.lastPrice) }
+                ?: "—"
+            return (priceText.length * 7.2f + 22f).coerceIn(44f, 82f)
         }
         is CapsuleContent.AppShortcuts -> {
             val len = "Apps (${content.apps.size})".length
@@ -777,6 +787,7 @@ private fun PrimaryLeftIcon(
                         fontSize = 10.sp,
                         fontWeight = FontWeight.Bold,
                         maxLines = 1,
+                        softWrap = false,
                     )
                 }
             }
@@ -1021,6 +1032,7 @@ private fun MarqueeValueText(
         fontWeight = fontWeight,
         textAlign = TextAlign.Center,
         maxLines = 1,
+        softWrap = false,
         overflow = TextOverflow.Clip,
         modifier = applied,
     )

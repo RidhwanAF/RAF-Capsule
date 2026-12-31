@@ -52,15 +52,11 @@ sealed interface CapsuleRoute : NavKey {
     @Serializable
     data object AppSettings : CapsuleRoute
 
-    /** Dedicated Glow Style Presets, Beat Sensitivity, Per-BT Audio Sync, Tap-Sync Calibrator, and Driving Mode screen. */
-    @Serializable
-    data object VisualsAudioDriving : CapsuleRoute
-
     /** Dedicated Per-App Notification Auto-Expand, Compact-Only, and Mute rules screen. */
     @Serializable
     data object NotificationRules : CapsuleRoute
 
-    /** Dedicated Live Binance Market Ticker configuration screen (default OFF, max 5 symbols). */
+    /** Dedicated Live Binance Market Ticker configuration screen (default OFF, max 10 symbols). */
     @Serializable
     data object MarketTickerSettings : CapsuleRoute
 

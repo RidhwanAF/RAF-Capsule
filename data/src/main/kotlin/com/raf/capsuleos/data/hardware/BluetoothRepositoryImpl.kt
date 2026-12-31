@@ -147,24 +147,6 @@ class BluetoothRepositoryImpl @Inject constructor(
         return toDomainDevice(chosen, batteryOverride = lastBatteryByAddress[chosen.address], isConnected = true)
     }
 
-    override fun pairedDevices(): List<CapsuleContent.BluetoothDevice> {
-        if (!hasBluetoothPermission()) return emptyList()
-        val adapter = bluetoothManager?.adapter ?: return emptyList()
-        return try {
-            adapter.bondedDevices.orEmpty()
-                .map { device ->
-                    toDomainDevice(
-                        device = device,
-                        batteryOverride = lastBatteryByAddress[device.address],
-                        isConnected = isDeviceAclConnected(device),
-                    )
-                }
-                .sortedWith(compareByDescending<CapsuleContent.BluetoothDevice> { it.isConnected }.thenBy { it.name.lowercase() })
-        } catch (_: SecurityException) {
-            emptyList()
-        }
-    }
-
     private fun toDomainDevice(
         device: BluetoothDevice,
         batteryOverride: Int?,

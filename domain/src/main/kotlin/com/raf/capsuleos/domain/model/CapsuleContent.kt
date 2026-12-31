@@ -441,7 +441,7 @@ sealed interface CapsuleContent {
     /**
      * Live spot price ticker and interactive chart backed by free public Binance streams.
      *
-     * @property symbols Ordered user-selected symbols (max 5).
+     * @property symbols Ordered user-selected symbols (max 10).
      * @property activeSymbol Currently displayed symbol in State 2 rotation or State 3 chart.
      * @property snapshots Latest ticker snapshots keyed by uppercase symbol.
      * @property activeKlines Recent 1-minute kline points for [activeSymbol].

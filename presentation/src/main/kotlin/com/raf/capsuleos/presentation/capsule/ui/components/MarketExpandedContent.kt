@@ -3,10 +3,10 @@ package com.raf.capsuleos.presentation.capsule.ui.components
 import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -15,13 +15,16 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -46,7 +49,7 @@ private val MARKET_LOSS_COLOR = Color(0xFFFB7185)
 
 /**
  * State 3 expanded Live Market Ticker card featuring:
- * - Top symbol chip bar (up to 5 selected pairs, initialized with the rotating pill symbol).
+ * - Edge-to-edge scrollable top symbol chip bar (up to 10 selected pairs, initialized with the rotating pill symbol).
  * - Header price readout switching dynamically between Live, 1-finger scrub, and 2-finger ruler delta.
  * - Smoothly animated [MarketInteractiveChart] with gesture protection and haptic feedback.
  */
@@ -60,6 +63,17 @@ fun MarketExpandedContent(
     val haptics = LocalHapticFeedback.current
     var inspection by remember(market.activeSymbol) {
         mutableStateOf<MarketChartInspection>(MarketChartInspection.None)
+    }
+
+    val displayedSymbols = remember(market.symbols) {
+        market.symbols.take(BinancePopularSymbols.MAX_SELECTED_SYMBOLS)
+    }
+    val chipListState = rememberLazyListState()
+    LaunchedEffect(market.activeSymbol, displayedSymbols) {
+        val activeIndex = displayedSymbols.indexOf(market.activeSymbol)
+        if (activeIndex >= 0) {
+            chipListState.animateScrollToItem(activeIndex)
+        }
     }
 
     val activeSnapshot = market.snapshots[market.activeSymbol]
@@ -82,17 +96,17 @@ fun MarketExpandedContent(
         verticalArrangement = Arrangement.spacedBy(8.dp),
         modifier = modifier
             .fillMaxSize()
-            .padding(horizontal = 16.dp, vertical = 12.dp),
+            .padding(vertical = 12.dp),
     ) {
-        // Top symbol chip list (up to 5 selected symbols)
-        Row(
+        // Edge-to-edge scrollable symbol chip list (up to 10 selected symbols)
+        LazyRow(
+            state = chipListState,
+            contentPadding = PaddingValues(horizontal = 16.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier
-                .fillMaxWidth()
-                .horizontalScroll(rememberScrollState()),
+            modifier = Modifier.fillMaxWidth(),
         ) {
-            market.symbols.take(BinancePopularSymbols.MAX_SELECTED_SYMBOLS).forEach { sym ->
+            items(displayedSymbols, key = { it }) { sym ->
                 val snap = market.snapshots[sym]
                 val chipLabel = BinancePopularSymbols.displayShortLabel(sym)
                 val selected = sym == market.activeSymbol
@@ -149,7 +163,9 @@ fun MarketExpandedContent(
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween,
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp),
         ) {
             Column(
                 verticalArrangement = Arrangement.spacedBy(1.dp),
@@ -286,7 +302,8 @@ fun MarketExpandedContent(
             onUserInteraction = onUserInteraction,
             modifier = Modifier
                 .fillMaxWidth()
-                .weight(1f),
+                .weight(1f)
+                .padding(horizontal = 16.dp),
         )
 
         // Subtle gesture hint footer
@@ -296,7 +313,9 @@ fun MarketExpandedContent(
             color = Color.White.copy(alpha = 0.48f),
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.align(Alignment.CenterHorizontally),
+            modifier = Modifier
+                .align(Alignment.CenterHorizontally)
+                .padding(horizontal = 16.dp),
         )
     }
 }
