@@ -98,6 +98,8 @@ fun State3ExpandedCard(
     onOpenCalendar: () -> Unit = {},
     onSelectMarketSymbol: (String) -> Unit = {},
     onLaunchAppShortcut: (String) -> Unit = {},
+    onOpenAppShortcuts: () -> Unit = {},
+    onOpenVolumeMixer: () -> Unit = {},
     sleepTimer: com.raf.capsuleos.domain.model.SleepTimerState = com.raf.capsuleos.domain.model.SleepTimerState(),
     stopwatch: com.raf.capsuleos.domain.model.StopwatchState = com.raf.capsuleos.domain.model.StopwatchState(),
     isDrivingModeActive: Boolean = false,
@@ -200,6 +202,10 @@ fun State3ExpandedCard(
                     onSkipNext = onSkipNext,
                     onSkipPrevious = onSkipPrevious,
                     onSeekTo = onSeekTo,
+                    isDrivingModeActive = isDrivingModeActive,
+                    sleepTimer = sleepTimer,
+                    onStartSleepTimer = onStartSleepTimer,
+                    onCancelSleepTimer = onCancelSleepTimer,
                 )
                 is CapsuleContent.NotificationAlert -> NotificationExpandedContent(
                     notification = active,
@@ -307,12 +313,8 @@ fun State3ExpandedCard(
                     onLockScreen = onLockScreen,
                     onOpenNotificationShade = onOpenNotificationShade,
                     onOpenClock = onOpenClock,
-                    sleepTimer = sleepTimer,
-                    stopwatch = stopwatch,
-                    onStartSleepTimer = onStartSleepTimer,
-                    onCancelSleepTimer = onCancelSleepTimer,
-                    onToggleStopwatch = onToggleStopwatch,
-                    onResetStopwatch = onResetStopwatch,
+                    onOpenAppShortcuts = onOpenAppShortcuts,
+                    onOpenVolumeMixer = onOpenVolumeMixer,
                 )
                 is CapsuleContent.MarketTicker -> MarketExpandedContent(
                     market = active,

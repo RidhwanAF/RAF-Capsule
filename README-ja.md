@@ -16,7 +16,7 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/Version-v1.6.0-1976D2" alt="Version v1.6.0" />
+  <img src="https://img.shields.io/badge/Version-v1.7.0-1976D2" alt="Version v1.7.0" />
   <img src="https://img.shields.io/badge/Min%20SDK-33%20(Android%2013)-3DDC84?logo=android&logoColor=white" alt="Min SDK 33" />
   <img src="https://img.shields.io/badge/Target%20SDK-37%20(Android%2017)-0078D7?logo=android&logoColor=white" alt="Target SDK 37" />
   <img src="https://img.shields.io/badge/Languages-14%20言語-9C27B0" alt="14 Languages" />
@@ -77,14 +77,15 @@
 - **独立ステータスバブル**: ライト、テザリング、ライブアクティビティ、機内モード、サイレント、バッテリーセーバー、VPN、マナー/バイブ、データセーバーの9種に対応。
 - **スムーズなAGSLシェーダー＆オーディオ同期（v1.6.0）**: Android純正 `Visualizer` (`audioSessionId = 0`)、32bit `MEASUREMENT_MODE_PEAK_RMS`、純粋なKotlin 3バンドFFT、2Dシンプレックスノイズ、解析的`dp`空間ドットニューロン、リニアカラー合成、IGNディザリングを採用。**4種のグロープリセット**（*Gemini Stardust* / *Aurora Mist* / *Minimal Rim* / *Classic Dots*）とビート感度（`0.5x–1.5x`）に対応。
 - **Bluetooth機器別プロファイル＆スマートドライブモード**: ペアリング済み機器ごとの音声オフセット設定、**120 BPM タップ同期キャリブレーター**、車載Bluetooth接続時の**ドライブモード**（大型メディアボタン、アンビエントグロー維持、VIP以外の通知ミュート）。
-- **Now Brief ユーティリティ＆通知ルール**: **スリープタイマー**（`15 / 30 / 60分`）、**ライブミニストップウォッチ**、アプリ別通知ルール（標準・VIP自動展開・コンパクト・ミュート）、Android SAF 経由の **JSON バックアップ・復元**（ストレージ権限不要）。
-- **Binance ライブ相場ティッカー（既定オフ）**: キー不要の公開WebSocket使用（最大5銘柄、4.5秒ローテーション、チップ切替、滑らかなベジェチャート＋**1本指長押しクロスヘア**＆**2本指 Δ ルーラー**）。無効時は一切接続しません。
-- **スワイプ式アプリショートカット**: カメラピルをスライドして表示し、展開すると最大 **2行・10アプリ** のクイック起動グリッドを表示。
+- **メディア＆Now Brief改善 (v1.7.0)**: 大きくなった **`38 dp` シークバー**、ライブ残り時間表示付き**スリープタイマー**（`オフ → 15分 → 30分 → 60分 → オフ`）、Now Brief音量スライダー上の**アプリショートカット**ボタン＆**フル音量ミキサー**展開ボタン、アプリ別通知ルール、Android SAF **JSONバックアップ・復元**。
+- **マルチアセット・ライブ相場ティッカー（既定オフ）**: カテゴリタブ（`すべて` / `貴金属` / `暗号資産` / `米国株` / `指数・為替`）、既定リストに**金 (`GC=F`)・銀 (`SI=F`)**を収録、追加前のライブ検証で無効銘柄を防止。Binance公開WS＋Yahoo Finance 15秒更新、滑らかなベジェチャート（**1本指クロスヘア＆2本指 Δ ルーラー**）。
+- **共有要素遷移・3D触覚・`?`ヘルプ (v1.7.0)**: Pro機能4画面に `sharedBounds` 遷移を導入。全ボタン/スイッチに3D押し込み効果と `LocalHapticFeedback`、全12メニューのTopAppBarに **`?` ヘルプガイド**を搭載。
+- **スワイプ式アプリショートカット**: カメラピルをスライド（またはNow Briefボタンをタップ）して最大 **2行・10アプリ** のクイック起動グリッドを表示。
 - **アプリ内自動アップデート（GitHub Releases）**: オーバーレイサービス内でダウンロードし、アプリを閉じても **Live Activity プログレスバー** で継続。HTTPS許可リスト、ダウングレード防止、**SHA-256検証**、**APK署名証明書ピンニング** に対応し、限定 `FileProvider` 経由でインストールします。
 - **メディアプレーヤー＆新音量ミキサー**: マルチセッション切替、LRC同期歌詞、オーディオ出力切替、ワンタップミュート＆パーセント表示付きフロスト音量ミキサー。
 - **フルスクリーン権限ハブ＋Shizuku＋Xiaomi HyperOS対応**: PC不要の **Shizuku** ワンタップ権限付与、ADB手順コピー、Xiaomi/Redmi/POCO端末専用のクラッシュ保護とバックグラウンド許可ショートカット。
 
-**主要スタック (v1.6.0)**: Gradle `9.9.4` • AGP `9.5.3` • Kotlin `2.4.21` • KSP `2.3.16` • Compose BOM `2026.12.00` • Material 3 `1.5.0` • Hilt `2.61` • Navigation 3 `1.2.2` • OkHttp `5.5.1` • `kotlinx-serialization-json:1.13.0`
+**主要スタック (v1.7.0)**: Gradle `9.9.4` • AGP `9.5.3` • Kotlin `2.4.21` • KSP `2.3.16` • Compose BOM `2026.12.00` • Material 3 `1.5.0` • Hilt `2.61` • Navigation 3 `1.2.2` • OkHttp `5.5.1` • `kotlinx-serialization-json:1.13.0`
 
 ---
 

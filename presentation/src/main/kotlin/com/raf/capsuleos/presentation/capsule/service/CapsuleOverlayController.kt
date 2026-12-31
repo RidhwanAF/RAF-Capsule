@@ -765,6 +765,12 @@ class CapsuleOverlayController @Inject constructor(
                             notificationRepository.openNotificationOrApp(null, pkg)
                             coordinator.onEvent(CapsuleEvent.CollapseCapsule)
                         },
+                        onOpenAppShortcuts = {
+                            coordinator.onEvent(CapsuleEvent.ExpandAppShortcuts)
+                        },
+                        onOpenVolumeMixer = {
+                            coordinator.onEvent(CapsuleEvent.ExpandVolumeMixer)
+                        },
                         onStartSleepTimer = { mins ->
                             coordinator.onEvent(CapsuleEvent.StartSleepTimer(mins))
                         },

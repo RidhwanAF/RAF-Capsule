@@ -16,7 +16,7 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/Version-v1.6.0-1976D2" alt="Version v1.6.0" />
+  <img src="https://img.shields.io/badge/Version-v1.7.0-1976D2" alt="Version v1.7.0" />
   <img src="https://img.shields.io/badge/Min%20SDK-33%20(Android%2013)-3DDC84?logo=android&logoColor=white" alt="Min SDK 33" />
   <img src="https://img.shields.io/badge/Target%20SDK-37%20(Android%2017)-0078D7?logo=android&logoColor=white" alt="Target SDK 37" />
   <img src="https://img.shields.io/badge/UI-Jetpack%20Compose%20M3%20Expressive-4285F4?logo=jetpackcompose&logoColor=white" alt="Jetpack Compose" />
@@ -151,9 +151,17 @@
 - **Quick Hub Utilities**: Built-in **Media Sleep Timer** (`15 / 30 / 60 min` auto-pause) and **Live Mini Stopwatch** with chronometer satellite support.
 - **Per-App Notification Rules**: Customize expansion behavior per app (`Default`, `VIP Auto-Expand`, `Compact Only`, `Muted`).
 - **JSON Settings Backup & Restore**: Export or restore all capsule preferences as a portable JSON file via Android Storage Access Framework (SAF) — zero storage permissions.
-- **Live Market Price Ticker (Default OFF)**: Uses Binance public keyless WebSocket streams (`wss://data-stream.binance.vision`) — never connects when disabled or empty. Select up to **5 symbols** with `4.5 s` pill auto-rotation, top chip switcher inside State 3, smooth animated cubic Bézier chart, **1-finger tap-and-hold scrub crosshair**, and **2-finger ruler (`Δ Price`, `Δ %`, `Δ Time`)** with haptics.
-- **Swipeable App Shortcuts Card**: Slide horizontally on the camera pill to surface your **App Shortcuts** card; expand for up to **10 apps in at most 2 rows** configured from a dedicated customization screen.
+- **Live Market Price Ticker (Default OFF)**: Public keyless feeds across **Metals** (`GC=F` Gold, `SI=F` Silver defaults), **Crypto** (Binance WebSocket `wss://data-stream.binance.vision`), **US Stocks**, and **Indices & FX** (Yahoo Finance 15 s polling) — never connects when disabled or empty. Filter by category tabs, verify custom symbols live before adding, select up to **5 symbols** with `4.5 s` pill auto-rotation, top chip switcher inside State 3, smooth animated cubic Bézier chart, **1-finger tap-and-hold scrub crosshair**, and **2-finger ruler (`Δ Price`, `Δ %`, `Δ Time`)** with haptics.
+- **Swipeable App Shortcuts Card**: Slide horizontally on the camera pill (or tap the **App Shortcuts** button in Now Brief) to open up to **10 apps in at most 2 rows** configured from a dedicated customization screen.
 - **Safe In-App Auto-Updater (GitHub Releases)**: Zero-server updater driven by `update-manifest.json` on GitHub Releases. Downloads continue inside the singleton/overlay service with a **Live Activity progress bar** even after closing the app. Protected by HTTPS host allowlisting, anti-downgrade `versionCode` + `minSdk` checks, streaming **SHA-256 checksum**, and **APK signing certificate SHA-256 pinning** before handing off to Android's package installer via scoped `FileProvider`.
+
+### UX Polish, Shared Transitions, Multi-Asset Markets & Menu Help (v1.7.0)
+- **Pro Feature Shared-Element Transitions**: All 4 Pro Feature screens (*Visuals, Audio & Driving*, *Notification Rules*, *Live Market Ticker*, *App Shortcuts*) now smoothly morph from their Setup Hub cards via `SharedTransitionLayout` / `sharedBounds`.
+- **Media Player Seekbar & Working Sleep Timer**: Enlarged `38 dp` wavy & capsule seekbars with crisp thumb growth, plus a working **moon sleep timer** cycling **`Off → 15m → 30m → 60m → Off`** with live countdown minutes and brief `Off` confirmation in both Portrait and Landscape.
+- **Streamlined Now Brief**: Removed stopwatch & sleep buttons, added a dedicated **App Shortcuts** launcher button above the volume slider, and added a direct **Volume Mixer** expand trigger (matching volume-key tap-to-expand).
+- **Live Market Categories & Validation**: Added category filter tabs (`All`, `Metals`, `Crypto`, `US Stocks`, `Indices & FX`), pre-populated **Gold (`GC=F`)** and **Silver (`SI=F`)** defaults (while staying **OFF** by default), and added live symbol verification that rejects unavailable tickers with an on-screen explanation instead of blank rows.
+- **Tactile 3D UI & Compose Haptics**: Upgraded switches (`ToggleOn` / `ToggleOff`) and buttons/surfaces (`VirtualKey` on press / `GestureEnd` on release) with subtle 3D depression, spring-back bounce, and specular edge highlights.
+- **Contextual `"?"` Help Guides**: Every screen menu (`12` menus across `9` screens) now includes a TopAppBar `"?"` button opening a concise visual guide.
 
 ---
 

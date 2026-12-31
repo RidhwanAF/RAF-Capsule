@@ -50,6 +50,7 @@ import kotlin.time.Duration.Companion.minutes
  * @property scope Coroutine scope tied to the accessibility overlay service lifecycle.
  * @property nowBriefProvider Supplies live system snapshot data when expanding Now Brief.
  * @property clockMillis Monotonic or test-injectable millisecond clock for deterministic timers.
+ * @property wallClockMillis Wall-clock epoch millisecond supplier for UI countdown timestamps.
  */
 class IslandStateCoordinator(
     private val scope: CoroutineScope,
@@ -64,6 +65,7 @@ class IslandStateCoordinator(
         )
     },
     private val clockMillis: () -> Long = { System.currentTimeMillis() },
+    private val wallClockMillis: () -> Long = { System.currentTimeMillis() },
 ) {
     private val _uiState = MutableStateFlow(CapsuleUiState())
 
@@ -101,6 +103,7 @@ class IslandStateCoordinator(
     private var marketKlinesBySymbol = LinkedHashMap<String, List<MarketKlinePoint>>()
     private var marketKlinesLoading: Boolean = false
     private var configuredAppShortcuts: List<AppShortcutItem> = emptyList()
+    private var latestVolumeSnapshot: CapsuleContent.Volume? = null
     private var batteryPercent: Int = 85
     private var isCharging: Boolean = false
     private var isLandscape: Boolean = false
@@ -284,6 +287,8 @@ class IslandStateCoordinator(
             CapsuleEvent.LongHoldCapsule -> handleLongHoldGesture()
             CapsuleEvent.ExpandToFull -> handleExpandToFull()
             CapsuleEvent.ExpandNowBrief -> handleExpandNowBrief()
+            CapsuleEvent.ExpandAppShortcuts -> handleExpandAppShortcuts()
+            CapsuleEvent.ExpandVolumeMixer -> handleExpandVolumeMixer()
             CapsuleEvent.UserInteractedInCard -> handleCardInteraction()
             is CapsuleEvent.ReplyFocusChanged -> handleReplyFocusChanged(event.isReplying)
             is CapsuleEvent.MediaLyricsExpandedChanged -> handleMediaLyricsExpandedChanged(event.isLyricsVisible)
@@ -954,6 +959,7 @@ class IslandStateCoordinator(
     }
 
     private fun handleVolumeChanged(volume: CapsuleContent.Volume) {
+        latestVolumeSnapshot = volume
         if (isHiddenByEnvironment) return
 
         val currentState = _uiState.value
@@ -1224,6 +1230,26 @@ class IslandStateCoordinator(
             entry.stackId == STACK_CHARGING_PEEK || entry.stackId == STACK_BATTERY_PEEK
         }
         enterState3Expanded(buildNowBrief())
+    }
+
+    private fun handleExpandAppShortcuts() {
+        if (isHiddenByEnvironment || isRestrictedToRingByQs) return
+        isHoldFromRingActive = false
+        clearManualOverride()
+        viewStack.removeAll { entry ->
+            entry.stackId == STACK_CHARGING_PEEK || entry.stackId == STACK_BATTERY_PEEK
+        }
+        enterState3Expanded(CapsuleContent.AppShortcuts(apps = configuredAppShortcuts))
+    }
+
+    private fun handleExpandVolumeMixer() {
+        if (isHiddenByEnvironment || isRestrictedToRingByQs) return
+        isHoldFromRingActive = false
+        clearManualOverride()
+        viewStack.removeAll { entry ->
+            entry.stackId == STACK_CHARGING_PEEK || entry.stackId == STACK_BATTERY_PEEK
+        }
+        enterState3Expanded(latestVolumeSnapshot ?: buildNowBrief().volume)
     }
 
     private fun handleCycleContent(direction: Int) {
@@ -2528,7 +2554,7 @@ class IslandStateCoordinator(
     private fun handleStartSleepTimer(durationMinutes: Int) {
         val safeMinutes = durationMinutes.coerceIn(1, 240)
         sleepTimerJob?.cancel()
-        val endsAt = clockMillis() + safeMinutes * 60_000L
+        val endsAt = wallClockMillis() + safeMinutes * 60_000L
         val next = SleepTimerState(
             isActive = true,
             endsAtEpochMs = endsAt,

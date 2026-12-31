@@ -114,7 +114,7 @@ class CapsuleSettingsRepositoryImpl @Inject constructor(
             prefs[KEY_NOTIFICATION_APP_RULES] = encodeNotificationRules(updated.notificationAppRules)
             prefs[KEY_ENABLE_LIVE_MARKET_TICKER] = updated.enableLiveMarketTicker
             prefs[KEY_SELECTED_MARKET_SYMBOLS] = updated.selectedMarketSymbols
-                .map { it.trim().uppercase() }
+                .map { BinancePopularSymbols.resolveAlias(it) }
                 .filter { BinancePopularSymbols.isValidSymbol(it) }
                 .distinct()
                 .take(BinancePopularSymbols.MAX_SELECTED_SYMBOLS)
@@ -224,7 +224,9 @@ class CapsuleSettingsRepositoryImpl @Inject constructor(
         enableLiveMarketTicker = prefs[KEY_ENABLE_LIVE_MARKET_TICKER] ?: DEFAULT_PREFS.enableLiveMarketTicker,
         selectedMarketSymbols = prefs[KEY_SELECTED_MARKET_SYMBOLS]
             ?.split(",")
-            ?.mapNotNull { sym -> sym.trim().uppercase().takeIf(BinancePopularSymbols::isValidSymbol) }
+            ?.mapNotNull { sym ->
+                BinancePopularSymbols.resolveAlias(sym).takeIf(BinancePopularSymbols::isValidSymbol)
+            }
             ?.distinct()
             ?.take(BinancePopularSymbols.MAX_SELECTED_SYMBOLS)
             ?: DEFAULT_PREFS.selectedMarketSymbols,

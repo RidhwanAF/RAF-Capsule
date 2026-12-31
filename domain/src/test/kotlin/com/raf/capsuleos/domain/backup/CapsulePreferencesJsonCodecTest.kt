@@ -84,7 +84,20 @@ class CapsulePreferencesJsonCodecTest {
     }
 
     @Test
-    fun defaultPreferences_keepsMarketTickerDisabled() {
-        assertFalse(CapsulePreferences().enableLiveMarketTicker)
+    fun defaultPreferences_keepsMarketTickerDisabledWithGoldAndSilverDefaults() {
+        val defaults = CapsulePreferences()
+        assertFalse(defaults.enableLiveMarketTicker)
+        assertTrue("GC=F" in defaults.selectedMarketSymbols)
+        assertTrue("SI=F" in defaults.selectedMarketSymbols)
+    }
+
+    @Test
+    fun encodeAndDecode_roundTripsMultiAssetSymbols() {
+        val original = CapsulePreferences(
+            selectedMarketSymbols = listOf("GC=F", "SI=F", "AAPL", "^GSPC", "BTCUSDT"),
+        )
+        val encoded = CapsulePreferencesJsonCodec.encode(original, exportedAtEpochMs = 1_700_000_000_000L)
+        val decoded = CapsulePreferencesJsonCodec.decode(encoded).getOrThrow()
+        assertEquals(listOf("GC=F", "SI=F", "AAPL", "^GSPC", "BTCUSDT"), decoded.selectedMarketSymbols)
     }
 }

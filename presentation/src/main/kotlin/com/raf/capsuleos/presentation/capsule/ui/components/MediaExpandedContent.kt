@@ -59,6 +59,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -75,8 +76,10 @@ import androidx.compose.ui.graphics.ShaderBrush
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -87,6 +90,7 @@ import com.raf.capsuleos.domain.model.CapsuleContent
 import com.raf.capsuleos.domain.model.ExpandedMediaGlowEffect
 import com.raf.capsuleos.domain.model.MediaAnimationColorMode
 import com.raf.capsuleos.domain.model.MediaOutputKind
+import com.raf.capsuleos.domain.model.SleepTimerState
 import com.raf.capsuleos.presentation.R
 import com.raf.capsuleos.presentation.capsule.ui.CapsuleBeatEnvelopeState
 import com.raf.capsuleos.presentation.common.CapsuleExpressiveSurface
@@ -98,9 +102,13 @@ import com.raf.capsuleos.presentation.common.rememberCapsuleHaptics
 import com.raf.capsuleos.presentation.common.rememberCookieToCircleMorph
 import com.raf.capsuleos.presentation.shader.AlbumGlowRingShader
 import com.raf.capsuleos.presentation.shader.rememberGeminiSparkleRipple
+import kotlinx.coroutines.delay
 import java.util.Locale
 import kotlin.math.PI
+import kotlin.math.ceil
 import kotlin.math.sin
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.seconds
 
 /**
  * State 3 expanded media player card featuring a blurred album-art backdrop with audio-synced
@@ -517,7 +525,7 @@ private fun MediaPlayerPage(
                         onInteraction = onUserInteraction,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(24.dp),
+                            .height(38.dp),
                     )
                 } else {
                     CapsuleSlider(
@@ -540,7 +548,7 @@ private fun MediaPlayerPage(
                         ),
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(24.dp),
+                            .height(38.dp),
                     )
                 }
 
@@ -832,75 +840,81 @@ private fun MediaPlayerPage(
                     }
                 }
 
-                if (hasLyrics || media.audioOutputLabel.isNotBlank()) {
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(top = if (lyricsActive) 8.dp else 14.dp)
-                            .capsuleEnterReveal(tier = 2),
-                    ) {
-                        if (hasLyrics) {
-                            CapsuleExpressiveSurface(
-                                enabled = interactionsEnabled,
-                                onClick = {
-                                    haptics.click()
-                                    onUserInteraction()
-                                    showLyrics = !showLyrics
-                                },
-                                restCornerDp = 14f,
-                                pressedCornerDp = 7f,
-                                backgroundColor = if (showLyrics) primaryColor else Color.White.copy(alpha = 0.14f),
-                                modifier = Modifier.height(28.dp),
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = if (lyricsActive) 8.dp else 14.dp)
+                        .capsuleEnterReveal(tier = 2),
+                ) {
+                    MediaSleepTimerChip(
+                        sleepTimer = sleepTimer,
+                        primaryColor = primaryColor,
+                        interactionsEnabled = interactionsEnabled,
+                        onUserInteraction = onUserInteraction,
+                        onStartSleepTimer = onStartSleepTimer,
+                        onCancelSleepTimer = onCancelSleepTimer,
+                    )
+                    if (hasLyrics) {
+                        CapsuleExpressiveSurface(
+                            enabled = interactionsEnabled,
+                            onClick = {
+                                haptics.click()
+                                onUserInteraction()
+                                showLyrics = !showLyrics
+                            },
+                            restCornerDp = 14f,
+                            pressedCornerDp = 7f,
+                            backgroundColor = if (showLyrics) primaryColor else Color.White.copy(alpha = 0.14f),
+                            modifier = Modifier.height(28.dp),
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(5.dp),
+                                modifier = Modifier.padding(horizontal = 10.dp),
                             ) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(5.dp),
-                                    modifier = Modifier.padding(horizontal = 10.dp),
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Rounded.Lyrics,
-                                        contentDescription = stringResource(R.string.desc_toggle_lyrics),
-                                        tint = if (showLyrics) Color.Black else Color.White,
-                                        modifier = Modifier.size(14.dp),
-                                    )
-                                }
+                                Icon(
+                                    imageVector = Icons.Rounded.Lyrics,
+                                    contentDescription = stringResource(R.string.desc_toggle_lyrics),
+                                    tint = if (showLyrics) Color.Black else Color.White,
+                                    modifier = Modifier.size(14.dp),
+                                )
                             }
                         }
-                        if (media.audioOutputLabel.isNotBlank()) {
-                            CapsuleExpressiveSurface(
-                                enabled = interactionsEnabled,
-                                onClick = {
-                                    haptics.click()
-                                    onUserInteraction()
-                                    onOpenAudioOutput()
-                                },
-                                restCornerDp = 14f,
-                                pressedCornerDp = 7f,
-                                backgroundColor = primaryColor.copy(alpha = 0.22f),
-                                modifier = Modifier.height(28.dp),
+                    }
+                    if (media.audioOutputLabel.isNotBlank()) {
+                        CapsuleExpressiveSurface(
+                            enabled = interactionsEnabled,
+                            onClick = {
+                                haptics.click()
+                                onUserInteraction()
+                                onOpenAudioOutput()
+                            },
+                            restCornerDp = 14f,
+                            pressedCornerDp = 7f,
+                            backgroundColor = primaryColor.copy(alpha = 0.22f),
+                            modifier = Modifier.height(28.dp),
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(5.dp),
+                                modifier = Modifier.padding(horizontal = 10.dp),
                             ) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(5.dp),
-                                    modifier = Modifier.padding(horizontal = 10.dp),
-                                ) {
-                                    Icon(
-                                        imageVector = outputIconForKind(media.audioOutputKind),
-                                        contentDescription = stringResource(R.string.desc_audio_output),
-                                        tint = Color.White,
-                                        modifier = Modifier.size(13.dp),
-                                    )
-                                    Text(
-                                        text = media.audioOutputLabel,
-                                        color = Color.White,
-                                        fontSize = 11.sp,
-                                        fontWeight = FontWeight.SemiBold,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                    )
-                                }
+                                Icon(
+                                    imageVector = outputIconForKind(media.audioOutputKind),
+                                    contentDescription = stringResource(R.string.desc_audio_output),
+                                    tint = Color.White,
+                                    modifier = Modifier.size(13.dp),
+                                )
+                                Text(
+                                    text = media.audioOutputLabel,
+                                    color = Color.White,
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
                             }
                         }
                     }
@@ -950,45 +964,14 @@ private fun MediaPlayerPage(
                     }
 
                     Spacer(modifier = Modifier.width(6.dp))
-                    CapsuleExpressiveSurface(
-                        enabled = interactionsEnabled,
-                        onClick = {
-                            haptics.click()
-                            onUserInteraction()
-                            when {
-                                !sleepTimer.isActive -> onStartSleepTimer(15)
-                                sleepTimer.totalDurationMinutes == 15 -> onStartSleepTimer(30)
-                                sleepTimer.totalDurationMinutes == 30 -> onStartSleepTimer(60)
-                                else -> onCancelSleepTimer()
-                            }
-                        },
-                        restCornerDp = 14f,
-                        pressedCornerDp = 7f,
-                        backgroundColor = if (sleepTimer.isActive) primaryColor else Color.White.copy(alpha = 0.14f),
-                        modifier = Modifier.height(28.dp),
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(3.dp),
-                            modifier = Modifier.padding(horizontal = 7.dp),
-                        ) {
-                            Icon(
-                                imageVector = androidx.compose.material.icons.Icons.Rounded.Bedtime,
-                                contentDescription = stringResource(R.string.label_sleep_timer),
-                                tint = if (sleepTimer.isActive) Color.Black else Color.White,
-                                modifier = Modifier.size(13.dp),
-                            )
-                            if (sleepTimer.isActive) {
-                                Text(
-                                    text = "${sleepTimer.totalDurationMinutes}m",
-                                    color = Color.Black,
-                                    fontSize = 10.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    maxLines = 1,
-                                )
-                            }
-                        }
-                    }
+                    MediaSleepTimerChip(
+                        sleepTimer = sleepTimer,
+                        primaryColor = primaryColor,
+                        interactionsEnabled = interactionsEnabled,
+                        onUserInteraction = onUserInteraction,
+                        onStartSleepTimer = onStartSleepTimer,
+                        onCancelSleepTimer = onCancelSleepTimer,
+                    )
 
                     if (hasLyrics) {
                         Spacer(modifier = Modifier.width(6.dp))
@@ -1093,6 +1076,104 @@ private fun MediaPlayerPage(
                         }
                     }
                 }
+            }
+        }
+    }
+}
+
+@Composable
+private fun MediaSleepTimerChip(
+    modifier: Modifier = Modifier,
+    sleepTimer: SleepTimerState,
+    primaryColor: Color,
+    interactionsEnabled: Boolean,
+    onUserInteraction: () -> Unit,
+    onStartSleepTimer: (Int) -> Unit,
+    onCancelSleepTimer: () -> Unit,
+) {
+    val localHaptics = LocalHapticFeedback.current
+    var nowMs by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    var justTurnedOff by remember { mutableStateOf(false) }
+
+    LaunchedEffect(sleepTimer.isActive) {
+        if (sleepTimer.isActive) {
+            justTurnedOff = false
+            while (true) {
+                nowMs = System.currentTimeMillis()
+                delay(1.seconds)
+            }
+        }
+    }
+    LaunchedEffect(justTurnedOff) {
+        if (justTurnedOff) {
+            delay(1200.milliseconds)
+            justTurnedOff = false
+        }
+    }
+
+    val remainingMinutes = if (sleepTimer.isActive && sleepTimer.endsAtEpochMs > 0L) {
+        ceil(((sleepTimer.endsAtEpochMs - nowMs).coerceAtLeast(1L)) / 60_000.0).toInt()
+    } else {
+        sleepTimer.totalDurationMinutes
+    }
+
+    CapsuleExpressiveSurface(
+        enabled = interactionsEnabled,
+        onClick = {
+            onUserInteraction()
+            when {
+                !sleepTimer.isActive -> {
+                    localHaptics.performHapticFeedback(HapticFeedbackType.ToggleOn)
+                    justTurnedOff = false
+                    onStartSleepTimer(15)
+                }
+                sleepTimer.totalDurationMinutes == 15 -> {
+                    localHaptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                    onStartSleepTimer(30)
+                }
+                sleepTimer.totalDurationMinutes == 30 -> {
+                    localHaptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                    onStartSleepTimer(60)
+                }
+                else -> {
+                    localHaptics.performHapticFeedback(HapticFeedbackType.ToggleOff)
+                    justTurnedOff = true
+                    onCancelSleepTimer()
+                }
+            }
+        },
+        restCornerDp = 14f,
+        pressedCornerDp = 7f,
+        backgroundColor = if (sleepTimer.isActive) primaryColor else Color.White.copy(alpha = 0.14f),
+        modifier = modifier.height(28.dp),
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(3.dp),
+            modifier = Modifier.padding(horizontal = 8.dp),
+        ) {
+            Icon(
+                imageVector = Icons.Rounded.Bedtime,
+                contentDescription = stringResource(R.string.label_sleep_timer),
+                tint = if (sleepTimer.isActive) Color.Black else Color.White,
+                modifier = Modifier.size(13.dp),
+            )
+            if (sleepTimer.isActive) {
+                Text(
+                    text = "${remainingMinutes}m",
+                    color = Color.Black,
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                )
+            } else if (justTurnedOff) {
+                Text(
+                    text = stringResource(R.string.label_sleep_off),
+                    color = Color.White,
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                )
             }
         }
     }

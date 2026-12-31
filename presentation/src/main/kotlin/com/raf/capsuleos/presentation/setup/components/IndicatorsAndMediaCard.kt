@@ -51,9 +51,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -80,6 +78,8 @@ import com.raf.capsuleos.domain.model.CapsulePreferences
 import com.raf.capsuleos.domain.model.ExpandedMediaGlowEffect
 import com.raf.capsuleos.domain.model.HorizontalMediaGlowStyle
 import com.raf.capsuleos.domain.model.MediaAnimationColorMode
+import com.raf.capsuleos.presentation.common.CapsuleHapticSwitch
+import com.raf.capsuleos.presentation.common.CapsuleTactileTextButton
 import com.raf.capsuleos.domain.model.SatellitePosition
 import com.raf.capsuleos.presentation.R
 import kotlinx.coroutines.Dispatchers
@@ -790,7 +790,7 @@ private fun MutedNotificationAppsDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = onDismiss) {
+            CapsuleTactileTextButton(onClick = onDismiss) {
                 Text(text = stringResource(R.string.action_done))
             }
         },
@@ -831,7 +831,7 @@ private fun IndicatorSwitchRow(
                 .padding(end = 10.dp)
                 .basicMarquee(),
         )
-        Switch(
+        CapsuleHapticSwitch(
             checked = checked,
             onCheckedChange = onCheckedChange,
         )

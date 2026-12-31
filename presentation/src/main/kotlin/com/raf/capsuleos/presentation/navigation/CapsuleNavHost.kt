@@ -188,16 +188,32 @@ fun CapsuleNavHost(
                     )
                 }
                 entry<CapsuleRoute.VisualsAudioDriving> {
-                    VisualsAudioDrivingScreen(onBack = popBack)
+                    VisualsAudioDrivingScreen(
+                        sharedTransitionScope = this@SharedTransitionLayout,
+                        animatedVisibilityScope = LocalNavAnimatedContentScope.current,
+                        onBack = popBack,
+                    )
                 }
                 entry<CapsuleRoute.NotificationRules> {
-                    NotificationRulesScreen(onBack = popBack)
+                    NotificationRulesScreen(
+                        sharedTransitionScope = this@SharedTransitionLayout,
+                        animatedVisibilityScope = LocalNavAnimatedContentScope.current,
+                        onBack = popBack,
+                    )
                 }
                 entry<CapsuleRoute.MarketTickerSettings> {
-                    MarketTickerSettingsScreen(onBack = popBack)
+                    MarketTickerSettingsScreen(
+                        sharedTransitionScope = this@SharedTransitionLayout,
+                        animatedVisibilityScope = LocalNavAnimatedContentScope.current,
+                        onBack = popBack,
+                    )
                 }
                 entry<CapsuleRoute.AppShortcutsSettings> {
-                    AppShortcutsSettingsScreen(onBack = popBack)
+                    AppShortcutsSettingsScreen(
+                        sharedTransitionScope = this@SharedTransitionLayout,
+                        animatedVisibilityScope = LocalNavAnimatedContentScope.current,
+                        onBack = popBack,
+                    )
                 }
             },
         )

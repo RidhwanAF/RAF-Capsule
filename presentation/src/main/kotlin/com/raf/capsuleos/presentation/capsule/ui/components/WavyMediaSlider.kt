@@ -105,23 +105,30 @@ fun WavyMediaSlider(
         }
     }
 
+    val thumbGrow by animateFloatAsState(
+        targetValue = if (isTouched) 1f else 0f,
+        animationSpec = tween(durationMillis = 140),
+        label = "wavySeekbarThumbGrow",
+    )
+
     val wavePath = remember { Path() }
 
     Canvas(
         modifier = modifier
             .fillMaxWidth()
-            .height(24.dp)
+            .height(38.dp)
             .pointerInput(enabled, activeSliderTouchCount) {
                 if (!enabled) return@pointerInput
                 awaitEachGesture {
                     val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
                     isTouched = true
+                    localHaptics.performHapticFeedback(HapticFeedbackType.VirtualKey)
                     activeSliderTouchCount?.let { it.intValue += 1 }
                     try {
                         down.consume()
                         latestOnInteraction()
                         val updateFromX: (Float) -> Unit = { x ->
-                            val padPx = 6.dp.toPx()
+                            val padPx = 8.dp.toPx()
                             val usableW = (size.width - padPx * 2f).coerceAtLeast(1f)
                             val next = ((x - padPx) / usableW).coerceIn(0f, 1f)
                             if (abs(next - lastMovedValue) > 0.002f) {
@@ -167,6 +174,7 @@ fun WavyMediaSlider(
                         } while (event.changes.any { it.pressed })
                         slideIdleJob?.cancel()
                         capsuleHaptics.stopSmoothSlideWave()
+                        localHaptics.performHapticFeedback(HapticFeedbackType.GestureEnd)
                         latestOnFinished()
                     } finally {
                         if (isTouched) {
@@ -179,19 +187,19 @@ fun WavyMediaSlider(
                 }
             },
     ) {
-        val padPx = 6.dp.toPx()
+        val padPx = 8.dp.toPx()
         val centerY = size.height * 0.5f
         val startX = padPx
         val endX = (size.width - padPx).coerceAtLeast(startX + 1f)
         val clampedValue = value.coerceIn(0f, 1f)
         val thumbX = startX + (endX - startX) * clampedValue
-        val trackStrokePx = 3.2.dp.toPx()
+        val trackStrokePx = 4.8.dp.toPx()
 
         // Flat unplayed track
         if (thumbX < endX - 2.dp.toPx()) {
             drawLine(
                 color = inactiveColor,
-                start = Offset(thumbX + 4.dp.toPx(), centerY),
+                start = Offset(thumbX + 6.dp.toPx(), centerY),
                 end = Offset(endX, centerY),
                 strokeWidth = trackStrokePx,
                 cap = StrokeCap.Round,
@@ -202,10 +210,10 @@ fun WavyMediaSlider(
         val activeLen = (thumbX - startX).coerceAtLeast(0f)
         if (activeLen > 1f) {
             val live = beatEnvelope.isAudioLive && isPlaying
-            val baseAmpDp = 1.95f + (if (live) beatEnvelope.beatPulse * 0.70f + beatEnvelope.bass * 0.35f else 0f)
+            val baseAmpDp = 2.75f + (if (live) beatEnvelope.beatPulse * 0.85f + beatEnvelope.bass * 0.45f else 0f)
             val ampPx = (baseAmpDp * playAmpFactor).dp.toPx()
             val phase = beatEnvelope.moodFlowTime * 3.8f
-            val wavelengthPx = 22.dp.toPx()
+            val wavelengthPx = 26.dp.toPx()
             val stepPx = 1.75.dp.toPx()
 
             wavePath.rewind()
@@ -213,7 +221,7 @@ fun WavyMediaSlider(
             var first = true
             while (x <= thumbX) {
                 val distFromEnd = thumbX - x
-                val endTaper = (distFromEnd / 10.dp.toPx()).coerceIn(0f, 1f)
+                val endTaper = (distFromEnd / 12.dp.toPx()).coerceIn(0f, 1f)
                 val y = centerY + sin(((x - startX) / wavelengthPx) * 6.2831853f - phase) * ampPx * endTaper
                 if (first) {
                     wavePath.moveTo(x, y)
@@ -233,9 +241,9 @@ fun WavyMediaSlider(
             }
         }
 
-        // Crisp vertical pill thumb matching Pixel Media Player
-        val thumbW = 4.dp.toPx()
-        val thumbH = 14.dp.toPx()
+        // Tactile vertical pill thumb that grows smoothly while scrubbed
+        val thumbW = (5.5f + 1.3f * thumbGrow).dp.toPx()
+        val thumbH = (22f + 4f * thumbGrow).dp.toPx()
         drawRoundRect(
             color = Color.White,
             topLeft = Offset(thumbX - thumbW * 0.5f, centerY - thumbH * 0.5f),

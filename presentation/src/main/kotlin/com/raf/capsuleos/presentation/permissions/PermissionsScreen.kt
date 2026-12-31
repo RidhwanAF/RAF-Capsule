@@ -51,16 +51,12 @@ import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.PhoneAndroid
 import androidx.compose.material.icons.rounded.Security
 import androidx.compose.material.icons.rounded.Terminal
-import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -95,10 +91,15 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.raf.capsuleos.presentation.R
+import com.raf.capsuleos.presentation.common.CapsuleTactileButton
+import com.raf.capsuleos.presentation.common.CapsuleTactileIconButton
+import com.raf.capsuleos.presentation.common.CapsuleTactileOutlinedButton
+import com.raf.capsuleos.presentation.common.CapsuleTactileTonalButton
+import com.raf.capsuleos.presentation.common.HelpGuideItem
+import com.raf.capsuleos.presentation.common.MenuHelpActionButton
 import com.raf.capsuleos.presentation.common.OemCompatibilityHelper
 import com.raf.capsuleos.presentation.common.ShizukuPermissionHelper
 import com.raf.capsuleos.presentation.common.ShizukuStatus
-import com.raf.capsuleos.presentation.common.capsuleExpressiveButtonShapes
 import com.raf.capsuleos.presentation.setup.SetupViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -260,12 +261,7 @@ fun PermissionsScreen(
                     )
                 },
                 navigationIcon = {
-                    IconButton(
-                        onClick = {
-                            haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
-                            onBack()
-                        },
-                    ) {
+                    CapsuleTactileIconButton(onClick = onBack) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
                             contentDescription = stringResource(R.string.desc_navigate_back),
@@ -273,6 +269,20 @@ fun PermissionsScreen(
                     }
                 },
                 actions = {
+                    MenuHelpActionButton(
+                        title = stringResource(R.string.title_permissions_screen),
+                        summary = stringResource(R.string.help_permissions_summary),
+                        items = listOf(
+                            HelpGuideItem(
+                                title = stringResource(R.string.help_permissions_item_core_title),
+                                description = stringResource(R.string.help_permissions_item_core_desc),
+                            ),
+                            HelpGuideItem(
+                                title = stringResource(R.string.help_permissions_item_adb_title),
+                                description = stringResource(R.string.help_permissions_item_adb_desc),
+                            ),
+                        ),
+                    )
                     Surface(
                         shape = RoundedCornerShape(12.dp),
                         color = if (grantedCount == totalCount) {
@@ -641,12 +651,11 @@ private fun PermissionItemRow(
                 )
             }
         } else {
-            FilledTonalButton(
+            CapsuleTactileTonalButton(
                 onClick = {
                     haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
                     onGrantClick()
                 },
-                shapes = capsuleExpressiveButtonShapes(restRadius = 16.dp, pressedRadius = 8.dp),
             ) {
                 Text(
                     text = actionLabel,
@@ -797,13 +806,12 @@ private fun WriteSecureSettingsCard(
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
-                        Button(
+                        CapsuleTactileButton(
                             onClick = {
                                 haptics.performHapticFeedback(HapticFeedbackType.Confirm)
                                 onShizukuAction()
                             },
                             enabled = !isGrantingViaShizuku,
-                            shapes = capsuleExpressiveButtonShapes(restRadius = 18.dp, pressedRadius = 8.dp),
                             modifier = Modifier.fillMaxWidth(),
                         ) {
                             Icon(
@@ -860,12 +868,11 @@ private fun WriteSecureSettingsCard(
                                 modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
                             )
                         }
-                        OutlinedButton(
+                        CapsuleTactileOutlinedButton(
                             onClick = {
                                 haptics.performHapticFeedback(HapticFeedbackType.Confirm)
                                 onCopyAdbCommand()
                             },
-                            shapes = capsuleExpressiveButtonShapes(restRadius = 18.dp, pressedRadius = 8.dp),
                             modifier = Modifier.fillMaxWidth(),
                         ) {
                             Icon(

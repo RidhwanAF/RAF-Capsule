@@ -2,14 +2,18 @@ package com.raf.capsuleos.domain.coordinator
 
 import app.cash.turbine.test
 import com.raf.capsuleos.domain.model.AppShortcutItem
+import com.raf.capsuleos.domain.model.AudioStreamType
+import com.raf.capsuleos.domain.model.BinancePopularSymbols
 import com.raf.capsuleos.domain.model.BluetoothDeviceCategory
 import com.raf.capsuleos.domain.model.CapsuleContent
 import com.raf.capsuleos.domain.model.CapsuleEffect
 import com.raf.capsuleos.domain.model.CapsuleEvent
 import com.raf.capsuleos.domain.model.CapsulePreferences
 import com.raf.capsuleos.domain.model.CapsuleVisualState
+import com.raf.capsuleos.domain.model.MarketDataProvider
 import com.raf.capsuleos.domain.model.MarketTickerSnapshot
 import com.raf.capsuleos.domain.model.NotificationRuleMode
+import com.raf.capsuleos.domain.model.StreamVolumeInfo
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
@@ -231,6 +235,70 @@ class IslandStateCoordinatorV16Test {
         runCurrent()
         assertFalse(coordinator.uiState.value.stopwatch.isRunning)
         assertEquals(null, coordinator.uiState.value.leftSatellite)
+    }
+
+    @Test
+    fun expandAppShortcutsAndVolumeMixer_openDirectlyFromNowBrief() = runTest {
+        val coordinator = IslandStateCoordinator(scope = backgroundScope)
+        val shortcuts = listOf(AppShortcutItem("com.maps", "Maps"))
+        coordinator.onEvent(CapsuleEvent.AppShortcutsUpdated(shortcuts))
+        coordinator.onEvent(
+            CapsuleEvent.VolumeChanged(
+                CapsuleContent.Volume(
+                    activeStream = AudioStreamType.MEDIA,
+                    streams = listOf(
+                        StreamVolumeInfo(
+                            streamType = AudioStreamType.MEDIA,
+                            current = 6,
+                            max = 15,
+                        ),
+                    ),
+                ),
+            ),
+        )
+        runCurrent()
+
+        coordinator.onEvent(CapsuleEvent.ExpandAppShortcuts)
+        runCurrent()
+        assertEquals(CapsuleVisualState.STATE3_FULL_EXPANDED, coordinator.uiState.value.visualState)
+        assertEquals(shortcuts, (coordinator.uiState.value.content as CapsuleContent.AppShortcuts).apps)
+
+        coordinator.onEvent(CapsuleEvent.ExpandVolumeMixer)
+        runCurrent()
+        assertEquals(CapsuleVisualState.STATE3_FULL_EXPANDED, coordinator.uiState.value.visualState)
+        val vol = coordinator.uiState.value.content as CapsuleContent.Volume
+        assertEquals(6, vol.streams.first().current)
+    }
+
+    @Test
+    fun sleepTimer_usesWallClockEpochMsEvenWhenMonotonicClockDiffers() = runTest {
+        val coordinator = IslandStateCoordinator(
+            scope = backgroundScope,
+            clockMillis = { 10_000L },
+            wallClockMillis = { 1_700_000_000_000L },
+        )
+        coordinator.onEvent(CapsuleEvent.StartSleepTimer(durationMinutes = 15))
+        runCurrent()
+        assertEquals(1_700_000_000_000L + 15 * 60_000L, coordinator.uiState.value.sleepTimer.endsAtEpochMs)
+        assertEquals(15, coordinator.uiState.value.sleepTimer.totalDurationMinutes)
+    }
+
+    @Test
+    fun marketCatalog_resolvesAliasesProvidersAndMultiAssetSymbols() {
+        assertEquals("GC=F", BinancePopularSymbols.resolveAlias("gold"))
+        assertEquals("SI=F", BinancePopularSymbols.resolveAlias("XAGUSD"))
+        assertEquals("^GSPC", BinancePopularSymbols.resolveAlias("SPX"))
+        assertEquals("GOLD", BinancePopularSymbols.displayShortLabel("GC=F"))
+        assertEquals("SILVER", BinancePopularSymbols.displayShortLabel("SI=F"))
+        assertEquals("BTC", BinancePopularSymbols.displayShortLabel("BTCUSDT"))
+        assertEquals(MarketDataProvider.YAHOO, BinancePopularSymbols.resolveProvider("GC=F"))
+        assertEquals(MarketDataProvider.YAHOO, BinancePopularSymbols.resolveProvider("AAPL"))
+        assertEquals(MarketDataProvider.BINANCE, BinancePopularSymbols.resolveProvider("BTCUSDT"))
+        assertTrue(BinancePopularSymbols.isValidSymbol("GC=F"))
+        assertTrue(BinancePopularSymbols.isValidSymbol("SI=F"))
+        assertTrue(BinancePopularSymbols.isValidSymbol("AAPL"))
+        assertTrue(BinancePopularSymbols.isValidSymbol("^GSPC"))
+        assertTrue(BinancePopularSymbols.isValidSymbol("EURUSD=X"))
     }
 
     private fun sampleNotification(key: String, pkg: String) = CapsuleContent.NotificationAlert(

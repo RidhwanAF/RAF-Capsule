@@ -237,7 +237,7 @@ private fun estimateWrappedRightWingDp(content: CapsuleContent): Float {
             val priceLen = content.snapshots[content.activeSymbol]
                 ?.let { MarketPriceFormatter.formatCompactPrice(it.lastPrice).length }
                 ?: 6
-            val baseLen = content.activeSymbol.removeSuffix("USDT").length
+            val baseLen = BinancePopularSymbols.displayShortLabel(content.activeSymbol).length
             (baseLen + 1 + priceLen).coerceIn(6, 14) * charWidthDp + paddingHorizontalDp
         }
         is CapsuleContent.AppShortcuts -> {
@@ -759,7 +759,7 @@ private fun PrimaryLeftIcon(
                 val snap = active.snapshots[active.activeSymbol]
                 val isUp = (snap?.changePercent24h ?: 0.0) >= 0.0
                 val tint = if (snap == null) primaryColor else if (isUp) Color(0xFF34D399) else Color(0xFFFB7185)
-                val (base, _) = BinancePopularSymbols.splitSymbol(active.activeSymbol)
+                val shortLabel = BinancePopularSymbols.displayShortLabel(active.activeSymbol)
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(2.dp),
@@ -772,7 +772,7 @@ private fun PrimaryLeftIcon(
                         modifier = Modifier.size(14.dp),
                     )
                     Text(
-                        text = base.take(4),
+                        text = shortLabel.take(6),
                         color = tint,
                         fontSize = 10.sp,
                         fontWeight = FontWeight.Bold,

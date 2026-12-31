@@ -73,6 +73,8 @@ fun MarketExpandedContent(
         }
     }
     val (baseAsset, quoteAsset) = BinancePopularSymbols.splitSymbol(market.activeSymbol)
+    val activeShortLabel = BinancePopularSymbols.displayShortLabel(market.activeSymbol)
+    val headerLabel = if (quoteAsset.isNotBlank()) "$activeShortLabel / $quoteAsset" else activeShortLabel
     val isUp = (activeSnapshot?.changePercent24h ?: 0.0) >= 0.0
     val trendColor = if (isUp) MARKET_GAIN_COLOR else MARKET_LOSS_COLOR
 
@@ -92,7 +94,7 @@ fun MarketExpandedContent(
         ) {
             market.symbols.take(BinancePopularSymbols.MAX_SELECTED_SYMBOLS).forEach { sym ->
                 val snap = market.snapshots[sym]
-                val (chipBase, _) = BinancePopularSymbols.splitSymbol(sym)
+                val chipLabel = BinancePopularSymbols.displayShortLabel(sym)
                 val selected = sym == market.activeSymbol
                 val chipUp = (snap?.changePercent24h ?: 0.0) >= 0.0
                 val chipAccent = if (chipUp) MARKET_GAIN_COLOR else MARKET_LOSS_COLOR
@@ -117,7 +119,7 @@ fun MarketExpandedContent(
                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
                     ) {
                         Text(
-                            text = chipBase,
+                            text = chipLabel,
                             style = MaterialTheme.typography.labelMedium,
                             fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold,
                             color = if (selected) Color.White else Color.White.copy(alpha = 0.85f),
@@ -164,7 +166,7 @@ fun MarketExpandedContent(
                             .background(if (market.isStreamConnected) MARKET_GAIN_COLOR else Color(0xFFFBBF24)),
                     )
                     Text(
-                        text = "$baseAsset / $quoteAsset",
+                        text = if (baseAsset != activeShortLabel) "$headerLabel · ${market.activeSymbol}" else headerLabel,
                         style = MaterialTheme.typography.labelLarge,
                         fontWeight = FontWeight.Bold,
                         color = Color.White.copy(alpha = 0.90f),

@@ -33,16 +33,12 @@ import androidx.compose.material.icons.rounded.SettingsBackupRestore
 import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material.icons.rounded.Translate
 import androidx.compose.material.icons.rounded.Upload
-import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
@@ -52,9 +48,7 @@ import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -76,6 +70,14 @@ import com.raf.capsuleos.domain.model.AppThemeMode
 import com.raf.capsuleos.domain.model.AppUpdateInfo
 import com.raf.capsuleos.domain.model.AppUpdateState
 import com.raf.capsuleos.presentation.R
+import com.raf.capsuleos.presentation.common.CapsuleHapticSwitch
+import com.raf.capsuleos.presentation.common.CapsuleTactileButton
+import com.raf.capsuleos.presentation.common.CapsuleTactileIconButton
+import com.raf.capsuleos.presentation.common.CapsuleTactileOutlinedButton
+import com.raf.capsuleos.presentation.common.CapsuleTactileTextButton
+import com.raf.capsuleos.presentation.common.CapsuleTactileTonalButton
+import com.raf.capsuleos.presentation.common.HelpGuideItem
+import com.raf.capsuleos.presentation.common.MenuHelpActionButton
 import com.raf.capsuleos.presentation.setup.components.AdaptiveSubItemFlowRow
 
 private val SETTINGS_MAIN_CARD_MAX_WIDTH = 1040.dp
@@ -240,12 +242,7 @@ fun AppSettingsContent(
         topBar = {
             TopAppBar(
                 navigationIcon = {
-                    IconButton(
-                        onClick = {
-                            haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
-                            onBack()
-                        },
-                    ) {
+                    CapsuleTactileIconButton(onClick = onBack) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
                             contentDescription = stringResource(R.string.desc_navigate_back),
@@ -271,6 +268,26 @@ fun AppSettingsContent(
                             modifier = Modifier.basicMarquee(),
                         )
                     }
+                },
+                actions = {
+                    MenuHelpActionButton(
+                        title = stringResource(R.string.title_app_settings),
+                        summary = stringResource(R.string.help_settings_summary),
+                        items = listOf(
+                            HelpGuideItem(
+                                title = stringResource(R.string.title_theme_category),
+                                description = stringResource(R.string.help_settings_theme_desc),
+                            ),
+                            HelpGuideItem(
+                                title = stringResource(R.string.title_backup_restore),
+                                description = stringResource(R.string.help_settings_backup_desc),
+                            ),
+                            HelpGuideItem(
+                                title = stringResource(R.string.title_in_app_updates),
+                                description = stringResource(R.string.help_settings_updates_desc),
+                            ),
+                        ),
+                    )
                 },
             )
         },
@@ -393,14 +410,9 @@ fun AppSettingsContent(
                             )
                         }
                         Spacer(modifier = Modifier.width(12.dp))
-                        Switch(
+                        CapsuleHapticSwitch(
                             checked = useDynamicColor,
-                            onCheckedChange = { checked ->
-                                haptics.performHapticFeedback(
-                                    if (checked) HapticFeedbackType.ToggleOn else HapticFeedbackType.ToggleOff,
-                                )
-                                onToggleDynamicColor(checked)
-                            },
+                            onCheckedChange = onToggleDynamicColor,
                         )
                     }
                 }
@@ -467,11 +479,8 @@ fun AppSettingsContent(
                         },
                         trailingIcon = {
                             if (languageSearchQuery.isNotEmpty()) {
-                                IconButton(
-                                    onClick = {
-                                        haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
-                                        languageSearchQuery = ""
-                                    },
+                                CapsuleTactileIconButton(
+                                    onClick = { languageSearchQuery = "" },
                                 ) {
                                     Icon(
                                         imageVector = Icons.Rounded.Close,
@@ -594,11 +603,8 @@ fun AppSettingsContent(
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                         modifier = Modifier.fillMaxWidth(),
                     ) {
-                        FilledTonalButton(
-                            onClick = {
-                                haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
-                                onExportBackup()
-                            },
+                        CapsuleTactileTonalButton(
+                            onClick = onExportBackup,
                             modifier = Modifier.weight(1f),
                         ) {
                             Icon(
@@ -614,11 +620,8 @@ fun AppSettingsContent(
                                 modifier = Modifier.basicMarquee(),
                             )
                         }
-                        OutlinedButton(
-                            onClick = {
-                                haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
-                                onImportBackup()
-                            },
+                        CapsuleTactileOutlinedButton(
+                            onClick = onImportBackup,
                             modifier = Modifier.weight(1f),
                         ) {
                             Icon(
@@ -699,14 +702,9 @@ fun AppSettingsContent(
                                 .basicMarquee(),
                         )
                         Spacer(modifier = Modifier.width(12.dp))
-                        Switch(
+                        CapsuleHapticSwitch(
                             checked = autoCheckAppUpdates,
-                            onCheckedChange = { checked ->
-                                haptics.performHapticFeedback(
-                                    if (checked) HapticFeedbackType.ToggleOn else HapticFeedbackType.ToggleOff,
-                                )
-                                onToggleAutoCheckUpdates(checked)
-                            },
+                            onCheckedChange = onToggleAutoCheckUpdates,
                         )
                     }
 
@@ -759,20 +757,14 @@ fun AppSettingsContent(
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                                 modifier = Modifier.fillMaxWidth(),
                             ) {
-                                Button(
-                                    onClick = {
-                                        haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
-                                        onDownloadUpdate(updateState.info)
-                                    },
+                                CapsuleTactileButton(
+                                    onClick = { onDownloadUpdate(updateState.info) },
                                     modifier = Modifier.weight(1f),
                                 ) {
                                     Text(text = stringResource(R.string.action_download))
                                 }
-                                TextButton(
-                                    onClick = {
-                                        haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
-                                        onDismissUpdate()
-                                    },
+                                CapsuleTactileTextButton(
+                                    onClick = onDismissUpdate,
                                 ) {
                                     Text(text = stringResource(R.string.action_dismiss))
                                 }
@@ -798,11 +790,8 @@ fun AppSettingsContent(
                                 progress = { updateState.progressPercent.coerceIn(0, 100) / 100f },
                                 modifier = Modifier.fillMaxWidth(),
                             )
-                            OutlinedButton(
-                                onClick = {
-                                    haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
-                                    onCancelUpdateDownload()
-                                },
+                            CapsuleTactileOutlinedButton(
+                                onClick = onCancelUpdateDownload,
                             ) {
                                 Text(text = stringResource(R.string.action_cancel))
                             }
@@ -834,20 +823,14 @@ fun AppSettingsContent(
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                                 modifier = Modifier.fillMaxWidth(),
                             ) {
-                                Button(
-                                    onClick = {
-                                        haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
-                                        onInstallUpdate(updateState.apkFilePath)
-                                    },
+                                CapsuleTactileButton(
+                                    onClick = { onInstallUpdate(updateState.apkFilePath) },
                                     modifier = Modifier.weight(1f),
                                 ) {
                                     Text(text = stringResource(R.string.action_install))
                                 }
-                                TextButton(
-                                    onClick = {
-                                        haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
-                                        onDismissUpdate()
-                                    },
+                                CapsuleTactileTextButton(
+                                    onClick = onDismissUpdate,
                                 ) {
                                     Text(text = stringResource(R.string.action_dismiss))
                                 }
@@ -868,11 +851,8 @@ fun AppSettingsContent(
                         updateState is AppUpdateState.Available ||
                         updateState is AppUpdateState.Error
                     ) {
-                        OutlinedButton(
-                            onClick = {
-                                haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
-                                onCheckForUpdates()
-                            },
+                        CapsuleTactileOutlinedButton(
+                            onClick = onCheckForUpdates,
                             modifier = Modifier.fillMaxWidth(),
                         ) {
                             Icon(

@@ -467,6 +467,10 @@ private fun MockupAnimatedCapsuleLayer(
                 onLockScreen = onLockScreenButton,
                 onOpenNotificationShade = onOpenNotificationShade,
                 onOpenClock = onOpenClock,
+                onOpenAppShortcuts = { onEvent(CapsuleEvent.ExpandAppShortcuts) },
+                onOpenVolumeMixer = { onEvent(CapsuleEvent.ExpandVolumeMixer) },
+                onStartSleepTimer = { onEvent(CapsuleEvent.StartSleepTimer(it)) },
+                onCancelSleepTimer = { onEvent(CapsuleEvent.CancelSleepTimer) },
                 modifier = Modifier.fillMaxSize(),
             )
         },

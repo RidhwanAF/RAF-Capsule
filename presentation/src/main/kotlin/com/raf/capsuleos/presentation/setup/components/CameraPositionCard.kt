@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.MyLocation
 import androidx.compose.material.icons.rounded.Tune
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -35,7 +34,7 @@ import com.raf.capsuleos.domain.model.CapsulePreferences
 import com.raf.capsuleos.domain.model.CutoutGeometry
 import com.raf.capsuleos.presentation.R
 import com.raf.capsuleos.presentation.common.CapsuleExpressiveSurface
-import com.raf.capsuleos.presentation.common.capsuleExpressiveButtonShapes
+import com.raf.capsuleos.presentation.common.CapsuleTactileTonalButton
 import kotlin.math.roundToInt
 
 /**
@@ -90,12 +89,8 @@ fun CameraPositionCard(
             title = stringResource(R.string.label_camera_anchor),
             icon = Icons.Rounded.MyLocation,
         ) {
-            FilledTonalButton(
-                onClick = {
-                    haptics.performHapticFeedback(HapticFeedbackType.Confirm)
-                    onAutoDetectClick()
-                },
-                shapes = capsuleExpressiveButtonShapes(restRadius = 18.dp, pressedRadius = 8.dp),
+            CapsuleTactileTonalButton(
+                onClick = onAutoDetectClick,
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Icon(

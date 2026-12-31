@@ -1,5 +1,8 @@
 package com.raf.capsuleos.presentation.profeatures
 
+import androidx.compose.animation.AnimatedVisibilityScope
+import androidx.compose.animation.SharedTransitionScope
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -28,7 +31,6 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
@@ -60,7 +62,10 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.raf.capsuleos.domain.model.NotificationRuleMode
 import com.raf.capsuleos.presentation.R
+import com.raf.capsuleos.presentation.common.CapsuleTactileIconButton
+import com.raf.capsuleos.presentation.common.HelpGuideItem
 import com.raf.capsuleos.presentation.common.InstalledAppInfo
+import com.raf.capsuleos.presentation.common.MenuHelpActionButton
 import com.raf.capsuleos.presentation.common.loadInstalledLauncherApps
 import com.raf.capsuleos.presentation.setup.SetupViewModel
 
@@ -73,6 +78,8 @@ private enum class RuleFilter { ALL, VIP, COMPACT, MUTED }
 @Composable
 fun NotificationRulesScreen(
     modifier: Modifier = Modifier,
+    sharedTransitionScope: SharedTransitionScope? = null,
+    animatedVisibilityScope: AnimatedVisibilityScope? = null,
     onBack: () -> Unit,
     viewModel: SetupViewModel = hiltViewModel(),
 ) {
@@ -81,6 +88,18 @@ fun NotificationRulesScreen(
     val prefs = uiState.preferences
     val haptics = LocalHapticFeedback.current
     val layoutDirection = LocalLayoutDirection.current
+
+    val sharedContainerModifier = if (sharedTransitionScope != null && animatedVisibilityScope != null) {
+        with(sharedTransitionScope) {
+            Modifier.sharedBounds(
+                sharedContentState = rememberSharedContentState(key = "nav_pro_notification_rules"),
+                animatedVisibilityScope = animatedVisibilityScope,
+                boundsTransform = { _, _ -> spring(dampingRatio = 0.84f, stiffness = 360f) },
+            )
+        }
+    } else {
+        Modifier
+    }
 
     var query by rememberSaveable { mutableStateOf("") }
     var filter by rememberSaveable { mutableStateOf(RuleFilter.ALL) }
@@ -112,10 +131,7 @@ fun NotificationRulesScreen(
         topBar = {
             TopAppBar(
                 navigationIcon = {
-                    IconButton(onClick = {
-                        haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
-                        onBack()
-                    }) {
+                    CapsuleTactileIconButton(onClick = onBack) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
                             contentDescription = stringResource(R.string.desc_navigate_back),
@@ -140,9 +156,31 @@ fun NotificationRulesScreen(
                         )
                     }
                 },
+                actions = {
+                    MenuHelpActionButton(
+                        title = stringResource(R.string.title_notification_rules),
+                        summary = stringResource(R.string.help_notif_rules_summary),
+                        items = listOf(
+                            HelpGuideItem(
+                                title = stringResource(R.string.rule_vip),
+                                description = stringResource(R.string.help_notif_rules_vip_desc),
+                            ),
+                            HelpGuideItem(
+                                title = stringResource(R.string.rule_compact),
+                                description = stringResource(R.string.help_notif_rules_compact_desc),
+                            ),
+                            HelpGuideItem(
+                                title = stringResource(R.string.rule_muted),
+                                description = stringResource(R.string.help_notif_rules_muted_desc),
+                            ),
+                        ),
+                    )
+                },
             )
         },
-        modifier = modifier.fillMaxSize(),
+        modifier = modifier
+            .fillMaxSize()
+            .then(sharedContainerModifier),
     ) { innerPadding ->
         Column(
             modifier = Modifier
@@ -162,7 +200,7 @@ fun NotificationRulesScreen(
                 leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
                 trailingIcon = {
                     if (query.isNotEmpty()) {
-                        IconButton(onClick = { query = "" }) {
+                        CapsuleTactileIconButton(onClick = { query = "" }) {
                             Icon(Icons.Rounded.Close, contentDescription = stringResource(R.string.desc_clear_search))
                         }
                     }

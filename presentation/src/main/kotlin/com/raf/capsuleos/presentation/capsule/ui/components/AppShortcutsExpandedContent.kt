@@ -27,12 +27,14 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.raf.capsuleos.domain.model.AppShortcutItem
+import com.raf.capsuleos.presentation.R
 import com.raf.capsuleos.presentation.common.rememberCachedImageBitmap
 
 private const val MAX_SHORTCUTS_PER_ROW = 5
@@ -50,6 +52,30 @@ fun AppShortcutsExpandedContent(
 ) {
     val rows = shortcuts.take(MAX_SHORTCUTS_PER_ROW * MAX_SHORTCUT_ROWS).chunked(MAX_SHORTCUTS_PER_ROW)
     val haptics = LocalHapticFeedback.current
+
+    if (shortcuts.isEmpty()) {
+        Column(
+            verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            modifier = modifier
+                .fillMaxSize()
+                .padding(horizontal = 20.dp, vertical = 14.dp),
+        ) {
+            Icon(
+                imageVector = Icons.Rounded.Apps,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.85f),
+                modifier = Modifier.size(28.dp),
+            )
+            Text(
+                text = stringResource(R.string.msg_shortcuts_empty),
+                style = MaterialTheme.typography.bodySmall,
+                color = Color.White.copy(alpha = 0.78f),
+                textAlign = TextAlign.Center,
+            )
+        }
+        return
+    }
 
     Column(
         verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically),

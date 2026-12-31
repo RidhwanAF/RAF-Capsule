@@ -58,6 +58,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import com.raf.capsuleos.domain.model.BinancePopularSymbols
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -863,7 +864,7 @@ private fun LandscapeBottomWingTelemetry(
             val isUp = (snap?.changePercent24h ?: 0.0) >= 0.0
             CompactVerticalBadgeText(
                 text = snap?.let { MarketPriceFormatter.formatCompactPrice(it.lastPrice).take(5) }
-                    ?: content.activeSymbol.take(4),
+                    ?: BinancePopularSymbols.displayShortLabel(content.activeSymbol).take(4),
                 color = if (isUp) Color(0xFF34D399) else Color(0xFFFB7185),
             )
         }

@@ -23,7 +23,7 @@ import kotlinx.serialization.json.Json
  */
 object CapsulePreferencesJsonCodec {
     const val CURRENT_SCHEMA_VERSION = 1
-    const val APP_VERSION = "1.6.0"
+    const val APP_VERSION = "1.7.0"
     const val MAX_SHORTCUT_APPS = 10
 
     private val json = Json {
@@ -132,7 +132,7 @@ object CapsulePreferencesJsonCodec {
         }.toMap()
         val parsedMuted = mutedNotificationPackages.filter { it.isNotBlank() }.toSet()
         val normalizedSymbols = selectedMarketSymbols
-            .map { it.trim().uppercase() }
+            .map { BinancePopularSymbols.resolveAlias(it) }
             .filter { BinancePopularSymbols.isValidSymbol(it) }
             .distinct()
             .take(BinancePopularSymbols.MAX_SELECTED_SYMBOLS)
@@ -303,7 +303,7 @@ private data class CapsulePreferencesBackupDto(
     val drivingModeMuteNonVipNotifications: Boolean = true,
     val notificationAppRules: Map<String, String> = emptyMap(),
     val enableLiveMarketTicker: Boolean = false,
-    val selectedMarketSymbols: List<String> = emptyList(),
+    val selectedMarketSymbols: List<String> = BinancePopularSymbols.DEFAULT_SELECTED_SYMBOLS,
     val shortcutAppPackages: List<String> = emptyList(),
     val autoCheckAppUpdates: Boolean = true,
 )
