@@ -16,7 +16,7 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/Version-v1.4.0-1976D2" alt="版本 v1.4.0" />
+  <img src="https://img.shields.io/badge/Version-v1.6.0-1976D2" alt="版本 v1.6.0" />
   <img src="https://img.shields.io/badge/Min%20SDK-33%20(Android%2013)-3DDC84?logo=android&logoColor=white" alt="Min SDK 33" />
   <img src="https://img.shields.io/badge/Target%20SDK-37%20(Android%2017)-0078D7?logo=android&logoColor=white" alt="Target SDK 37" />
   <img src="https://img.shields.io/badge/Languages-14%20种语言-9C27B0" alt="14 种语言" />
@@ -65,9 +65,16 @@
 - **完整横屏模式**：跟随旋转后的摄像头位置，提供侧边纵向胶囊、纵向状态气泡与垂直指示点、全高卡片（手电筒保持紧凑方卡）、横向展开收起与纵向滑动切换。
 - **挖孔两侧实时信息栏**：在展开卡片顶部左右分别展示应用图标名称，以及带秒数的实时时钟和点击直达日历的完整日期。
 - **独立状态气泡**：支持手电筒、热点、实时活动、飞行模式、勿扰模式、省电模式、VPN、静音/振动、流量节省共 9 种状态。
-- **节拍响应音频可视化（零第三方依赖）**：采用 Android 原生 `Visualizer`（`audioSessionId = 0`）、经 `AudioManager.getStreamVolumeDb` 补偿的 32 位 `MEASUREMENT_MODE_PEAK_RMS` 硬件响度检测与纯 Kotlin 三频段 FFT 分析（`bass`、`mid`、`high`、`beatPulse`），实现均衡器级动态响应——舒缓音乐柔和律动，重低音鼓点强劲爆发，覆盖 **State 3 展开卡片**（AGSL 音浪背景、边框神经流光、屏幕外圈光晕、精致专辑框、旋转 M3 曲奇按钮）及 **State 2 / State 1 紧凑视图**（`横向胶囊`、`摄像头环`、`专辑环` 与实时三频段 EQ 条）。
-- **媒体播放器、LRC 歌词与全新音量混音器**：多会话切换、实时歌词、音频输出切换、支持点击静音与实时百分比显示的磨砂音量条及响铃/振动/静音分段栏。
-- **独立权限中心 + Shizuku + 小米澎湃 OS 专项兼容**：支持 **Shizuku** 免电脑一键授予 `WRITE_SECURE_SETTINGS`、ADB 命令一键复制，并针对小米 / Redmi / POCO 设备提供防崩溃保护与自启动/省电无限制/后台弹出界面快捷入口（不影响 Pixel 行为）。
+- **丝滑 AGSL 着色器与节拍同步（v1.6.0）**：Android 原生 `Visualizer`（`audioSessionId = 0`）、32 位 `MEASUREMENT_MODE_PEAK_RMS`、纯 Kotlin 三频段 FFT、2D 单纯形噪声、解析式 `dp` 空间点阵神经元、线性色彩混合及 IGN 抖动。内置 **4 种光晕预设**（*Gemini Stardust*、*Aurora Mist*、*Minimal Rim*、*Classic Dots*）与节拍灵敏度（`0.5x–1.5x`）。
+- **蓝牙独立延迟配置与智能驾驶模式**：按蓝牙设备保存音频延迟、提供 **120 BPM 点击同步校准器**，并在连接车载蓝牙时自动开启**驾驶模式**（更大媒体按钮、持续微光、可选静音非 VIP 通知）。
+- **Now Brief 工具与通知规则**：内置 **媒体睡眠定时器**（`15 / 30 / 60 分钟`）、**实时迷你秒表**、按应用通知规则（默认 / VIP 自动展开 / 仅紧凑 / 静音）以及基于 Android SAF 的 **JSON 备份与恢复**（无需存储权限）。
+- **Binance 实时行情（默认关闭）**：使用免密公开 WebSocket（最多 5 个交易对，胶囊 4.5 秒轮播，展开顶部芯片切换，丝滑贝塞尔图表支持**单指长按十字线**与**双指 Δ 尺子**）。关闭时绝不建立连接。
+- **可滑动应用快捷卡片**：在摄像头胶囊上滑动即可呼出快捷方式卡片，展开后最多以 **2 行展示 10 个应用**。
+- **应用内自动更新（GitHub Releases）**：下载在悬浮窗服务内执行，关闭应用后仍以 **Live Activity 进度条**继续。具备 HTTPS 白名单、防降级、`SHA-256` 校验、**APK 签名证书固定**与受限 `FileProvider`。
+- **媒体播放器、LRC 歌词与全新音量混音器**：多会话切换、实时歌词、音频输出切换、支持点击静音与实时百分比显示的磨砂音量条。
+- **独立权限中心 + Shizuku + 小米澎湃 OS 专项兼容**：支持 **Shizuku** 免电脑一键授予 `WRITE_SECURE_SETTINGS`、ADB 命令一键复制，并针对小米 / Redmi / POCO 设备提供防崩溃保护。
+
+**技术栈更新 (v1.6.0)**：Gradle `9.9.4` • AGP `9.5.3` • Kotlin `2.4.21` • KSP `2.3.16` • Compose BOM `2026.12.00` • Material 3 `1.5.0` • Hilt `2.61` • Navigation 3 `1.2.2` • OkHttp `5.5.1` • `kotlinx-serialization-json:1.13.0`
 
 ---
 
@@ -75,7 +82,8 @@
 
 1. 前往 [GitHub Releases](https://github.com/RidhwanAF/RAF-Capsule/releases/latest) 下载最新 `app-release.apk` 并安装（推荐使用 `adb install -r app-release.apk`）。
 2. 打开 **RAF Capsule OS → 权限与设置**，授予无障碍服务和通知使用权。
-3. 授予 `WRITE_SECURE_SETTINGS`（隐藏系统重复悬浮通知）与 `RECORD_AUDIO`（音频节拍可视化）：
+3. 额外可选权限：**`REQUEST_INSTALL_PACKAGES`**（仅用于应用内更新调用系统安装器，配合受限 `FileProvider`）。
+4. 授予 `WRITE_SECURE_SETTINGS`（隐藏系统重复悬浮通知）与 `RECORD_AUDIO`（音频节拍可视化）：
    - **Shizuku（无需电脑）**：通过无线调试启动 [Shizuku](https://shizuku.rikka.app/)，在应用内点击 **通过 Shizuku 授权**。
    - **ADB**：
      ```bash

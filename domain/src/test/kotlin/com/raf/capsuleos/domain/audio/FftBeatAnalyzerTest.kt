@@ -182,4 +182,56 @@ class FftBeatAnalyzerTest {
         val validNext = analyzer.analyze(kick, 48_000_000, loudnessGain = 0.95f, nowElapsedMs = 520L)
         assertEquals("Kick after 190ms refractory window should trigger", 2, validNext.beatHitSeq)
     }
+
+    @Test
+    fun `given quiet normalized agc pumping, when analyzed, then emits zero beat hits and calm mood`() {
+        val analyzer = FftBeatAnalyzer()
+        val silent = ByteArray(1024)
+        val agcNoisy = ByteArray(1024).apply {
+            this[2] = 95
+            this[3] = 50
+            this[4] = 100
+            this[5] = 45
+            this[16] = 80
+            this[17] = 40
+        }
+
+        var latest = AudioBeatState.Silent
+        var elapsedMs = 0L
+        repeat(12) {
+            elapsedMs += 50L
+            analyzer.analyze(silent, 48_000_000, loudnessGain = 0.12f, nowElapsedMs = elapsedMs)
+            elapsedMs += 50L
+            latest = analyzer.analyze(agcNoisy, 48_000_000, loudnessGain = 0.12f, nowElapsedMs = elapsedMs)
+        }
+
+        assertEquals("Quiet AGC pumping must not emit beat hits", 0, latest.beatHitSeq)
+        assertTrue("Expected calm mood (< 0.10) but was ${latest.moodIntensity}", latest.moodIntensity < 0.10f)
+    }
+
+    @Test
+    fun `given strong mid and high vocal transient with zero bass, when analyzed, then emits zero kick hits`() {
+        val analyzer = FftBeatAnalyzer()
+        val silent = ByteArray(1024)
+        val vocalFrame = ByteArray(1024).apply {
+            // 20 * 46.875Hz = 937.5Hz (mid), 80 * 46.875Hz = 3750Hz (high)
+            this[40] = 115
+            this[41] = 60
+            this[42] = 110
+            this[43] = 55
+            this[160] = 105
+            this[161] = 50
+        }
+
+        var latest = AudioBeatState.Silent
+        var elapsedMs = 0L
+        repeat(8) {
+            elapsedMs += 50L
+            analyzer.analyze(silent, 48_000_000, loudnessGain = 0.85f, nowElapsedMs = elapsedMs)
+            elapsedMs += 50L
+            latest = analyzer.analyze(vocalFrame, 48_000_000, loudnessGain = 0.85f, nowElapsedMs = elapsedMs)
+        }
+
+        assertEquals("Pure mid/high vocal transient must not trigger kick beat hits", 0, latest.beatHitSeq)
+    }
 }

@@ -247,6 +247,19 @@ class MediaSessionRepositoryImpl @Inject constructor(
         }
     }
 
+    override fun pauseActiveMedia() {
+        val controllers = synchronized(sessionsLock) { allControllers }
+        controllers.forEach { controller ->
+            val state = controller.playbackState?.state
+            if (state == PlaybackState.STATE_PLAYING || state == PlaybackState.STATE_BUFFERING) {
+                try {
+                    controller.transportControls.pause()
+                } catch (_: Exception) {
+                }
+            }
+        }
+    }
+
     override fun skipNext(sessionTokenKey: String?) {
         resolveTargetController(sessionTokenKey)?.transportControls?.skipToNext()
     }

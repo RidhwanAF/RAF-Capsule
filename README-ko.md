@@ -16,7 +16,7 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/Version-v1.4.0-1976D2" alt="Version v1.4.0" />
+  <img src="https://img.shields.io/badge/Version-v1.6.0-1976D2" alt="Version v1.6.0" />
   <img src="https://img.shields.io/badge/Min%20SDK-33%20(Android%2013)-3DDC84?logo=android&logoColor=white" alt="Min SDK 33" />
   <img src="https://img.shields.io/badge/Target%20SDK-37%20(Android%2017)-0078D7?logo=android&logoColor=white" alt="Target SDK 37" />
   <img src="https://img.shields.io/badge/Languages-14개%20언어-9C27B0" alt="14 Languages" />
@@ -65,9 +65,16 @@
 - **완벽한 가로 모드**: 회전된 카메라 측면에 맞춰 수직 필, 수직 상태 버블 및 수직 도트 인디케이터, 전체 높이 카드, 가로 스와이프 열기/닫기 및 세로 스와이프 전환 지원.
 - **카메라 양옆 라이브 바**: 확장 카드 상단 빈 공간에 앱 아이콘+이름, 초 단위 시계, 캘린더 앱을 바로 여는 날짜 표시 배치.
 - **분리된 상태 버블**: 손전등, 핫스팟, 실시간 활동, 비행기 모드, 방해 금지, 배터리 절약, VPN, 무음/진동, 데이터 절약 등 최대 9개 지표 표시.
-- **비트 반응형 오디오 비주얼라이저 (서드파티 라이브러리 제로)**: Android 기본 `Visualizer` (`audioSessionId = 0`), `AudioManager.getStreamVolumeDb` 보정이 적용된 32비트 `MEASUREMENT_MODE_PEAK_RMS`, 순수 Kotlin 3밴드 FFT 분석(`bass`, `mid`, `high`, `beatPulse`)으로 잔잔한 곡은 부드럽게, 강한 비트는 역동적으로 반응합니다. **확장 미디어 카드(State 3)**(AGSL 웨이브 배경, 뉴런 테두리, 화면 외곽 오라, 깔끔한 앨범 프레임, 회전하는 M3 쿠키)와 **콤팩트 화면(State 2 / State 1)**(`가로 필`, `카메라 링`, `앨범 카드`, 실시간 3밴드 EQ 바) 모두 음악에 맞춰 동기화됩니다.
+- **부드러운 AGSL 셰이더 & 비트 동기화 (v1.6.0)**: Android `Visualizer` (`audioSessionId = 0`), 32비트 `MEASUREMENT_MODE_PEAK_RMS`, 순수 Kotlin 3밴드 FFT, 2D 심플렉스 노이즈, 해석적 `dp` 도트 뉴런, 선형 컬러 블렌딩, IGN 디더링 적용. **4가지 글로우 프리셋**(*Gemini Stardust*, *Aurora Mist*, *Minimal Rim*, *Classic Dots*)과 비트 감도(`0.5x–1.5x`) 지원.
+- **Bluetooth 기기별 프로필 & 스마트 드라이빙 모드**: 기기별 오디오 오프셋, **120 BPM 탭-싱크 보정기**, 차량 Bluetooth 연결 시 **드라이빙 모드**(큰 미디어 버튼, 앰비언트 글로우 유지, 비-VIP 알림 음소거 옵션).
+- **Now Brief 유틸리티 & 알림 규칙**: **수면 타이머**(`15 / 30 / 60분`), **실시간 미니 스톱워치**, 앱별 알림 규칙(기본/VIP/축소/음소거), Android SAF 기반 **JSON 백업 및 복원**(저장소 권한 불필요).
+- **Binance 실시간 시세 티커 (기본 꺼짐)**: 키가 필요 없는 공개 WebSocket 사용(최대 5개 심볼, 4.5초 순환, 상단 칩 전환, 애니메이션 베지어 차트 + **1손가락 길게 눌러 가격 확인** 및 **2손가락 Δ 눈금자**). 꺼져 있으면 연결하지 않습니다.
+- **스와이프 앱 바로가기 카드**: 카메라 알약을 밀어 호출하며 확장 시 최대 **2줄·10개 앱**을 표시합니다.
+- **앱 내 자동 업데이트 (GitHub Releases)**: 오버레이 서비스 내에서 다운로드되어 앱을 닫아도 **Live Activity 진행률 바**로 계속됩니다. HTTPS 허용 목록, 다운그레이드 방지, **SHA-256 체크섬**, **APK 서명 인증서 피닝** 및 제한된 `FileProvider`로 안전하게 설치합니다.
 - **미디어 플레이어, LRC 가사 & 볼륨 믹서**: 다중 미디어 세션, 실시간 가사, 오디오 출력 전환, 탭 음소거 및 퍼센트 표시가 적용된 M3 Expressive 볼륨 믹서.
-- **전용 권한 허브 + Shizuku + Xiaomi HyperOS 호환성**: PC 없이 **Shizuku**로 원탭 `WRITE_SECURE_SETTINGS` 부여, ADB 명령어 복사, Xiaomi/Redmi/POCO 전용 백그라운드 보호 및 충돌 방지 가드(Pixel 동작 변경 없음).
+- **전용 권한 허브 + Shizuku + Xiaomi HyperOS 호환성**: PC 없이 **Shizuku**로 원탭 `WRITE_SECURE_SETTINGS` 부여, ADB 명령어 복사, Xiaomi/Redmi/POCO 전용 백그라운드 보호.
+
+**최신 스택 (v1.6.0)**: Gradle `9.9.4` • AGP `9.5.3` • Kotlin `2.4.21` • KSP `2.3.16` • Compose BOM `2026.12.00` • Material 3 `1.5.0` • Hilt `2.61` • Navigation 3 `1.2.2` • OkHttp `5.5.1` • `kotlinx-serialization-json:1.13.0`
 
 ---
 
@@ -75,7 +82,8 @@
 
 1. [GitHub Releases](https://github.com/RidhwanAF/RAF-Capsule/releases/latest)에서 최신 `app-release.apk`를 다운로드해 설치합니다 (`adb install -r app-release.apk` 권장).
 2. 앱 내 **권한 및 설정** 화면에서 **접근성**과 **알림 접근**을 허용합니다.
-3. `WRITE_SECURE_SETTINGS`(중복 시스템 헤드업 알림 숨김) 및 `RECORD_AUDIO`(비트 반응형 비주얼라이저) 부여:
+3. 추가 선택 권한: **`REQUEST_INSTALL_PACKAGES`** (앱 내 업데이트 시 시스템 설치 관리자 실행용, 제한된 `FileProvider` 사용).
+4. `WRITE_SECURE_SETTINGS`(중복 시스템 헤드업 알림 숨김) 및 `RECORD_AUDIO`(비트 반응형 비주얼라이저) 부여:
    - **Shizuku (PC 불필요)**: 무선 디버깅으로 [Shizuku](https://shizuku.rikka.app/) 실행 후 **Shizuku로 허용** 탭.
    - **ADB**:
      ```bash

@@ -45,12 +45,17 @@ fun SetupScreen(
     onOpenSimulation: () -> Unit = {},
     onOpenPermissions: () -> Unit = {},
     onOpenAppSettings: () -> Unit = {},
+    onOpenVisualsAudioDriving: () -> Unit = {},
+    onOpenNotificationRules: () -> Unit = {},
+    onOpenMarketTickerSettings: () -> Unit = {},
+    onOpenAppShortcutsSettings: () -> Unit = {},
     viewModel: SetupViewModel = hiltViewModel(),
 ) {
     val context = LocalContext.current
     val resources = LocalResources.current
     val lifecycleOwner = LocalLifecycleOwner.current
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val updateState by viewModel.updateState.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
     val coroutineScope = rememberCoroutineScope()
     val bluetoothPermissionLauncher = rememberLauncherForActivityResult(
@@ -110,6 +115,7 @@ fun SetupScreen(
 
     SetupContent(
         uiState = uiState,
+        updateState = updateState,
         adbCommand = adbCommand,
         snackbarHostState = snackbarHostState,
         sharedTransitionScope = sharedTransitionScope,
@@ -147,6 +153,13 @@ fun SetupScreen(
         onOpenSimulation = onOpenSimulation,
         onOpenPermissions = onOpenPermissions,
         onOpenAppSettings = onOpenAppSettings,
+        onOpenVisualsAudioDriving = onOpenVisualsAudioDriving,
+        onOpenNotificationRules = onOpenNotificationRules,
+        onOpenMarketTickerSettings = onOpenMarketTickerSettings,
+        onOpenAppShortcutsSettings = onOpenAppShortcutsSettings,
+        onStartUpdateDownload = viewModel::startUpdateDownload,
+        onInstallUpdate = viewModel::installUpdate,
+        onDismissUpdate = viewModel::dismissUpdatePrompt,
         onAutoDetectCamera = { viewModel.autoDetectCameraPosition(context) },
         onUpdatePreferences = viewModel::updatePreferences,
         onTestVolume = { viewModel.triggerTestAction(CapsuleTestAction.VOLUME) },

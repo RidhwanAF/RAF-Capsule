@@ -202,11 +202,11 @@ fun WavyMediaSlider(
         val activeLen = (thumbX - startX).coerceAtLeast(0f)
         if (activeLen > 1f) {
             val live = beatEnvelope.isAudioLive && isPlaying
-            val baseAmpDp = 2.15f + (if (live) beatEnvelope.beatPulse * 1.45f + beatEnvelope.bass * 0.55f else 0f)
+            val baseAmpDp = 1.95f + (if (live) beatEnvelope.beatPulse * 0.70f + beatEnvelope.bass * 0.35f else 0f)
             val ampPx = (baseAmpDp * playAmpFactor).dp.toPx()
-            val phase = beatEnvelope.moodFlowTime * 5.2f
+            val phase = beatEnvelope.moodFlowTime * 3.8f
             val wavelengthPx = 22.dp.toPx()
-            val stepPx = 3.dp.toPx()
+            val stepPx = 1.75.dp.toPx()
 
             wavePath.rewind()
             var x = startX

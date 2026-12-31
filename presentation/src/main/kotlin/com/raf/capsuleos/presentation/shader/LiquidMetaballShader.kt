@@ -39,7 +39,7 @@ object LiquidMetaballShader {
                 max(uMainCorner, 1.0)
             );
             float merged = (uBlendK > 0.25) ? smin(dSat, dMain, uBlendK) : dSat;
-            float alpha = smoothstep(1.0, -0.8, merged);
+            float alpha = 1.0 - smoothstep(-0.8, 1.0, merged);
             return half4(0.0, 0.0, 0.0, half(alpha));
         }
     """

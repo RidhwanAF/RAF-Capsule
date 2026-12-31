@@ -21,6 +21,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.AirplanemodeActive
 import androidx.compose.material.icons.rounded.Alarm
+import androidx.compose.material.icons.rounded.Apps
+import androidx.compose.material.icons.automirrored.rounded.TrendingUp
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.BatterySaver
 import androidx.compose.material.icons.rounded.BluetoothConnected
@@ -563,6 +565,18 @@ private fun FlankStartIdentity(
             fallbackIcon = Icons.Rounded.LockOpen,
             tint = primary,
             label = "",
+        )
+        is CapsuleContent.MarketTicker -> FlankBadgeRow(
+            bitmap = null,
+            fallbackIcon = androidx.compose.material.icons.Icons.AutoMirrored.Rounded.TrendingUp,
+            tint = if (content.isStreamConnected) Color(0xFF34D399) else Color(0xFFFBBF24),
+            label = stringResource(R.string.label_market_flank_badge),
+        )
+        is CapsuleContent.AppShortcuts -> FlankBadgeRow(
+            bitmap = null,
+            fallbackIcon = androidx.compose.material.icons.Icons.Rounded.Apps,
+            tint = primary,
+            label = stringResource(R.string.label_app_shortcuts),
         )
         else -> Unit
     }

@@ -20,15 +20,18 @@ import androidx.navigation3.ui.NavDisplay
 import com.raf.capsuleos.presentation.appsettings.AppSettingsScreen
 import com.raf.capsuleos.presentation.customization.CustomizationScreen
 import com.raf.capsuleos.presentation.permissions.PermissionsScreen
+import com.raf.capsuleos.presentation.profeatures.AppShortcutsSettingsScreen
+import com.raf.capsuleos.presentation.profeatures.MarketTickerSettingsScreen
+import com.raf.capsuleos.presentation.profeatures.NotificationRulesScreen
+import com.raf.capsuleos.presentation.profeatures.VisualsAudioDrivingScreen
 import com.raf.capsuleos.presentation.setup.SetupScreen
 import com.raf.capsuleos.presentation.simulation.SimulationScreen
 
 /**
  * Top-level Jetpack Navigation 3 host managing [CapsuleRoute.Setup], separate customization screens
  * ([CapsuleRoute.CameraPosition], [CapsuleRoute.BehaviorLayout], [CapsuleRoute.IndicatorsMedia],
- * [CapsuleRoute.GesturesActions]), [CapsuleRoute.Simulation], and [CapsuleRoute.AppSettings]
- * with Material 3 Expressive depth scaling (`0.94 -> 1.0` forward, `1.0 -> 0.90` pop) and
- * [SharedTransitionLayout] morphing.
+ * [CapsuleRoute.GesturesActions]), pro feature destinations, [CapsuleRoute.Simulation],
+ * and [CapsuleRoute.AppSettings].
  *
  * @param modifier Applied to the root [SharedTransitionLayout] container.
  */
@@ -109,6 +112,26 @@ fun CapsuleNavHost(
                                 backStack.add(CapsuleRoute.AppSettings)
                             }
                         },
+                        onOpenVisualsAudioDriving = {
+                            if (backStack.lastOrNull() != CapsuleRoute.VisualsAudioDriving) {
+                                backStack.add(CapsuleRoute.VisualsAudioDriving)
+                            }
+                        },
+                        onOpenNotificationRules = {
+                            if (backStack.lastOrNull() != CapsuleRoute.NotificationRules) {
+                                backStack.add(CapsuleRoute.NotificationRules)
+                            }
+                        },
+                        onOpenMarketTickerSettings = {
+                            if (backStack.lastOrNull() != CapsuleRoute.MarketTickerSettings) {
+                                backStack.add(CapsuleRoute.MarketTickerSettings)
+                            }
+                        },
+                        onOpenAppShortcutsSettings = {
+                            if (backStack.lastOrNull() != CapsuleRoute.AppShortcutsSettings) {
+                                backStack.add(CapsuleRoute.AppShortcutsSettings)
+                            }
+                        },
                     )
                 }
                 entry<CapsuleRoute.CameraPosition> {
@@ -163,6 +186,18 @@ fun CapsuleNavHost(
                         animatedVisibilityScope = LocalNavAnimatedContentScope.current,
                         onBack = popBack,
                     )
+                }
+                entry<CapsuleRoute.VisualsAudioDriving> {
+                    VisualsAudioDrivingScreen(onBack = popBack)
+                }
+                entry<CapsuleRoute.NotificationRules> {
+                    NotificationRulesScreen(onBack = popBack)
+                }
+                entry<CapsuleRoute.MarketTickerSettings> {
+                    MarketTickerSettingsScreen(onBack = popBack)
+                }
+                entry<CapsuleRoute.AppShortcutsSettings> {
+                    AppShortcutsSettingsScreen(onBack = popBack)
                 }
             },
         )

@@ -15,31 +15,55 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.TrendingUp
+import androidx.compose.material.icons.rounded.Apps
+import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.ChevronRight
+import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.SystemUpdate
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.raf.capsuleos.domain.model.AppUpdateInfo
+import com.raf.capsuleos.domain.model.AppUpdateState
 import com.raf.capsuleos.domain.model.CapsulePreferences
+import com.raf.capsuleos.domain.model.NotificationRuleMode
 import com.raf.capsuleos.presentation.R
 import com.raf.capsuleos.presentation.navigation.CustomizationSection
 import com.raf.capsuleos.presentation.setup.components.CameraPositionCard
 import com.raf.capsuleos.presentation.setup.components.CapsuleBehaviorCard
 import com.raf.capsuleos.presentation.setup.components.GestureSettingsCard
+import java.util.Locale
 import com.raf.capsuleos.presentation.setup.components.IndicatorsAndMediaCard
 import com.raf.capsuleos.presentation.setup.components.QuickTestTriggersCard
 import com.raf.capsuleos.presentation.setup.components.SetupCategoryCard
@@ -48,14 +72,13 @@ private val MAIN_MENU_MAX_WIDTH = 1040.dp
 
 /**
  * Home dashboard separating Setup & Permissions from expandable/collapsible Capsule Configuration
- * category cards. Uses a single centered scrollable column with max width per main menu card and
- * edge-to-edge non-clipping Scaffold padding, while sub-items inside each expanded menu split
- * dynamically via FlowRow in landscape.
+ * category cards and dedicated Pro Feature extension destinations.
  */
 @Composable
 fun SetupContent(
     modifier: Modifier = Modifier,
     uiState: SetupUiState,
+    updateState: AppUpdateState = AppUpdateState.Idle,
     adbCommand: String,
     snackbarHostState: SnackbarHostState,
     sharedTransitionScope: SharedTransitionScope? = null,
@@ -72,6 +95,13 @@ fun SetupContent(
     onOpenSimulation: () -> Unit,
     onOpenPermissions: () -> Unit = {},
     onOpenAppSettings: () -> Unit,
+    onOpenVisualsAudioDriving: () -> Unit = {},
+    onOpenNotificationRules: () -> Unit = {},
+    onOpenMarketTickerSettings: () -> Unit = {},
+    onOpenAppShortcutsSettings: () -> Unit = {},
+    onStartUpdateDownload: (AppUpdateInfo) -> Unit = {},
+    onInstallUpdate: (String) -> Unit = {},
+    onDismissUpdate: () -> Unit = {},
     onAutoDetectCamera: () -> Unit,
     onUpdatePreferences: ((CapsulePreferences) -> CapsulePreferences) -> Unit,
     onTestVolume: () -> Unit,
@@ -147,6 +177,67 @@ fun SetupContent(
                     bottom = innerPadding.calculateBottomPadding() + 20.dp,
                 ),
         ) {
+            if (updateState is AppUpdateState.Available || updateState is AppUpdateState.ReadyToInstall) {
+                val versionName = when (updateState) {
+                    is AppUpdateState.Available -> updateState.info.versionName
+                    is AppUpdateState.ReadyToInstall -> updateState.info.versionName
+                }
+                Card(
+                    shape = RoundedCornerShape(22.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
+                    modifier = mainCardModifier,
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        modifier = Modifier.padding(14.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.SystemUpdate,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                        )
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = stringResource(R.string.title_update_available, versionName),
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer,
+                            )
+                            Text(
+                                text = if (updateState is AppUpdateState.ReadyToInstall) {
+                                    stringResource(R.string.msg_update_ready_install)
+                                } else {
+                                    stringResource(R.string.msg_update_overlay_download_note)
+                                },
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.85f),
+                            )
+                        }
+                        TextButton(onClick = onDismissUpdate) {
+                            Text(stringResource(R.string.action_dismiss))
+                        }
+                        Button(onClick = {
+                            if (updateState is AppUpdateState.Available) {
+                                onStartUpdateDownload(updateState.info)
+                            } else if (updateState is AppUpdateState.ReadyToInstall) {
+                                onInstallUpdate(updateState.apkFilePath)
+                            }
+                        }) {
+                            Text(
+                                text = stringResource(
+                                    if (updateState is AppUpdateState.ReadyToInstall) {
+                                        R.string.action_install
+                                    } else {
+                                        R.string.action_download
+                                    },
+                                ),
+                            )
+                        }
+                    }
+                }
+            }
+
             SetupCategoryCard(
                 uiState = uiState,
                 adbCommand = adbCommand,
@@ -162,6 +253,57 @@ fun SetupContent(
                 onToggleStartPause = onToggleStartPause,
                 onOpenSimulation = onOpenSimulation,
                 onOpenPermissions = onOpenPermissions,
+                modifier = mainCardModifier,
+            )
+
+            Text(
+                text = stringResource(R.string.title_pro_features_section),
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.primary,
+                fontWeight = FontWeight.Bold,
+                modifier = mainCardModifier.padding(start = 4.dp, top = 4.dp),
+            )
+
+            val prefs = uiState.preferences
+            val vipCount = prefs.notificationAppRules.values.count { it == NotificationRuleMode.VIP_AUTO_EXPAND }
+            val mutedCount = (prefs.notificationAppRules.filterValues { it == NotificationRuleMode.MUTED }.keys +
+                prefs.mutedNotificationPackages).size
+            val marketBadge = if (prefs.enableLiveMarketTicker) {
+                "${prefs.selectedMarketSymbols.size}/5"
+            } else {
+                stringResource(R.string.label_off)
+            }
+
+            ProFeatureNavCard(
+                icon = Icons.Rounded.AutoAwesome,
+                title = stringResource(R.string.title_visuals_audio_driving),
+                subtitle = stringResource(R.string.msg_visuals_audio_driving_desc),
+                badge = "${"%.1f".format(Locale.US, prefs.beatSensitivity)}x",
+                onClick = onOpenVisualsAudioDriving,
+                modifier = mainCardModifier,
+            )
+            ProFeatureNavCard(
+                icon = Icons.Rounded.NotificationsActive,
+                title = stringResource(R.string.title_notification_rules),
+                subtitle = stringResource(R.string.msg_notification_rules_desc),
+                badge = "$vipCount VIP · $mutedCount",
+                onClick = onOpenNotificationRules,
+                modifier = mainCardModifier,
+            )
+            ProFeatureNavCard(
+                icon = Icons.AutoMirrored.Rounded.TrendingUp,
+                title = stringResource(R.string.title_market_ticker),
+                subtitle = stringResource(R.string.msg_market_ws_short),
+                badge = marketBadge,
+                onClick = onOpenMarketTickerSettings,
+                modifier = mainCardModifier,
+            )
+            ProFeatureNavCard(
+                icon = Icons.Rounded.Apps,
+                title = stringResource(R.string.title_app_shortcuts_settings),
+                subtitle = stringResource(R.string.msg_shortcuts_short_desc),
+                badge = "${prefs.shortcutAppPackages.size}/10",
+                onClick = onOpenAppShortcutsSettings,
                 modifier = mainCardModifier,
             )
 
@@ -244,6 +386,77 @@ fun SetupContent(
                 onTestUnlock = onTestUnlock,
                 onTestNotification = onTestNotification,
                 modifier = mainCardModifier,
+            )
+        }
+    }
+}
+
+@Composable
+private fun ProFeatureNavCard(
+    modifier: Modifier = Modifier,
+    icon: ImageVector,
+    title: String,
+    subtitle: String,
+    badge: String,
+    onClick: () -> Unit,
+) {
+    val haptics = LocalHapticFeedback.current
+    Card(
+        shape = RoundedCornerShape(22.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+        modifier = modifier
+            .clip(RoundedCornerShape(22.dp))
+            .clickable {
+                haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                onClick()
+            },
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 14.dp),
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(22.dp),
+            )
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            Surface(
+                shape = RoundedCornerShape(10.dp),
+                color = MaterialTheme.colorScheme.secondaryContainer,
+            ) {
+                Text(
+                    text = badge,
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSecondaryContainer,
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                )
+            }
+            Spacer(modifier = Modifier.width(2.dp))
+            Icon(
+                imageVector = Icons.Rounded.ChevronRight,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
     }

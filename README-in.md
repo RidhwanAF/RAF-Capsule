@@ -16,7 +16,7 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/Version-v1.4.0-1976D2" alt="Versi v1.4.0" />
+  <img src="https://img.shields.io/badge/Version-v1.6.0-1976D2" alt="Versi v1.6.0" />
   <img src="https://img.shields.io/badge/Min%20SDK-33%20(Android%2013)-3DDC84?logo=android&logoColor=white" alt="Min SDK 33" />
   <img src="https://img.shields.io/badge/Target%20SDK-37%20(Android%2017)-0078D7?logo=android&logoColor=white" alt="Target SDK 37" />
   <img src="https://img.shields.io/badge/UI-Jetpack%20Compose%20M3%20Expressive-4285F4?logo=jetpackcompose&logoColor=white" alt="Jetpack Compose" />
@@ -111,9 +111,16 @@
 - **Mode Lanskap Penuh**: Mengikuti posisi kamera saat layar diputar dengan pil vertikal, gelembung status terpisah vertikal dengan indikator titik vertikal, kartu tinggi penuh (kecuali Senter), geser horizontal untuk buka/tutup, dan geser vertikal untuk ganti kartu.
 - **Bilah Samping Kamera**: Menampilkan ikon + nama aplikasi di satu sisi kamera dan jam aktif (dengan detik) + tanggal lengkap yang dapat diketuk untuk membuka aplikasi Kalender di sisi lainnya.
 - **Gelembung Status Terpisah**: Mendukung hingga 9 indikator sistem (Senter, Hotspot, Aktivitas Langsung, Mode Pesawat, Jangan Ganggu, Penghemat Baterai, VPN, Hening/Getar, Penghemat Data) dengan posisi yang dapat dikustomisasi.
-- **Visualizer Audio Reaktif Ketukan (Tanpa Library Pihak Ketiga)**: Menggunakan Android `Visualizer` (`audioSessionId = 0`) + pengukuran `MEASUREMENT_MODE_PEAK_RMS` 32-bit yang dikompensasi `AudioManager.getStreamVolumeDb` + analisis FFT 3-band Kotlin murni (`bass`, `mid`, `high`, `beatPulse`) bergaya equalizer — musik santai tetap lembut sementara ketukan keras memicu animasi pada **Kartu Pemutar Media Penuh** (ombak AGSL, border neuron, aura layar luar, bingkai album studio, ikon cookie berputar) dan **Tampilan Ringkas State 2 / State 1** (`Pil Horizontal`, `Cincin Kamera`, `Kartu Album`, serta bar EQ 3-band langsung).
+- **Visualizer Audio Reaktif Ketukan & Shader AGSL Halus (v1.6.0)**: Menggunakan Android `Visualizer` (`audioSessionId = 0`), `MEASUREMENT_MODE_PEAK_RMS` 32-bit, analisis FFT 3-band Kotlin murni, noise simplex 2D, neuron titik analitis ruang-`dp`, blending warna linear, dan dithering IGN — lengkap dengan **4 Preset Cahaya** (*Gemini Stardust*, *Aurora Mist*, *Minimal Rim*, *Classic Dots*) serta slider sensitivitas beat (`0.5x–1.5x`).
+- **Profil Sinkronisasi Audio per Bluetooth & Mode Berkendara Cerdas**: Atur offset audio per perangkat Bluetooth, ukur latensi dengan **Kalibrator Ketuk-Sinkron 120 BPM**, dan aktifkan **Mode Berkendara** (tombol media lebih besar, cahaya ambien persisten, opsional bisukan notifikasi non-VIP) saat tersambung ke Bluetooth mobil.
+- **Utilitas Now Brief & Aturan Notifikasi per Aplikasi**: **Timer Tidur Media** (`15 / 30 / 60 menit` jeda otomatis), **Stopwatch Mini Langsung** (termasuk satelit kronometer), aturan ekspansi notifikasi (`Bawaan`, `VIP Otomatis`, `Ringkas`, `Bisukan`), serta **Cadangan & Pemulihan Pengaturan JSON** melalui Android SAF (tanpa izin penyimpanan).
+- **Ticker Pasar Langsung Binance (Mati Bawaan)**: WebSocket publik Binance tanpa kunci API (maksimal 5 simbol, rotasi pil setiap 4,5 detik, chip switcher di kartu penuh, grafik Bézier animasi dengan **tahan 1 jari** crosshair & **2 jari penggaris Δ**). Tidak pernah terhubung kecuali diaktifkan.
+- **Kartu Pintasan Aplikasi Geser**: Geser di kapsul kamera untuk menampilkan kartu pintasan cepat hingga **10 aplikasi dalam maksimal 2 baris**, dapat dikustomisasi di layar khusus.
+- **Pembaruan Dalam Aplikasi (GitHub Releases)**: Unduhan berjalan di dalam layanan overlay sebagai **Live Activity** dengan progress bar sehingga tetap lanjut meski aplikasi ditutup. Dilengkapi daftar putih HTTPS, anti-downgrade `versionCode`, verifikasi **SHA-256**, dan **pinning sertifikat penandatanganan APK** melalui `FileProvider` terbatas.
 - **Pemutar Media, Lirik LRC & Desain Baru Mixer Volume**: Carousel multi-sesi, lirik sinkron, tombol pindah output audio, serta mixer volume M3 Expressive dengan tombol bisu cepat, persentase langsung, slider haptik super halus, dan bilah Dering/Getar/Hening.
-- **Pusat Izin Layar Penuh + Shizuku + Dukungan Xiaomi HyperOS**: Pemberian `WRITE_SECURE_SETTINGS` satu ketukan lewat **Shizuku** (tanpa PC), panduan **ADB** siap salin, serta perlindungan anti-crash & pintasan AutoStart/Baterai/Pop-up latar belakang khusus perangkat **Xiaomi / Redmi / POCO** (tanpa mengubah perilaku di Pixel).
+- **Pusat Izin Layar Penuh + Shizuku + Dukungan Xiaomi HyperOS**: Pemberian `WRITE_SECURE_SETTINGS` satu ketukan lewat **Shizuku** (tanpa PC), panduan **ADB** siap salin, serta perlindungan anti-crash & pintasan AutoStart/Baterai/Pop-up latar belakang khusus perangkat **Xiaomi / Redmi / POCO**.
+
+**Stack Terbaru (v1.6.0)**: Gradle `9.9.4` • AGP `9.5.3` • Kotlin `2.4.21` • KSP `2.3.16` • Compose BOM `2026.12.00` • Material 3 `1.5.0` • Hilt `2.61` • Navigation 3 `1.2.2` • OkHttp `5.5.1` • `kotlinx-serialization-json:1.13.0`
 
 ---
 
@@ -122,7 +129,8 @@
 1. Unduh `app-release.apk` terbaru dari [GitHub Releases](https://github.com/RidhwanAF/RAF-Capsule/releases/latest) dan pasang via ADB (`adb install -r app-release.apk`) atau pengelola berkas.
 2. Buka **RAF Capsule OS → Buka Pengaturan Izin**.
 3. Aktifkan **Aksesibilitas** dan **Akses Notifikasi**.
-4. Untuk menyembunyikan pop-up notifikasi sistem ganda (`WRITE_SECURE_SETTINGS`) dan mengaktifkan visualizer ketukan audio (`RECORD_AUDIO`):
+4. Izin opsional tambahan: **`REQUEST_INSTALL_PACKAGES`** (hanya diminta saat menggunakan Pembaruan Dalam Aplikasi melalui installer sistem + `FileProvider` terbatas).
+5. Untuk menyembunyikan pop-up notifikasi sistem ganda (`WRITE_SECURE_SETTINGS`) dan mengaktifkan visualizer ketukan audio (`RECORD_AUDIO`):
    - **Tanpa PC (Shizuku)**: Mulai [Shizuku](https://shizuku.rikka.app/) lewat Debugging Nirkabel, lalu ketuk **Berikan via Shizuku**.
    - **Dengan ADB**:
      ```bash

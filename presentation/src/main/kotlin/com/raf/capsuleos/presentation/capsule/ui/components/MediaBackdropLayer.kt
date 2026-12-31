@@ -81,10 +81,10 @@ fun MediaBackdropLayer(
                         .fillMaxSize()
                         .graphicsLayer {
                             val live = beatEnvelope.isAudioLive && targetMedia.isPlaying
-                            val beatScaleBoost = if (live) beatEnvelope.beatPulse * 0.055f + beatEnvelope.bass * 0.03f else 0f
-                            val beatAlphaBoost = if (live) beatEnvelope.beatPulse * 0.14f + beatEnvelope.energy * 0.06f else 0f
-                            alpha = (0.54f + beatAlphaBoost).coerceAtMost(0.76f)
-                            val s = 1.18f + beatScaleBoost
+                            val beatScaleBoost = if (live) beatEnvelope.beatPulse * 0.018f + beatEnvelope.bass * 0.010f else 0f
+                            val beatAlphaBoost = if (live) beatEnvelope.beatPulse * 0.045f + beatEnvelope.energy * 0.025f else 0f
+                            alpha = (0.58f + beatAlphaBoost).coerceAtMost(0.68f)
+                            val s = 1.16f + beatScaleBoost
                             scaleX = s
                             scaleY = s
                             val p = parallaxOffsetProvider()
@@ -97,8 +97,8 @@ fun MediaBackdropLayer(
                         .fillMaxSize()
                         .graphicsLayer {
                             val live = beatEnvelope.isAudioLive && targetMedia.isPlaying
-                            val beatScaleBoost = if (live) beatEnvelope.beatPulse * 0.055f + beatEnvelope.bass * 0.03f else 0f
-                            val s = 1.14f + beatScaleBoost
+                            val beatScaleBoost = if (live) beatEnvelope.beatPulse * 0.018f + beatEnvelope.bass * 0.010f else 0f
+                            val s = 1.16f + beatScaleBoost
                             scaleX = s
                             scaleY = s
                             val p = parallaxOffsetProvider()

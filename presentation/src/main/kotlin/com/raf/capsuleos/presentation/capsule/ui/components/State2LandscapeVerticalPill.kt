@@ -34,6 +34,7 @@ import androidx.compose.material.icons.automirrored.rounded.VolumeOff
 import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.AirplanemodeActive
 import androidx.compose.material.icons.rounded.Alarm
+import androidx.compose.material.icons.rounded.Apps
 import androidx.compose.material.icons.rounded.BatteryChargingFull
 import androidx.compose.material.icons.rounded.BatteryFull
 import androidx.compose.material.icons.rounded.BatterySaver
@@ -47,6 +48,8 @@ import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.NotificationsOff
 import androidx.compose.material.icons.rounded.Timer
+import androidx.compose.material.icons.automirrored.rounded.TrendingDown
+import androidx.compose.material.icons.automirrored.rounded.TrendingUp
 import androidx.compose.material.icons.rounded.VpnKey
 import androidx.compose.material.icons.rounded.WifiTethering
 import androidx.compose.material3.Icon
@@ -605,17 +608,17 @@ private fun LandscapeTopWingIcon(
                                 onDrawBehind {
                                     val live = beatEnvelope.isAudioLive && content.isPlaying
                                     val drive = if (live) {
-                                        (beatEnvelope.beatPulse * 0.65f + beatEnvelope.bass * 0.44f + beatEnvelope.energy * 0.14f)
+                                        (beatEnvelope.beatPulse * 0.50f + beatEnvelope.bass * 0.34f + beatEnvelope.energy * 0.16f)
                                             .coerceIn(0f, 1f)
                                     } else {
-                                        0.48f
+                                        0.44f
                                     }
                                     AlbumGlowRingShader.updateUniforms(
                                         shader = ringShader,
                                         widthPx = size.width,
                                         heightPx = size.height,
                                         cornerRadiusPx = size.minDimension * 0.5f,
-                                        strokeWidthPx = (1.4f + drive * 1.25f) * density,
+                                        strokeWidthPx = (1.45f + drive * 0.75f) * density,
                                         angleRad = (beatEnvelope.albumGlowAngleDeg * (PI / 180.0)).toFloat(),
                                         drive = drive,
                                         beatPulse = if (live) beatEnvelope.beatPulse else 0f,
@@ -641,7 +644,7 @@ private fun LandscapeTopWingIcon(
                             .graphicsLayer {
                                 val live = showAlbumRing && beatEnvelope.isAudioLive
                                 val scale = if (live) {
-                                    0.95f + beatEnvelope.beatPulse * 0.06f + beatEnvelope.bass * 0.03f
+                                    0.985f + beatEnvelope.beatPulse * 0.022f + beatEnvelope.bass * 0.010f
                                 } else {
                                     1f
                                 }
@@ -734,6 +737,22 @@ private fun LandscapeTopWingIcon(
         )
         is CapsuleContent.LiveActivity -> Icon(
             imageVector = Icons.Rounded.Timer,
+            contentDescription = null,
+            tint = primaryColor,
+            modifier = Modifier.size(20.dp),
+        )
+        is CapsuleContent.MarketTicker -> {
+            val snap = content.snapshots[content.activeSymbol]
+            val isUp = (snap?.changePercent24h ?: 0.0) >= 0.0
+            Icon(
+                imageVector = if (isUp) androidx.compose.material.icons.Icons.AutoMirrored.Rounded.TrendingUp else androidx.compose.material.icons.Icons.AutoMirrored.Rounded.TrendingDown,
+                contentDescription = content.activeSymbol,
+                tint = if (isUp) Color(0xFF34D399) else Color(0xFFFB7185),
+                modifier = Modifier.size(20.dp),
+            )
+        }
+        is CapsuleContent.AppShortcuts -> Icon(
+            imageVector = androidx.compose.material.icons.Icons.Rounded.Apps,
             contentDescription = null,
             tint = primaryColor,
             modifier = Modifier.size(20.dp),
@@ -837,6 +856,19 @@ private fun LandscapeBottomWingTelemetry(
         )
         is CapsuleContent.LiveActivity -> CompactVerticalBadgeText(
             text = content.statusText.take(5),
+            color = primaryColor,
+        )
+        is CapsuleContent.MarketTicker -> {
+            val snap = content.snapshots[content.activeSymbol]
+            val isUp = (snap?.changePercent24h ?: 0.0) >= 0.0
+            CompactVerticalBadgeText(
+                text = snap?.let { MarketPriceFormatter.formatCompactPrice(it.lastPrice).take(5) }
+                    ?: content.activeSymbol.take(4),
+                color = if (isUp) Color(0xFF34D399) else Color(0xFFFB7185),
+            )
+        }
+        is CapsuleContent.AppShortcuts -> CompactVerticalBadgeText(
+            text = "${content.apps.size}",
             color = primaryColor,
         )
         else -> Box(
