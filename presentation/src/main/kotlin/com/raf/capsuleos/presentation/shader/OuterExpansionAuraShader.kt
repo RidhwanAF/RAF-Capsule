@@ -89,22 +89,23 @@ object OuterExpansionAuraShader {
             return fract((p3.xx + p3.yz) * p3.zy);
         }
 
-        float dotNeuronLayer(float2 dpCoord, float cellDp, float coreRadiusDp, float timeSec, float speed) {
-            float2 g = dpCoord / cellDp;
+        float dotNeuronLayer(float2 dpCoord, float cellDp, float coreRadiusDp, float timeSec, float speed, float2 driftVel) {
+            float2 advected = dpCoord + driftVel * timeSec;
+            float2 g = advected / cellDp;
             float2 cellId = floor(g);
             float2 localDp = (fract(g) - 0.5) * cellDp;
             float2 rnd = hash22(cellId);
-            float active = step(0.24, rnd.x);
+            float active = step(0.20, rnd.x);
             if (active < 0.5) return 0.0;
-            float driftPhase = rnd.y * 6.2831853 + timeSec * speed;
-            float2 jitterDp = ((rnd - 0.5) * 0.36 + float2(cos(driftPhase), sin(driftPhase * 0.83)) * 0.05) * cellDp;
+            float driftPhase = rnd.y * 6.2831853 + timeSec * (speed + rnd.x * 1.3);
+            float2 jitterDp = ((rnd - 0.5) * 0.24 + float2(cos(driftPhase), sin(driftPhase * 0.87)) * 0.18) * cellDp;
             float d = length(localDp - jitterDp);
-            float edgeFade = 1.0 - smoothstep(cellDp * 0.18, cellDp * 0.27, d);
-            float core = 1.0 - smoothstep(coreRadiusDp * 0.35, coreRadiusDp * 1.15, d);
-            float halo = exp(-(d * d) / max(coreRadiusDp * coreRadiusDp * 2.2, 0.1)) * 0.42;
-            float twinkleWave = 0.5 + 0.5 * sin(timeSec * (1.45 + rnd.x * 1.1) + rnd.y * 6.2831853);
-            float twinkle = 0.32 + 0.68 * (twinkleWave * twinkleWave);
-            return (core * 0.85 + halo) * edgeFade * twinkle;
+            float edgeFade = 1.0 - smoothstep(cellDp * 0.22, cellDp * 0.34, d);
+            float core = 1.0 - smoothstep(coreRadiusDp * 0.35, coreRadiusDp * 1.25, d);
+            float halo = exp(-(d * d) / max(coreRadiusDp * coreRadiusDp * 2.4, 0.1)) * 0.48;
+            float twinkleWave = 0.5 + 0.5 * sin(timeSec * (4.2 + rnd.x * 2.8) + rnd.y * 6.2831853);
+            float twinkle = 0.42 + 0.58 * (twinkleWave * twinkleWave);
+            return (core * 0.90 + halo) * edgeFade * twinkle;
         }
 
         float ignDither(float2 fragCoord) {
@@ -172,45 +173,44 @@ object OuterExpansionAuraShader {
                 ? 0.0
                 : exp(-pow((distFromCutout - revealRadius) / 76.0, 2.0)) * (1.0 - uRevealProgress * 0.45);
 
-            // Smooth 2D simplex-warped fluid plasma flowing gently along rounded screen edges
-            float flowSpeed = 0.55 + 0.35 * uMood;
-            float2 pNoise = dpCoord * 0.0055;
-            float n1 = 0.5 + 0.5 * snoise(pNoise + float2(uTime * 0.22 * flowSpeed, -uTime * 0.30 * flowSpeed));
-            float n2 = 0.5 + 0.5 * snoise(pNoise * 1.75 - float2(uTime * 0.18 * flowSpeed, uTime * 0.32 * flowSpeed) + float2(n1 * 0.90, -n1 * 0.65));
+            // Smooth 2D simplex-warped fluid plasma (uTime is already mood-paced by CapsuleBeatClock)
+            float2 pNoise = dpCoord * 0.0060;
+            float n1 = 0.5 + 0.5 * snoise(pNoise + float2(uTime * 0.85, -uTime * 0.95));
+            float n2 = 0.5 + 0.5 * snoise(pNoise * 1.75 - float2(uTime * 0.72, uTime * 1.05) + float2(n1 * 0.90, -n1 * 0.65));
             float plasma = n1 * 0.56 + n2 * 0.44;
 
-            float spread = max(uSpreadPx, 28.0) * (0.88 + 0.20 * plasma + 0.12 * uBeatPulse);
+            float spread = max(uSpreadPx, 28.0) * (0.86 + 0.22 * plasma + 0.24 * uBeatPulse);
             float inwardNorm = clamp(dOuterEdge / max(spread, 12.0), 0.0, 1.0);
-            float auraBody = pow(max(1.0 - inwardNorm, 0.0), 1.90) * (0.56 + 0.18 * plasma);
-            float bezelRim = exp(-dOuterEdge / max(spread * 0.14, 3.0)) * (0.72 + 0.14 * uBeatPulse);
-            float ribbonPos = fract(uTime * (0.20 + 0.14 * uMood) + v * 0.34 + n1 * 0.14) * (spread * 0.82);
+            float auraBody = pow(max(1.0 - inwardNorm, 0.0), 1.80) * (0.56 + 0.22 * plasma);
+            float bezelRim = exp(-dOuterEdge / max(spread * 0.14, 3.0)) * (0.72 + 0.28 * uBeatPulse);
+            float ribbonPos = fract(uTime * 0.62 + v * 0.34 + n1 * 0.14) * (spread * 0.88);
             float inwardRibbon = exp(-abs(dOuterEdge - ribbonPos) / max(spread * 0.18, 4.0))
-                * (1.0 - inwardNorm) * (0.28 + 0.16 * uBeatRipple);
-            float waveLum = (auraBody + bezelRim + inwardRibbon + frontCrest * 0.40) * curtainMask;
+                * (1.0 - inwardNorm) * (0.34 + 0.28 * uBeatRipple);
+            float waveLum = (auraBody + bezelRim + inwardRibbon + frontCrest * 0.42) * curtainMask;
 
-            // Dual-layer analytical circular dot neurons strictly masked inside the luminous bezel wave
+            // Dual-layer advected analytical circular dot neurons streaming inward along bezel wave
             float dotLum = 0.0;
-            float dotMask = smoothstep(0.06, 0.34, waveLum) * (1.0 - smoothstep(0.15, 0.92, inwardNorm));
+            float dotMask = smoothstep(0.05, 0.30, waveLum) * (1.0 - smoothstep(0.18, 0.94, inwardNorm));
             if (dotMask > 0.01) {
                 float2 rotDp = float2(
                     dpCoord.x * 0.84 - dpCoord.y * 0.54,
                     dpCoord.x * 0.54 + dpCoord.y * 0.84
                 ) + float2(23.7, 11.3);
-                float dotsA = dotNeuronLayer(dpCoord, 8.8, 0.84, uTime, 0.58);
-                float dotsB = dotNeuronLayer(rotDp, 12.2, 0.66, uTime + 4.1, 0.44);
-                float combinedDots = clamp(dotsA * 0.78 + dotsB * 0.62, 0.0, 1.0);
-                dotLum = combinedDots * dotMask * (0.80 + 0.20 * uBeatPulse + 0.32 * frontCrest) * curtainMask * 0.88;
+                float dotsA = dotNeuronLayer(dpCoord, 8.8, 0.88, uTime, 2.5, float2(20.0, 16.0));
+                float dotsB = dotNeuronLayer(rotDp, 12.2, 0.70, uTime + 4.1, 2.0, float2(-15.0, 22.0));
+                float combinedDots = clamp(dotsA * 0.82 + dotsB * 0.66, 0.0, 1.0);
+                dotLum = combinedDots * dotMask * (0.78 + 0.34 * uBeatPulse + 0.34 * frontCrest) * curtainMask * 0.92;
             }
 
             float3 colA = float3(uColorA.rgb);
             float3 colB = float3(uColorB.rgb);
             float colorMix = clamp(
-                0.5 + 0.42 * sin(u * 3.4 + v * 2.4 + uTime * 0.68 + n1 * 1.9),
+                0.5 + 0.45 * sin(u * 3.4 + v * 2.4 + uTime * 2.15 + n1 * 1.9),
                 0.0,
                 1.0
             );
             float3 baseCol = mix(colA, colB, colorMix);
-            float3 hdrCore = mix(baseCol, float3(0.97, 0.99, 1.0), clamp(bezelRim * 0.30 + frontCrest * 0.36, 0.0, 0.64));
+            float3 hdrCore = mix(baseCol, float3(0.97, 0.99, 1.0), clamp(bezelRim * 0.30 + frontCrest * 0.38, 0.0, 0.66));
             float3 dotCol = mix(baseCol, float3(0.98, 0.99, 1.0), 0.78);
 
             float envMask = verticalMask * outerCornerMask * uIntensity;
@@ -424,14 +424,15 @@ fun OuterScreenExpansionAura(
                     val mood = if (live) envelope.mood else 0f
                     val ripple = if (live) envelope.beatRippleProgress else 0f
                     val effectiveSpreadDp = if (live) {
-                        spreadDp * (0.88f + bass * 0.12f + pulse * 0.14f)
+                        spreadDp * (0.62f + bass * 0.34f + pulse * 0.44f)
                     } else {
                         spreadDp
                     }
                     val effectiveIntensity = if (live) {
-                        (baseInt * (0.72f + energy * 0.14f + pulse * 0.16f)).coerceIn(0.60f, 1f)
+                        val beatGain = (0.30f + energy * 0.34f + pulse * 0.46f).coerceIn(0.24f, 1.0f)
+                        (baseInt * beatGain).coerceIn(0f, 1f)
                     } else {
-                        baseInt
+                        baseInt.coerceIn(0f, 1f)
                     }
                     OuterExpansionAuraShader.updateUniforms(
                         shader = auraShader,

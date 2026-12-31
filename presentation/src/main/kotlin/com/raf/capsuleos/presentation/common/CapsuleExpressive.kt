@@ -123,7 +123,6 @@ fun CapsuleExpressiveSurface(
             .graphicsLayer {
                 scaleX = liveScale
                 scaleY = liveScale
-                translationY = (2f * pressProgress).dp.toPx()
             }
             .clip(liveShape)
             .background(backgroundColor)

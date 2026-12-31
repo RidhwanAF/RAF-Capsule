@@ -8,7 +8,6 @@ import com.raf.capsuleos.domain.backup.CapsulePreferencesJsonCodec
 import com.raf.capsuleos.domain.model.AppUpdateInfo
 import com.raf.capsuleos.domain.model.AppUpdateState
 import com.raf.capsuleos.domain.model.CameraAnchorPosition
-import com.raf.capsuleos.domain.model.CapsuleContent
 import com.raf.capsuleos.domain.model.CapsulePreferences
 import com.raf.capsuleos.domain.model.MarketSymbolValidationResult
 import com.raf.capsuleos.domain.repository.AppUpdateRepository
@@ -160,10 +159,6 @@ class SetupViewModel @Inject constructor(
     fun triggerTestAction(action: CapsuleTestAction) {
         overlayController.dispatchTestAction(action)
     }
-
-    /** Returns paired Bluetooth peripherals when `BLUETOOTH_CONNECT` permission is granted. */
-    fun pairedBluetoothDevices(): List<CapsuleContent.BluetoothDevice> =
-        bluetoothRepository.pairedDevices()
 
     /** Serializes current preferences to a portable versioned JSON string. */
     fun exportPreferencesJson(): String =

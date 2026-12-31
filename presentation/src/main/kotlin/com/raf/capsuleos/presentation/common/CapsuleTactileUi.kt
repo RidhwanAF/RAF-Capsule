@@ -1,5 +1,6 @@
 package com.raf.capsuleos.presentation.common
 
+import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.BorderStroke
@@ -7,7 +8,6 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.RowScope
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonColors
 import androidx.compose.material3.ButtonDefaults
@@ -30,43 +30,31 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
-import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
 /**
- * Tactile 3D push-down & spring-back modifier driven by [interactionSource].
+ * Tactile press/release feedback modifier driven by [interactionSource].
  *
- * Applies crisp Compose `LocalHapticFeedback` (`VirtualKey` on press down, `GestureEnd` on release),
- * subtle vertical travel, compression scale, shadow elevation drop, and a soft top specular highlight
- * rim that fades as the control depresses into the surface.
+ * Keeps pure Material 3 Expressive visuals (no custom rim border, raised shadow override, or
+ * vertical drop) while providing tactile feel: Compose `LocalHapticFeedback` (`VirtualKey` on
+ * press down, `GestureEnd` on release) and a subtle bouncy spring scale compression.
  */
-fun Modifier.tactile3dPress(
+fun Modifier.tactilePress(
     interactionSource: MutableInteractionSource,
     enabled: Boolean = true,
-    pressedScale: Float = 0.945f,
-    pressedTranslationYDp: Float = 2.5f,
-    shadowElevationRestDp: Float = 0f,
-    shadowElevationPressedDp: Float = 0f,
-    cornerRadiusDp: Float = 20f,
-    enableSpecularRim: Boolean = true,
+    pressedScale: Float = 0.97f,
+    enableHaptics: Boolean = true,
 ): Modifier = composed {
     val haptics = LocalHapticFeedback.current
     val isPressed by interactionSource.collectIsPressedAsState()
     var wasPressed by remember { mutableStateOf(false) }
 
-    LaunchedEffect(isPressed, enabled) {
-        if (!enabled) {
+    LaunchedEffect(isPressed, enabled, enableHaptics) {
+        if (!enabled || !enableHaptics) {
             wasPressed = false
             return@LaunchedEffect
         }
@@ -80,59 +68,22 @@ fun Modifier.tactile3dPress(
 
     val pressProgress by animateFloatAsState(
         targetValue = if (isPressed && enabled) 1f else 0f,
-        animationSpec = spring(dampingRatio = 0.52f, stiffness = 860f),
-        label = "tactile3dPress",
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioMediumBouncy,
+            stiffness = Spring.StiffnessMediumLow,
+        ),
+        label = "tactilePress",
     )
 
-    val rimShape = remember(cornerRadiusDp) { RoundedCornerShape(cornerRadiusDp.dp) }
-
-    this
-        .graphicsLayer {
-            val scale = 1f - (1f - pressedScale) * pressProgress
-            scaleX = scale
-            scaleY = scale
-            translationY = (pressedTranslationYDp * pressProgress).dp.toPx()
-            val restElev = shadowElevationRestDp.dp.toPx()
-            val pressedElev = shadowElevationPressedDp.dp.toPx()
-            if (restElev > 0f || pressedElev > 0f) {
-                shadowElevation = restElev + (pressedElev - restElev) * pressProgress
-                shape = rimShape
-                clip = false
-            }
-        }
-        .then(
-            if (enableSpecularRim) {
-                Modifier.drawWithContent {
-                    drawContent()
-                    val strokePx = 1.dp.toPx()
-                    val radiusPx = cornerRadiusDp.dp.toPx().coerceAtMost(size.minDimension * 0.5f)
-                    val topAlpha = 0.22f * (1f - pressProgress)
-                    val bottomAlpha = 0.16f * (1f - pressProgress)
-                    if (topAlpha > 0.01f || bottomAlpha > 0.01f) {
-                        drawRoundRect(
-                            brush = Brush.verticalGradient(
-                                0f to Color.White.copy(alpha = topAlpha),
-                                0.45f to Color.Transparent,
-                                1f to Color.Black.copy(alpha = bottomAlpha),
-                            ),
-                            topLeft = Offset(strokePx * 0.5f, strokePx * 0.5f),
-                            size = Size(
-                                (size.width - strokePx).coerceAtLeast(1f),
-                                (size.height - strokePx).coerceAtLeast(1f),
-                            ),
-                            cornerRadius = CornerRadius(radiusPx, radiusPx),
-                            style = Stroke(width = strokePx),
-                        )
-                    }
-                }
-            } else {
-                Modifier
-            },
-        )
+    this.graphicsLayer {
+        val scale = 1f - (1f - pressedScale) * pressProgress
+        scaleX = scale
+        scaleY = scale
+    }
 }
 
 /**
- * Material 3 [Switch] with tactile Compose haptics (`ToggleOn` / `ToggleOff`) and subtle 3D press physics.
+ * Material 3 [Switch] with tactile Compose haptics (`ToggleOn` / `ToggleOff`) and subtle spring press scale.
  */
 @Composable
 fun CapsuleHapticSwitch(
@@ -148,7 +99,10 @@ fun CapsuleHapticSwitch(
     val isPressed by interactionSource.collectIsPressedAsState()
     val pressScale by animateFloatAsState(
         targetValue = if (isPressed && enabled) 0.94f else 1f,
-        animationSpec = spring(dampingRatio = 0.55f, stiffness = 900f),
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioMediumBouncy,
+            stiffness = Spring.StiffnessMediumLow,
+        ),
         label = "capsuleHapticSwitchScale",
     )
 
@@ -176,7 +130,7 @@ fun CapsuleHapticSwitch(
 }
 
 /**
- * Material 3 [Button] with Expressive press-morphing shape, 3D depression physics, and press/release haptics.
+ * Native Material 3 [Button] with Expressive press-morphing shape and tactile press/release haptics.
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -186,23 +140,16 @@ fun CapsuleTactileButton(
     enabled: Boolean = true,
     shape: Shape? = null,
     colors: ButtonColors = ButtonDefaults.buttonColors(),
-    elevation: ButtonElevation? = ButtonDefaults.buttonElevation(
-        defaultElevation = 2.dp,
-        pressedElevation = 0.dp,
-    ),
+    elevation: ButtonElevation? = ButtonDefaults.buttonElevation(),
     border: BorderStroke? = null,
     contentPadding: PaddingValues = ButtonDefaults.ContentPadding,
     content: @Composable RowScope.() -> Unit,
 ) {
     val interactionSource = remember { MutableInteractionSource() }
-    val tactileModifier = modifier.tactile3dPress(
+    val tactileModifier = modifier.tactilePress(
         interactionSource = interactionSource,
         enabled = enabled,
-        pressedScale = 0.95f,
-        pressedTranslationYDp = 2.2f,
-        shadowElevationRestDp = 3f,
-        shadowElevationPressedDp = 0.5f,
-        cornerRadiusDp = 20f,
+        pressedScale = 0.97f,
     )
     if (shape != null) {
         Button(
@@ -234,7 +181,7 @@ fun CapsuleTactileButton(
 }
 
 /**
- * Material 3 [FilledTonalButton] with Expressive press-morphing shape, 3D depression physics, and press/release haptics.
+ * Native Material 3 [FilledTonalButton] with Expressive press-morphing shape and tactile press/release haptics.
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -244,23 +191,16 @@ fun CapsuleTactileTonalButton(
     enabled: Boolean = true,
     shape: Shape? = null,
     colors: ButtonColors = ButtonDefaults.filledTonalButtonColors(),
-    elevation: ButtonElevation? = ButtonDefaults.filledTonalButtonElevation(
-        defaultElevation = 1.5.dp,
-        pressedElevation = 0.dp,
-    ),
+    elevation: ButtonElevation? = ButtonDefaults.filledTonalButtonElevation(),
     border: BorderStroke? = null,
     contentPadding: PaddingValues = ButtonDefaults.ContentPadding,
     content: @Composable RowScope.() -> Unit,
 ) {
     val interactionSource = remember { MutableInteractionSource() }
-    val tactileModifier = modifier.tactile3dPress(
+    val tactileModifier = modifier.tactilePress(
         interactionSource = interactionSource,
         enabled = enabled,
-        pressedScale = 0.95f,
-        pressedTranslationYDp = 2f,
-        shadowElevationRestDp = 2f,
-        shadowElevationPressedDp = 0.5f,
-        cornerRadiusDp = 20f,
+        pressedScale = 0.97f,
     )
     if (shape != null) {
         FilledTonalButton(
@@ -292,7 +232,7 @@ fun CapsuleTactileTonalButton(
 }
 
 /**
- * Material 3 [OutlinedButton] with Expressive press-morphing shape, 3D depression physics, and press/release haptics.
+ * Native Material 3 [OutlinedButton] with Expressive press-morphing shape and tactile press/release haptics.
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -307,13 +247,10 @@ fun CapsuleTactileOutlinedButton(
     content: @Composable RowScope.() -> Unit,
 ) {
     val interactionSource = remember { MutableInteractionSource() }
-    val tactileModifier = modifier.tactile3dPress(
+    val tactileModifier = modifier.tactilePress(
         interactionSource = interactionSource,
         enabled = enabled,
-        pressedScale = 0.955f,
-        pressedTranslationYDp = 1.8f,
-        cornerRadiusDp = 20f,
-        enableSpecularRim = false,
+        pressedScale = 0.97f,
     )
     if (shape != null) {
         OutlinedButton(
@@ -343,7 +280,7 @@ fun CapsuleTactileOutlinedButton(
 }
 
 /**
- * Material 3 [TextButton] with tactile press/release haptics and soft scale compression.
+ * Native Material 3 [TextButton] with tactile press/release haptics and subtle spring scale.
  */
 @Composable
 fun CapsuleTactileTextButton(
@@ -361,19 +298,17 @@ fun CapsuleTactileTextButton(
         colors = colors,
         contentPadding = contentPadding,
         interactionSource = interactionSource,
-        modifier = modifier.tactile3dPress(
+        modifier = modifier.tactilePress(
             interactionSource = interactionSource,
             enabled = enabled,
-            pressedScale = 0.94f,
-            pressedTranslationYDp = 1.2f,
-            enableSpecularRim = false,
+            pressedScale = 0.96f,
         ),
         content = content,
     )
 }
 
 /**
- * Material 3 [IconButton] with tactile 3D depression physics and press/release haptics.
+ * Native Material 3 [IconButton] with Expressive press-morphing shape and tactile press/release haptics.
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -391,12 +326,10 @@ fun CapsuleTactileIconButton(
         colors = colors,
         shapes = capsuleExpressiveIconButtonShapes(restRadius = 20.dp, pressedRadius = 10.dp),
         interactionSource = interactionSource,
-        modifier = modifier.tactile3dPress(
+        modifier = modifier.tactilePress(
             interactionSource = interactionSource,
             enabled = enabled,
-            pressedScale = 0.9f,
-            pressedTranslationYDp = 1.5f,
-            enableSpecularRim = false,
+            pressedScale = 0.93f,
         ),
         content = content,
     )

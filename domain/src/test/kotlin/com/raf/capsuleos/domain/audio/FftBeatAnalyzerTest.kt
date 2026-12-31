@@ -234,4 +234,45 @@ class FftBeatAnalyzerTest {
 
         assertEquals("Pure mid/high vocal transient must not trigger kick beat hits", 0, latest.beatHitSeq)
     }
+
+    @Test
+    fun `given moderate rhythmic kicks over steady bassline, when analyzed, then emits beat hits and pulse`() {
+        val analyzer = FftBeatAnalyzer()
+        val basslineFrame = ByteArray(1024).apply {
+            // Steady bass bed at bin 2 (~93.75Hz)
+            this[4] = 48
+            this[5] = 20
+        }
+        val kickOverBassFrame = ByteArray(1024).apply {
+            // Punchy kick + bass spanning bins 1..3 (~47..141Hz) plus steady bed
+            this[2] = 65
+            this[3] = 28
+            this[4] = 98
+            this[5] = 45
+            this[6] = 68
+            this[7] = 30
+        }
+
+        var elapsedMs = 0L
+        repeat(8) {
+            elapsedMs += 50L
+            analyzer.analyze(basslineFrame, 48_000_000, loudnessGain = 0.72f, nowElapsedMs = elapsedMs)
+        }
+
+        var hitCount = 0
+        var maxPulse = 0f
+        repeat(6) {
+            elapsedMs += 50L
+            val kick = analyzer.analyze(kickOverBassFrame, 48_000_000, loudnessGain = 0.72f, nowElapsedMs = elapsedMs)
+            hitCount = kick.beatHitSeq
+            if (kick.beatPulse > maxPulse) maxPulse = kick.beatPulse
+            repeat(8) {
+                elapsedMs += 50L
+                analyzer.analyze(basslineFrame, 48_000_000, loudnessGain = 0.72f, nowElapsedMs = elapsedMs)
+            }
+        }
+
+        assertTrue("Expected rhythmic kicks over steady bassline to trigger hits (got $hitCount)", hitCount >= 3)
+        assertTrue("Expected beatPulse to rise meaningfully on kicks (got $maxPulse)", maxPulse >= 0.30f)
+    }
 }

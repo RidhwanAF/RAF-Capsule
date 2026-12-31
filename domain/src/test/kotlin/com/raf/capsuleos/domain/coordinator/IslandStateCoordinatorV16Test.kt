@@ -4,7 +4,6 @@ import app.cash.turbine.test
 import com.raf.capsuleos.domain.model.AppShortcutItem
 import com.raf.capsuleos.domain.model.AudioStreamType
 import com.raf.capsuleos.domain.model.BinancePopularSymbols
-import com.raf.capsuleos.domain.model.BluetoothDeviceCategory
 import com.raf.capsuleos.domain.model.CapsuleContent
 import com.raf.capsuleos.domain.model.CapsuleEffect
 import com.raf.capsuleos.domain.model.CapsuleEvent
@@ -70,54 +69,24 @@ class IslandStateCoordinatorV16Test {
     }
 
     @Test
-    fun drivingMode_activatesForConfiguredBluetoothAndMutesNonVipNotifications() = runTest {
+    fun marketTicker_supportsUpToTenSymbolsAndClampsExtras() = runTest {
         val coordinator = IslandStateCoordinator(scope = backgroundScope)
+        val twelveSymbols = listOf(
+            "GC=F", "SI=F", "BTCUSDT", "ETHUSDT", "SOLUSDT", "BNBUSDT",
+            "XRPUSDT", "AAPL", "NVDA", "MSFT", "TSLA", "DOGEUSDT",
+        )
         coordinator.updatePreferences(
             CapsulePreferences(
-                enableDrivingMode = true,
-                drivingModeDeviceAddresses = setOf("CAR:01"),
-                drivingModeMuteNonVipNotifications = true,
-                notificationAppRules = mapOf("com.vip" to NotificationRuleMode.VIP_AUTO_EXPAND),
-            ),
-        )
-
-        coordinator.onEvent(
-            CapsuleEvent.BluetoothDeviceUpdated(
-                CapsuleContent.BluetoothDevice(
-                    name = "Car Audio",
-                    address = "CAR:01",
-                    category = BluetoothDeviceCategory.CAR,
-                    isConnected = true,
-                ),
+                enableLiveMarketTicker = true,
+                selectedMarketSymbols = twelveSymbols,
             ),
         )
         runCurrent()
-        assertTrue(coordinator.uiState.value.isDrivingModeActive)
 
-        coordinator.onEvent(
-            CapsuleEvent.NotificationPosted(sampleNotification("k_regular", "com.regular")),
-        )
-        runCurrent()
-        assertTrue(coordinator.uiState.value.activeNotifications.isEmpty())
-
-        coordinator.onEvent(
-            CapsuleEvent.NotificationPosted(sampleNotification("k_vip", "com.vip")),
-        )
-        runCurrent()
-        assertEquals(CapsuleVisualState.STATE3_FULL_EXPANDED, coordinator.uiState.value.visualState)
-
-        coordinator.onEvent(
-            CapsuleEvent.BluetoothDeviceUpdated(
-                CapsuleContent.BluetoothDevice(
-                    name = "Car Audio",
-                    address = "CAR:01",
-                    category = BluetoothDeviceCategory.CAR,
-                    isConnected = false,
-                ),
-            ),
-        )
-        runCurrent()
-        assertFalse(coordinator.uiState.value.isDrivingModeActive)
+        val ticker = coordinator.uiState.value.content as CapsuleContent.MarketTicker
+        assertEquals(BinancePopularSymbols.MAX_SELECTED_SYMBOLS, ticker.symbols.size)
+        assertEquals(10, ticker.symbols.size)
+        assertEquals(twelveSymbols.take(10), ticker.symbols)
     }
 
     @Test

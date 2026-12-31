@@ -16,7 +16,7 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/Version-v1.7.0-1976D2" alt="Version v1.7.0" />
+  <img src="https://img.shields.io/badge/Version-v1.7.1-1976D2" alt="Version v1.7.1" />
   <img src="https://img.shields.io/badge/Min%20SDK-33%20(Android%2013)-3DDC84?logo=android&logoColor=white" alt="Min SDK 33" />
   <img src="https://img.shields.io/badge/Target%20SDK-37%20(Android%2017)-0078D7?logo=android&logoColor=white" alt="Target SDK 37" />
   <img src="https://img.shields.io/badge/UI-Jetpack%20Compose%20M3%20Expressive-4285F4?logo=jetpackcompose&logoColor=white" alt="Jetpack Compose" />
@@ -145,23 +145,26 @@
 - **Material 3 Expressive & 14 Languages**: Dynamic Color or Monochrome themes (`System`, `Light`, `Dark`) and searchable per-app localization across 14 languages synced with Android System App Info.
 
 ### Pro Features, Live Market Ticker, App Shortcuts & In-App Updater (v1.6.0)
-- **Smooth AGSL Shaders & Glow Presets**: Upgraded shaders with 2D simplex noise, analytical `dp`-space dot neurons, linear-color blending (`layout(color) uniform half4`), and IGN dithering. Choose from **4 presets** (*Gemini Stardust*, *Aurora Mist*, *Minimal Rim*, *Classic Dots*) and tune **Beat Sensitivity (`0.5x–1.5x`)**.
-- **Per-Bluetooth Audio Sync Profiles & 120 BPM Tap-Sync Calibrator**: Store separate latency offsets per paired Bluetooth device and measure delay interactively by tapping along to 120 BPM.
-- **Smart Car / Driving Mode**: Auto-activates on selected car Bluetooth devices with larger media controls, persistent subtle ambient glow, and optional auto-mute for non-VIP notifications.
-- **Quick Hub Utilities**: Built-in **Media Sleep Timer** (`15 / 30 / 60 min` auto-pause) and **Live Mini Stopwatch** with chronometer satellite support.
+- **Smooth AGSL Shaders**: Upgraded shaders with 2D simplex noise, analytical `dp`-space dot neurons, linear-color blending (`layout(color) uniform half4`), and IGN dithering.
+- **Quick Hub Utilities**: Built-in **Media Sleep Timer** (`15 / 30 / 60 min` auto-pause) on the media player.
 - **Per-App Notification Rules**: Customize expansion behavior per app (`Default`, `VIP Auto-Expand`, `Compact Only`, `Muted`).
 - **JSON Settings Backup & Restore**: Export or restore all capsule preferences as a portable JSON file via Android Storage Access Framework (SAF) — zero storage permissions.
-- **Live Market Price Ticker (Default OFF)**: Public keyless feeds across **Metals** (`GC=F` Gold, `SI=F` Silver defaults), **Crypto** (Binance WebSocket `wss://data-stream.binance.vision`), **US Stocks**, and **Indices & FX** (Yahoo Finance 15 s polling) — never connects when disabled or empty. Filter by category tabs, verify custom symbols live before adding, select up to **5 symbols** with `4.5 s` pill auto-rotation, top chip switcher inside State 3, smooth animated cubic Bézier chart, **1-finger tap-and-hold scrub crosshair**, and **2-finger ruler (`Δ Price`, `Δ %`, `Δ Time`)** with haptics.
+- **Live Market Price Ticker (Default OFF)**: Public keyless feeds across **Metals** (`GC=F` Gold, `SI=F` Silver defaults), **Crypto** (Binance WebSocket `wss://data-stream.binance.vision`), **US Stocks**, and **Indices & FX** (Yahoo Finance 30 s polling) — never connects when disabled or empty. Filter by category tabs, verify custom symbols live before adding, select up to **10 symbols** with `4.5 s` pill auto-rotation, edge-to-edge scrollable chip switcher inside State 3, smooth animated cubic Bézier chart, **1-finger tap-and-hold scrub crosshair**, and **2-finger ruler (`Δ Price`, `Δ %`, `Δ Time`)** with haptics.
 - **Swipeable App Shortcuts Card**: Slide horizontally on the camera pill (or tap the **App Shortcuts** button in Now Brief) to open up to **10 apps in at most 2 rows** configured from a dedicated customization screen.
 - **Safe In-App Auto-Updater (GitHub Releases)**: Zero-server updater driven by `update-manifest.json` on GitHub Releases. Downloads continue inside the singleton/overlay service with a **Live Activity progress bar** even after closing the app. Protected by HTTPS host allowlisting, anti-downgrade `versionCode` + `minSdk` checks, streaming **SHA-256 checksum**, and **APK signing certificate SHA-256 pinning** before handing off to Android's package installer via scoped `FileProvider`.
 
 ### UX Polish, Shared Transitions, Multi-Asset Markets & Menu Help (v1.7.0)
-- **Pro Feature Shared-Element Transitions**: All 4 Pro Feature screens (*Visuals, Audio & Driving*, *Notification Rules*, *Live Market Ticker*, *App Shortcuts*) now smoothly morph from their Setup Hub cards via `SharedTransitionLayout` / `sharedBounds`.
+- **Pro Feature Shared-Element Transitions**: Pro Feature screens (*Notification Rules*, *Live Market Ticker*, *App Shortcuts*) smoothly morph from their Setup Hub cards via `SharedTransitionLayout` / `sharedBounds`.
 - **Media Player Seekbar & Working Sleep Timer**: Enlarged `38 dp` wavy & capsule seekbars with crisp thumb growth, plus a working **moon sleep timer** cycling **`Off → 15m → 30m → 60m → Off`** with live countdown minutes and brief `Off` confirmation in both Portrait and Landscape.
 - **Streamlined Now Brief**: Removed stopwatch & sleep buttons, added a dedicated **App Shortcuts** launcher button above the volume slider, and added a direct **Volume Mixer** expand trigger (matching volume-key tap-to-expand).
 - **Live Market Categories & Validation**: Added category filter tabs (`All`, `Metals`, `Crypto`, `US Stocks`, `Indices & FX`), pre-populated **Gold (`GC=F`)** and **Silver (`SI=F`)** defaults (while staying **OFF** by default), and added live symbol verification that rejects unavailable tickers with an on-screen explanation instead of blank rows.
-- **Tactile 3D UI & Compose Haptics**: Upgraded switches (`ToggleOn` / `ToggleOff`) and buttons/surfaces (`VirtualKey` on press / `GestureEnd` on release) with subtle 3D depression, spring-back bounce, and specular edge highlights.
-- **Contextual `"?"` Help Guides**: Every screen menu (`12` menus across `9` screens) now includes a TopAppBar `"?"` button opening a concise visual guide.
+- **Contextual `"?"` Help Guides**: Every screen menu now includes a TopAppBar `"?"` button opening a concise visual guide.
+
+### AGSL Beat Sync Fix, Simplification, Pure M3 Tactile Feel & Live Market Polish (v1.7.1)
+- **Fixed AGSL Shaders & Beat Sync**: Removed double time-dilation, continuously advected & twinkled dot neurons and chromatic ribbons from frame 0, restored beat-reactive silk waves & radial shockwave in the expanded media player, fixed outer/inner intensity fade clamps, and tuned `FftBeatAnalyzer` + `CapsuleBeatClock` for reliable kick detection over continuous basslines.
+- **Simplified Settings**: Removed Tap-Sync Beat Calibrator, Smart Driving Mode, Per-Bluetooth-Device profiles, Glow Visual Presets, and Beat Sensitivity (legacy v1.6/v1.7 JSON backups remain import-compatible).
+- **Pure Material 3 Expressive Tactile Feel**: Kept press/release haptics (`VirtualKey` / `GestureEnd`), spring scale compression, and `ToggleOn` / `ToggleOff` switch haptics while removing fake 3D specular rims, raised resting shadow overrides, and vertical drop offsets.
+- **Live Market Hardening & Layout**: Added `ConnectivityManager` internet gating (`15 s` offline recheck), `45 s` WebSocket ping, `30 s` Yahoo polling, `500 ms` UI flush throttling, reconnect backoff up to `120 s`, immediate disconnect in QS/lock/fullscreen, and a `30 s` idle disconnect when occluded. Balanced the State 2 horizontal pill wings, raised the limit to **10 symbols**, and made State 3 symbol chips edge-to-edge scrollable while keeping chart padding intact.
 
 ---
 
@@ -221,7 +224,7 @@ Open **RAF Capsule OS** and tap **Open Permission Setup** (or **Manage**) to ope
 | **`WRITE_SETTINGS`** | Enables Brightness slider & Adaptive Brightness toggle in Now Brief | Optional | In-app Permissions Hub or ADB |
 | **`RECORD_AUDIO`** | Powers the real-time Beat-Reactive Audio Visualizer on global output mix (`Visualizer(0)`) | Optional | In-app Permissions Hub or ADB |
 | **Do Not Disturb Policy** | Allows cycling into full Silent mode from Now Brief & Volume Mixer | Optional | In-app Permissions Hub or ADB |
-| **`BLUETOOTH_CONNECT`** | Detects connected Bluetooth headphones/accessories, battery level, per-device audio offsets & Driving Mode triggers | Optional | In-app Permissions Hub or ADB |
+| **`BLUETOOTH_CONNECT`** | Detects connected Bluetooth headphones/accessories and reported battery level | Optional | In-app Permissions Hub or ADB |
 | **`ACCESS_COARSE_LOCATION`** | Uses coarse location with Open-Meteo for local weather in Now Brief | Optional | In-app Permissions Hub or ADB |
 | **`REQUEST_INSTALL_PACKAGES`** | Hands verified GitHub Releases APK updates to Android's system package installer via scoped `FileProvider` | Optional | Runtime "Install unknown apps" prompt |
 | **Xiaomi / HyperOS AutoStart & Battery** *(Xiaomi/Redmi/POCO only)* | Prevents MIUI/HyperOS from stopping the Accessibility overlay in the background | Xiaomi Only | One-tap shortcuts in Permissions Hub |
@@ -279,7 +282,7 @@ CapsuleOS/
 │   └── update/     # AppUpdateRepositoryImpl (GitHub Releases manifest, SHA-256 & cert pinning)
 └── presentation/   # Jetpack Compose UI, Navigation 3, AGSL Shaders & Accessibility Overlay host
     ├── capsule/      # CapsuleAccessibilityService, CapsuleOverlayController, Portrait & Landscape cards
-    ├── profeatures/  # Visuals/Audio/Driving, Notification Rules, Market Ticker & App Shortcuts screens
+    ├── profeatures/  # Notification Rules, Market Ticker & App Shortcuts screens
     ├── permissions/  # Full-screen PermissionsScreen with Shizuku, ADB & Xiaomi HyperOS shortcuts
     ├── shader/       # Upgraded AGSL shaders (simplex noise, analytical dot neurons, dithering)
     ├── setup/        # Home Dashboard & modular M3 Expressive configuration cards
@@ -289,7 +292,7 @@ CapsuleOS/
     └── preview/      # Jetpack Compose @Preview showcase definitions
 ```
 
-### Toolchain & Libraries (v1.6.0)
+### Toolchain & Libraries (v1.7.1)
 - **Gradle `9.9.4`** • **AGP `9.5.3`** • **Kotlin `2.4.21`** • **KSP `2.3.16`**
 - **Compose BOM `2026.12.00`** • **Material 3 `1.5.0`** • **Navigation 3 `1.2.2`**
 - **Dagger Hilt `2.61`** • **OkHttp `5.5.1`** • **`kotlinx-serialization-json:1.13.0`**

@@ -9,7 +9,6 @@ import com.raf.capsuleos.domain.model.CardGestureConfig
 import com.raf.capsuleos.domain.model.ExpandedMediaGlowEffect
 import com.raf.capsuleos.domain.model.GestureActionBinding
 import com.raf.capsuleos.domain.model.GestureCardTarget
-import com.raf.capsuleos.domain.model.GlowVisualPreset
 import com.raf.capsuleos.domain.model.HorizontalMediaGlowStyle
 import com.raf.capsuleos.domain.model.MediaAnimationColorMode
 import com.raf.capsuleos.domain.model.NotificationRuleMode
@@ -23,7 +22,7 @@ import kotlinx.serialization.json.Json
  */
 object CapsulePreferencesJsonCodec {
     const val CURRENT_SCHEMA_VERSION = 1
-    const val APP_VERSION = "1.7.0"
+    const val APP_VERSION = "1.7.1"
     const val MAX_SHORTCUT_APPS = 10
 
     private val json = Json {
@@ -111,12 +110,6 @@ object CapsulePreferencesJsonCodec {
         bluetoothAudioSyncOffsetMs = bluetoothAudioSyncOffsetMs,
         throttleShadersOnBatterySaver = throttleShadersOnBatterySaver,
         mutedNotificationPackages = mutedNotificationPackages.sorted(),
-        glowVisualPreset = glowVisualPreset.name,
-        beatSensitivity = beatSensitivity,
-        perDeviceBluetoothSyncOffsetsMs = perDeviceBluetoothSyncOffsetsMs,
-        enableDrivingMode = enableDrivingMode,
-        drivingModeDeviceAddresses = drivingModeDeviceAddresses.sorted(),
-        drivingModeMuteNonVipNotifications = drivingModeMuteNonVipNotifications,
         notificationAppRules = notificationAppRules.entries.associate { (pkg, rule) -> pkg to rule.name },
         enableLiveMarketTicker = enableLiveMarketTicker,
         selectedMarketSymbols = selectedMarketSymbols,
@@ -141,9 +134,6 @@ object CapsulePreferencesJsonCodec {
             .filter { it.isNotEmpty() }
             .distinct()
             .take(MAX_SHORTCUT_APPS)
-        val normalizedBtOffsets = perDeviceBluetoothSyncOffsetsMs
-            .filterKeys { it.isNotBlank() }
-            .mapValues { (_, ms) -> ms.coerceIn(0, 400) }
         return CapsulePreferences(
             belowStatusBar = belowStatusBar,
             cameraPosition = enumOrNull<CameraAnchorPosition>(cameraPosition) ?: defaults.cameraPosition,
@@ -211,12 +201,6 @@ object CapsulePreferencesJsonCodec {
             bluetoothAudioSyncOffsetMs = bluetoothAudioSyncOffsetMs.coerceIn(0, 400),
             throttleShadersOnBatterySaver = throttleShadersOnBatterySaver,
             mutedNotificationPackages = parsedMuted,
-            glowVisualPreset = enumOrNull<GlowVisualPreset>(glowVisualPreset) ?: defaults.glowVisualPreset,
-            beatSensitivity = beatSensitivity.coerceIn(0.5f, 1.5f),
-            perDeviceBluetoothSyncOffsetsMs = normalizedBtOffsets,
-            enableDrivingMode = enableDrivingMode,
-            drivingModeDeviceAddresses = drivingModeDeviceAddresses.filter { it.isNotBlank() }.toSet(),
-            drivingModeMuteNonVipNotifications = drivingModeMuteNonVipNotifications,
             notificationAppRules = parsedRules,
             enableLiveMarketTicker = enableLiveMarketTicker,
             selectedMarketSymbols = normalizedSymbols,
@@ -295,12 +279,6 @@ private data class CapsulePreferencesBackupDto(
     val bluetoothAudioSyncOffsetMs: Int = 0,
     val throttleShadersOnBatterySaver: Boolean = true,
     val mutedNotificationPackages: List<String> = emptyList(),
-    val glowVisualPreset: String = GlowVisualPreset.GEMINI_STARDUST.name,
-    val beatSensitivity: Float = 1.0f,
-    val perDeviceBluetoothSyncOffsetsMs: Map<String, Int> = emptyMap(),
-    val enableDrivingMode: Boolean = false,
-    val drivingModeDeviceAddresses: List<String> = emptyList(),
-    val drivingModeMuteNonVipNotifications: Boolean = true,
     val notificationAppRules: Map<String, String> = emptyMap(),
     val enableLiveMarketTicker: Boolean = false,
     val selectedMarketSymbols: List<String> = BinancePopularSymbols.DEFAULT_SELECTED_SYMBOLS,

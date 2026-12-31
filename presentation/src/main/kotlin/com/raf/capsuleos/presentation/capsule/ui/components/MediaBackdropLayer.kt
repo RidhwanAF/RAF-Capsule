@@ -161,8 +161,8 @@ private fun MediaWaveShimmerOverlay(
             .background(
                 brush = Brush.verticalGradient(
                     colors = listOf(
-                        Color.Black.copy(alpha = 0.42f),
-                        Color.Black.copy(alpha = 0.10f),
+                        Color.Black.copy(alpha = 0.28f),
+                        Color.Black.copy(alpha = 0.16f),
                     ),
                 ),
             )

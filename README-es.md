@@ -16,7 +16,7 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/Version-v1.7.0-1976D2" alt="Versión v1.7.0" />
+  <img src="https://img.shields.io/badge/Version-v1.7.1-1976D2" alt="Versión v1.7.1" />
   <img src="https://img.shields.io/badge/Min%20SDK-33%20(Android%2013)-3DDC84?logo=android&logoColor=white" alt="Min SDK 33" />
   <img src="https://img.shields.io/badge/Target%20SDK-37%20(Android%2017)-0078D7?logo=android&logoColor=white" alt="Target SDK 37" />
   <img src="https://img.shields.io/badge/Languages-14%20Idiomas-9C27B0" alt="14 Idiomas" />
@@ -65,17 +65,17 @@
 - **Modo Horizontal Completo**: Sigue la cámara rotada con píldora lateral vertical, burbuja de estado separada con puntos verticales, tarjetas de altura completa, gesto horizontal para expandir/contraer y gesto vertical para cambiar tarjetas.
 - **Barra Lateral de Cámara**: Muestra el icono y nombre de la app junto a la cámara, más un reloj en vivo con segundos y la fecha completa con acceso directo al Calendario.
 - **Burbuja de Estado Separada**: Hasta 9 indicadores del sistema (Linterna, Zona Wi-Fi, Actividad en vivo, Modo avión, No molestar, Ahorro de batería, VPN, Silencio/Vibración y Ahorro de datos).
-- **Visualizador de Audio y Shaders AGSL Suaves (v1.6.0)**: `Visualizer` nativo (`audioSessionId = 0`), `MEASUREMENT_MODE_PEAK_RMS` 32-bit, FFT de 3 bandas, ruido simplex 2D, neuronas de puntos analíticas en espacio `dp`, mezcla de color lineal y tramado IGN — con **4 estilos de brillo** (*Gemini Stardust*, *Aurora Mist*, *Minimal Rim*, *Classic Dots*) y sensibilidad al ritmo (`0.5x–1.5x`).
-- **Perfiles Bluetooth y Modo Conducción Inteligente**: Desfase de audio por dispositivo Bluetooth, **Calibrador de ritmo 120 BPM** y **Modo conducción** (controles multimedia grandes, brillo ambiental y silencio opcional para apps no VIP).
-- **Media y Now Brief Mejorados (v1.7.0)**: **Barra de progreso más grande (`38 dp`)** con **Temporizador de sueño** activo (`Desactivado → 15m → 30m → 60m → Desactivado` con cuenta regresiva), botón de **Accesos rápidos** sobre el volumen y acceso directo al **Mezclador de volumen completo** en Now Brief, reglas por app y **Copia JSON** vía Android SAF.
-- **Mercado en Vivo Multiactivo (Desactivado por Defecto)**: Pestañas por categoría (`Todo`, `Metales`, `Cripto`, `Acciones EE. UU.`, `Índices y divisas`) con **Oro (`GC=F`)** y **Plata (`SI=F`)** predeterminados, verificación en vivo antes de añadir (evita filas vacías), Binance WebSocket + Yahoo Finance cada 15 s, gráfico Bézier animado (**1 dedo** y **2 dedos regla Δ**).
-- **Transiciones Compartidas, Háptica 3D y Ayuda `"?"` (v1.7.0)**: Transiciones `sharedBounds` en las 4 pantallas Pro, botones/interruptores 3D con `LocalHapticFeedback` y botón de guía **`?`** en los 12 menús de la app.
+- **Visualizador de Audio y Shaders AGSL Suaves (v1.7.1)**: `Visualizer` nativo (`audioSessionId = 0`), FFT de 3 bandas, neuronas de puntos en movimiento desde el fotograma 0, cintas de color fluidas, ondas de seda reactivas al ritmo y onda de choque radial en el reproductor expandido con tramado IGN.
+- **Configuración Simplificada**: Se eliminaron el calibrador Tap-Sync, los estilos de brillo, la sensibilidad al ritmo, los perfiles Bluetooth por dispositivo y el Modo conducción (las copias JSON v1.6/v1.7 siguen siendo compatibles).
+- **Media y Now Brief Mejorados**: **Barra de progreso más grande (`38 dp`)** con **Temporizador de sueño** activo (`Desactivado → 15m → 30m → 60m → Desactivado` con cuenta regresiva), botón de **Accesos rápidos** sobre el volumen y acceso directo al **Mezclador de volumen completo** en Now Brief, reglas por app y **Copia JSON** vía Android SAF.
+- **Mercado en Vivo Multiactivo (Desactivado por Defecto, Máx. 10 Símbolos)**: Pestañas por categoría (`Todo`, `Metales`, `Cripto`, `Acciones EE. UU.`, `Índices y divisas`) con **Oro (`GC=F`)** y **Plata (`SI=F`)** predeterminados, verificación en vivo, píldora horizontal equilibrada, chips desplazables **de borde a borde** en State 3 y optimización de batería (comprobación `ConnectivityManager`, ping WS `45 s`, Yahoo `30 s`, flush `500 ms`, desconexión en QS/bloqueo/pantalla completa e inactividad de `30 s`).
+- **Transiciones Compartidas, Sensación Táctil M3 y Ayuda `"?"`**: Transiciones `sharedBounds` en las pantallas Pro, diseño nativo Material 3 Expressive con háptica al pulsar/soltar (`ToggleOn`/`ToggleOff`, `VirtualKey`/`GestureEnd`) y guía **`?`** en cada menú.
 - **Accesos Rápidos Deslizables**: Desliza la cápsula de la cámara (o pulsa el botón en Now Brief) para ver hasta **10 apps en máximo 2 filas**, totalmente personalizable.
 - **Actualizador Integrado (GitHub Releases)**: Descarga en segundo plano dentro del servicio overlay como **Live Activity** con barra de progreso. Incluye lista blanca HTTPS, protección anti-downgrade, suma **SHA-256** y **fijación de firma APK** con `FileProvider` limitado.
 - **Multimedia, Letras LRC y Nuevo Mezclador de Volumen**: Carrusel multisesión, letras sincronizadas, selector de salida de audio y tarjetas de volumen con silencio al tocar, porcentaje en vivo y barra segmentada Sonido/Vibración/Silencio.
 - **Centro de Permisos + Shizuku + Compatibilidad Xiaomi HyperOS**: Concesión de `WRITE_SECURE_SETTINGS` en un toque con **Shizuku** (sin PC), guía **ADB** copiable y protecciones exclusivas para **Xiaomi / Redmi / POCO**.
 
-**Stack Actualizado (v1.7.0)**: Gradle `9.9.4` • AGP `9.5.3` • Kotlin `2.4.21` • KSP `2.3.16` • Compose BOM `2026.12.00` • Material 3 `1.5.0` • Hilt `2.61` • Navigation 3 `1.2.2` • OkHttp `5.5.1` • `kotlinx-serialization-json:1.13.0`
+**Stack Actualizado (v1.7.1)**: Gradle `9.9.4` • AGP `9.5.3` • Kotlin `2.4.21` • KSP `2.3.16` • Compose BOM `2026.12.00` • Material 3 `1.5.0` • Hilt `2.61` • Navigation 3 `1.2.2` • OkHttp `5.5.1` • `kotlinx-serialization-json:1.13.0`
 
 ---
 

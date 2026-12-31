@@ -14,9 +14,6 @@ interface BluetoothRepository {
     /** Returns the most recently connected Bluetooth peripheral snapshot if available and permitted. */
     fun currentConnectedDevice(): CapsuleContent.BluetoothDevice?
 
-    /** Returns paired/bonded Bluetooth peripherals when permitted by `BLUETOOTH_CONNECT`. */
-    fun pairedDevices(): List<CapsuleContent.BluetoothDevice> = emptyList()
-
     /** True when Android `BLUETOOTH_CONNECT` runtime permission is granted. */
     fun hasBluetoothPermission(): Boolean
 }

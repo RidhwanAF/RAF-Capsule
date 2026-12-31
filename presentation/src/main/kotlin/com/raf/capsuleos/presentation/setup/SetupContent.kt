@@ -26,7 +26,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.TrendingUp
 import androidx.compose.material.icons.rounded.Apps
-import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.Settings
@@ -54,6 +53,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.raf.capsuleos.domain.model.AppUpdateInfo
 import com.raf.capsuleos.domain.model.AppUpdateState
+import com.raf.capsuleos.domain.model.BinancePopularSymbols
 import com.raf.capsuleos.domain.model.CapsulePreferences
 import com.raf.capsuleos.domain.model.NotificationRuleMode
 import com.raf.capsuleos.presentation.R
@@ -62,7 +62,7 @@ import com.raf.capsuleos.presentation.common.CapsuleTactileIconButton
 import com.raf.capsuleos.presentation.common.CapsuleTactileTextButton
 import com.raf.capsuleos.presentation.common.HelpGuideItem
 import com.raf.capsuleos.presentation.common.MenuHelpActionButton
-import com.raf.capsuleos.presentation.common.tactile3dPress
+import com.raf.capsuleos.presentation.common.tactilePress
 import com.raf.capsuleos.presentation.navigation.CustomizationSection
 import com.raf.capsuleos.presentation.setup.components.CameraPositionCard
 import com.raf.capsuleos.presentation.setup.components.CapsuleBehaviorCard
@@ -70,7 +70,6 @@ import com.raf.capsuleos.presentation.setup.components.GestureSettingsCard
 import com.raf.capsuleos.presentation.setup.components.IndicatorsAndMediaCard
 import com.raf.capsuleos.presentation.setup.components.QuickTestTriggersCard
 import com.raf.capsuleos.presentation.setup.components.SetupCategoryCard
-import java.util.Locale
 
 private val MAIN_MENU_MAX_WIDTH = 1040.dp
 
@@ -99,7 +98,6 @@ fun SetupContent(
     onOpenSimulation: () -> Unit,
     onOpenPermissions: () -> Unit = {},
     onOpenAppSettings: () -> Unit,
-    onOpenVisualsAudioDriving: () -> Unit = {},
     onOpenNotificationRules: () -> Unit = {},
     onOpenMarketTickerSettings: () -> Unit = {},
     onOpenAppShortcutsSettings: () -> Unit = {},
@@ -287,23 +285,11 @@ fun SetupContent(
             val mutedCount = (prefs.notificationAppRules.filterValues { it == NotificationRuleMode.MUTED }.keys +
                 prefs.mutedNotificationPackages).size
             val marketBadge = if (prefs.enableLiveMarketTicker) {
-                "${prefs.selectedMarketSymbols.size}/5"
+                "${prefs.selectedMarketSymbols.size}/${BinancePopularSymbols.MAX_SELECTED_SYMBOLS}"
             } else {
                 stringResource(R.string.label_off)
             }
 
-            ProFeatureNavCard(
-                icon = Icons.Rounded.AutoAwesome,
-                title = stringResource(R.string.title_visuals_audio_driving),
-                subtitle = stringResource(R.string.msg_visuals_audio_driving_desc),
-                badge = "${"%.1f".format(Locale.US, prefs.beatSensitivity)}x",
-                onClick = onOpenVisualsAudioDriving,
-                modifier = mainCardModifier.sharedKeyModifier(
-                    key = "nav_pro_visuals_audio_driving",
-                    sharedTransitionScope = sharedTransitionScope,
-                    animatedVisibilityScope = animatedVisibilityScope,
-                ),
-            )
             ProFeatureNavCard(
                 icon = Icons.Rounded.NotificationsActive,
                 title = stringResource(R.string.title_notification_rules),
@@ -439,13 +425,9 @@ private fun ProFeatureNavCard(
         shape = RoundedCornerShape(22.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
         modifier = modifier
-            .tactile3dPress(
+            .tactilePress(
                 interactionSource = interactionSource,
-                pressedScale = 0.975f,
-                pressedTranslationYDp = 2.2f,
-                shadowElevationRestDp = 2f,
-                shadowElevationPressedDp = 0.5f,
-                cornerRadiusDp = 22f,
+                pressedScale = 0.98f,
             )
             .clip(RoundedCornerShape(22.dp))
             .clickable(

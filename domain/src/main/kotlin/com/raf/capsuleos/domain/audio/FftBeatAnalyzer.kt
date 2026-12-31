@@ -314,7 +314,7 @@ class FftBeatAnalyzer {
         const val BASS_MIN_HZ = 20.0
         const val BASS_MAX_HZ = 180.0
         const val KICK_MIN_HZ = 35.0
-        const val KICK_MAX_HZ = 165.0
+        const val KICK_MAX_HZ = 195.0
         const val MID_MAX_HZ = 2_200.0
         const val HIGH_MIN_HZ = 2_200.0
         const val HIGH_MAX_HZ = 10_000.0
@@ -324,11 +324,11 @@ class FftBeatAnalyzer {
 
         const val FLUX_WINDOW_SIZE = 28
         const val MIN_HISTORY_WARMUP_FRAMES = 4
-        const val MIN_KICK_FLUX_FLOOR = 0.34f
+        const val MIN_KICK_FLUX_FLOOR = 0.24f
         const val SILENCE_BREAK_KICK_FLUX = 0.65f
-        const val ADAPTIVE_STD_MULTIPLIER = 1.70f
+        const val ADAPTIVE_STD_MULTIPLIER = 1.35f
         const val MIN_HIT_GAIN = 0.14f
-        const val REFRACTORY_MS = 215L
+        const val REFRACTORY_MS = 200L
         const val DEFAULT_FRAME_STEP_MS = 50L
         const val PULSE_DECAY_PER_FRAME = 0.68f
 

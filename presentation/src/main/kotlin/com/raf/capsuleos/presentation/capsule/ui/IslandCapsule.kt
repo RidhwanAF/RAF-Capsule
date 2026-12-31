@@ -349,19 +349,7 @@ fun IslandCapsule(
             expandedMediaBorderEnabled &&
             isExpandedCard &&
             isMediaContext &&
-            (prefs.keepExpandedMediaGlowAlways || (uiState.isDrivingModeActive && isMediaPlaying))
-        val presetRimScale = when (prefs.glowVisualPreset) {
-            com.raf.capsuleos.domain.model.GlowVisualPreset.GEMINI_STARDUST -> 1.0f
-            com.raf.capsuleos.domain.model.GlowVisualPreset.AURORA_MIST -> 1.18f
-            com.raf.capsuleos.domain.model.GlowVisualPreset.MINIMAL_RIM -> 0.58f
-            com.raf.capsuleos.domain.model.GlowVisualPreset.CLASSIC_DOTS -> 0.80f
-        }
-        val presetDotScale = when (prefs.glowVisualPreset) {
-            com.raf.capsuleos.domain.model.GlowVisualPreset.GEMINI_STARDUST -> 1.0f
-            com.raf.capsuleos.domain.model.GlowVisualPreset.AURORA_MIST -> 0.0f
-            com.raf.capsuleos.domain.model.GlowVisualPreset.MINIMAL_RIM -> 0.0f
-            com.raf.capsuleos.domain.model.GlowVisualPreset.CLASSIC_DOTS -> 1.25f
-        }
+            prefs.keepExpandedMediaGlowAlways
         val usePrimaryMediaColor = prefs.mediaAnimationColorMode == MediaAnimationColorMode.PRIMARY_COLOR
         val animatedMediaPrimary by animateColorAsState(
             targetValue = if (usePrimaryMediaColor) {
@@ -384,7 +372,7 @@ fun IslandCapsule(
         val mediaAccentPrimary: Color? = if (isMediaContext) animatedMediaPrimary else null
         val mediaAccentSecondary: Color? = if (isMediaContext) animatedMediaSecondary else null
 
-        val targetGlowIntensity = (when {
+        val targetGlowIntensity = when {
             allowExpandedBorderPulse || isCollapseWave -> 1.0f
             keepMediaExpandedGlow -> 0.90f
             pillMediaGlow -> 0.88f
@@ -393,12 +381,12 @@ fun IslandCapsule(
             isHolding -> 0.58f
             stageKey == CapsuleStageKey.STATE2_SIDE_PILL -> 0f
             else -> 0f
-        } * presetRimScale).coerceIn(0f, 1.25f)
-        val targetDotIntensity = (when {
+        }
+        val targetDotIntensity = when {
             allowExpandedBorderPulse || isCollapseWave -> 1.0f
             keepMediaExpandedGlow -> 0.55f
             else -> 0f
-        } * presetDotScale).coerceIn(0f, 1.25f)
+        }
         val targetNeuralMode = when {
             isExpandedCard || isCollapseWave || pillMediaGlow -> 1.0f
             isScrubbing -> (scrubFractionClamped ?: 0f)
@@ -480,10 +468,13 @@ fun IslandCapsule(
         }
         val activeShaderColorA = lerp(baseColorA, animatedRingColor, effectiveRingMix)
 
-        val isShaderClockActive = animatedIntensity > 0.01f ||
-            animatedDotIntensity > 0.01f ||
-            animatedRingGlow > 0.01f ||
-            animatedSatGlow > 0.01f ||
+        val isShaderClockActive = animatedIntensity > 0.005f ||
+            animatedDotIntensity > 0.005f ||
+            animatedRingGlow > 0.005f ||
+            animatedSatGlow > 0.005f ||
+            (isExpandedCard && uiState.isNeuralPulseActive) ||
+            isCollapseWave ||
+            isMediaPlaying ||
             pillMediaGlow ||
             cameraRingMediaGlow ||
             keepMediaExpandedGlow ||
@@ -494,7 +485,6 @@ fun IslandCapsule(
             isMediaPlaying = isMediaPlaying,
             audioBeatState = audioBeatState,
             isBatterySaverThrottled = isBatterySaverThrottled,
-            beatSensitivity = prefs.beatSensitivity,
         )
         val neuralShader = remember { NeuralBorderShader.create() }
 
@@ -695,23 +685,23 @@ fun IslandCapsule(
                                 } else {
                                     baseStrokePx
                                 }
-                                val effectiveIntensity = if (live && animatedIntensity > 0.01f) {
-                                    (animatedIntensity * (0.64f + smoothEnergy * 0.18f + smoothBeat * 0.22f))
-                                        .coerceIn(0.48f, 1f)
+                                val effectiveIntensity = if (live && animatedIntensity > 0.005f) {
+                                    val beatMod = (0.28f + smoothEnergy * 0.34f + smoothBeat * 0.50f).coerceIn(0.26f, 1.15f)
+                                    (animatedIntensity * beatMod).coerceIn(0f, 1f)
                                 } else {
-                                    animatedIntensity
+                                    animatedIntensity.coerceIn(0f, 1f)
                                 }
-                                val effectiveDotIntensity = if (live && animatedDotIntensity > 0.01f) {
-                                    (animatedDotIntensity * (0.52f + smoothEnergy * 0.24f + smoothBeat * 0.30f))
-                                        .coerceIn(0.32f, 1f)
+                                val effectiveDotIntensity = if (live && animatedDotIntensity > 0.005f) {
+                                    val beatMod = (0.26f + smoothEnergy * 0.34f + smoothBeat * 0.56f).coerceIn(0.24f, 1.15f)
+                                    (animatedDotIntensity * beatMod).coerceIn(0f, 1f)
                                 } else {
-                                    animatedDotIntensity
+                                    animatedDotIntensity.coerceIn(0f, 1f)
                                 }
-                                val effectiveRingGlow = if (cameraRingMediaGlow && beatEnvelope.isAudioLive && animatedRingGlow > 0.01f) {
-                                    (animatedRingGlow * (0.60f + smoothEnergy * 0.20f + smoothBeat * 0.24f))
-                                        .coerceIn(0.48f, 1f)
+                                val effectiveRingGlow = if (cameraRingMediaGlow && beatEnvelope.isAudioLive && animatedRingGlow > 0.005f) {
+                                    val beatMod = (0.28f + smoothEnergy * 0.34f + smoothBeat * 0.50f).coerceIn(0.26f, 1.15f)
+                                    (animatedRingGlow * beatMod).coerceIn(0f, 1f)
                                 } else {
-                                    animatedRingGlow
+                                    animatedRingGlow.coerceIn(0f, 1f)
                                 }
                                 val clockTime = if (isMediaSurfaceBeatLive) beatEnvelope.moodFlowTime else beatEnvelope.shaderTime
                                 NeuralBorderShader.updateUniforms(
@@ -1401,7 +1391,6 @@ fun IslandCapsule(
                                         onOpenVolumeMixer = onOpenVolumeMixer,
                                         sleepTimer = uiState.sleepTimer,
                                         stopwatch = uiState.stopwatch,
-                                        isDrivingModeActive = uiState.isDrivingModeActive,
                                         onStartSleepTimer = onStartSleepTimer,
                                         onCancelSleepTimer = onCancelSleepTimer,
                                         onToggleStopwatch = onToggleStopwatch,
@@ -1570,7 +1559,6 @@ fun IslandCapsule(
                                     onOpenVolumeMixer = onOpenVolumeMixer,
                                     sleepTimer = uiState.sleepTimer,
                                     stopwatch = uiState.stopwatch,
-                                    isDrivingModeActive = uiState.isDrivingModeActive,
                                     onStartSleepTimer = onStartSleepTimer,
                                     onCancelSleepTimer = onCancelSleepTimer,
                                     onToggleStopwatch = onToggleStopwatch,

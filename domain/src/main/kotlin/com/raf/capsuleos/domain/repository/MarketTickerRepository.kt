@@ -18,7 +18,7 @@ interface MarketTickerRepository {
     val isConnected: StateFlow<Boolean>
 
     /**
-     * Enables or disables live market streaming/polling for [symbols] (max 5).
+     * Enables or disables live market streaming/polling for [symbols] (max 10).
      * When [enabled] is false or [symbols] is empty, any active socket and poll job MUST close immediately.
      */
     fun setSubscription(enabled: Boolean, symbols: List<String>)

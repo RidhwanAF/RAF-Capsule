@@ -7,7 +7,6 @@ import com.raf.capsuleos.domain.model.CapsulePreferences
 import com.raf.capsuleos.domain.model.CardGestureConfig
 import com.raf.capsuleos.domain.model.GestureActionBinding
 import com.raf.capsuleos.domain.model.GestureCardTarget
-import com.raf.capsuleos.domain.model.GlowVisualPreset
 import com.raf.capsuleos.domain.model.NotificationRuleMode
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -17,18 +16,12 @@ import org.junit.Test
 class CapsulePreferencesJsonCodecTest {
 
     @Test
-    fun encodeAndDecode_roundTripsAllV16Fields() {
+    fun encodeAndDecode_roundTripsAllCurrentFields() {
         val original = CapsulePreferences(
             cameraPosition = CameraAnchorPosition.LEFT,
             appThemeMode = AppThemeMode.DARK,
             useDynamicColor = false,
-            glowVisualPreset = GlowVisualPreset.CLASSIC_DOTS,
-            beatSensitivity = 1.25f,
             bluetoothAudioSyncOffsetMs = 140,
-            perDeviceBluetoothSyncOffsetsMs = mapOf("AA:BB:CC:DD:EE:01" to 210),
-            enableDrivingMode = true,
-            drivingModeDeviceAddresses = setOf("AA:BB:CC:DD:EE:01"),
-            drivingModeMuteNonVipNotifications = true,
             notificationAppRules = mapOf(
                 "com.chat.vip" to NotificationRuleMode.VIP_AUTO_EXPAND,
                 "com.news.app" to NotificationRuleMode.COMPACT_ONLY,
@@ -54,26 +47,59 @@ class CapsulePreferencesJsonCodecTest {
     }
 
     @Test
-    fun decode_clampsSymbolsShortcutsAndSensitivity() {
+    fun decode_clampsSymbolsShortcutsAndAudioOffset() {
         val raw = """
             {
               "schemaVersion": 1,
               "preferences": {
-                "beatSensitivity": 4.5,
                 "bluetoothAudioSyncOffsetMs": 999,
-                "selectedMarketSymbols": ["btcusdt", "ethusdt", "solusdt", "bnbusdt", "xrpusdt", "adausdt"],
-                "shortcutAppPackages": ["a","b","c","d","e","f","g","h","i","j","k","l"],
-                "perDeviceBluetoothSyncOffsetsMs": {"AA:BB": 800}
+                "selectedMarketSymbols": [
+                  "btcusdt", "ethusdt", "solusdt", "bnbusdt", "xrpusdt",
+                  "adausdt", "dogeusdt", "avaxusdt", "linkusdt", "dotusdt",
+                  "maticusdt", "uniusdt"
+                ],
+                "shortcutAppPackages": ["a","b","c","d","e","f","g","h","i","j","k","l"]
               }
             }
         """.trimIndent()
 
         val decoded = CapsulePreferencesJsonCodec.decode(raw).getOrThrow()
-        assertEquals(1.5f, decoded.beatSensitivity)
         assertEquals(400, decoded.bluetoothAudioSyncOffsetMs)
-        assertEquals(listOf("BTCUSDT", "ETHUSDT", "SOLUSDT", "BNBUSDT", "XRPUSDT"), decoded.selectedMarketSymbols)
+        assertEquals(10, decoded.selectedMarketSymbols.size)
+        assertEquals(
+            listOf(
+                "BTCUSDT", "ETHUSDT", "SOLUSDT", "BNBUSDT", "XRPUSDT",
+                "ADAUSDT", "DOGEUSDT", "AVAXUSDT", "LINKUSDT", "DOTUSDT",
+            ),
+            decoded.selectedMarketSymbols,
+        )
         assertEquals(10, decoded.shortcutAppPackages.size)
-        assertEquals(400, decoded.perDeviceBluetoothSyncOffsetsMs["AA:BB"])
+    }
+
+    @Test
+    fun decode_ignoresLegacyRemovedV16AndV17Fields() {
+        val legacyJson = """
+            {
+              "schemaVersion": 1,
+              "appVersion": "1.7.0",
+              "preferences": {
+                "glowVisualPreset": "CLASSIC_DOTS",
+                "beatSensitivity": 1.4,
+                "perDeviceBluetoothSyncOffsetsMs": {"AA:BB": 180},
+                "enableDrivingMode": true,
+                "drivingModeDeviceAddresses": ["AA:BB"],
+                "drivingModeMuteNonVipNotifications": true,
+                "bluetoothAudioSyncOffsetMs": 95,
+                "enableLiveMarketTicker": true,
+                "selectedMarketSymbols": ["GC=F", "SI=F", "BTCUSDT"]
+              }
+            }
+        """.trimIndent()
+
+        val decoded = CapsulePreferencesJsonCodec.decode(legacyJson).getOrThrow()
+        assertEquals(95, decoded.bluetoothAudioSyncOffsetMs)
+        assertTrue(decoded.enableLiveMarketTicker)
+        assertEquals(listOf("GC=F", "SI=F", "BTCUSDT"), decoded.selectedMarketSymbols)
     }
 
     @Test

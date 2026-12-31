@@ -68,58 +68,84 @@ object MusicWaveShader {
             float aspect = uResolution.x / max(uResolution.y, 1.0);
             float2 aspectUv = float2((uv.x - 0.5) * aspect, uv.y - 0.5);
 
-            // 2-octave simplex domain warp for fluid, non-striped ambient aurora clouds
-            float t = uTime * (0.28 + 0.22 * uMood);
-            float warpX = snoise(aspectUv * 1.45 + float2(t * 0.65, -t * 0.42));
-            float warpY = snoise(aspectUv * 1.35 + float2(-t * 0.48, t * 0.56) + float2(3.1, -1.7));
-            float2 warped = aspectUv + float2(warpX, warpY) * (0.14 + 0.06 * uMid * uPlaying);
+            // Use uTime directly (already mood-paced by CapsuleBeatClock — no double dilation)
+            float t = uTime;
+            float warpX = snoise(aspectUv * 1.55 + float2(t * 0.62, -t * 0.44));
+            float warpY = snoise(aspectUv * 1.45 + float2(-t * 0.48, t * 0.58) + float2(3.1, -1.7));
+            float2 warped = aspectUv + float2(warpX, warpY) * (0.14 + 0.09 * uMid * uPlaying + 0.06 * uBeatPulse * uPlaying);
 
             float3 colA = float3(uPrimaryColor.rgb);
             float3 colB = float3(uSecondaryColor.rgb);
-            float3 colC = mix(colA, colB, 0.5) * (0.94 + 0.08 * uHigh * uPlaying);
+            float3 colC = mix(colA, colB, 0.5 + 0.35 * sin(t * 0.9 + warpX));
+            float3 sheenCol = mix(colC, float3(0.96, 0.98, 1.0), 0.36);
 
-            float2 centerA = float2(-0.28 * aspect + 0.14 * sin(t * 0.72), 0.34 + 0.08 * cos(t * 0.55) - 0.05 * uBass * uPlaying);
-            float2 centerB = float2(0.28 * aspect + 0.14 * cos(t * 0.63), 0.30 + 0.09 * sin(t * 0.48) - 0.04 * uMid * uPlaying);
-            float2 centerC = float2(0.06 * sin(t * 0.85), 0.10 + 0.10 * cos(t * 0.42) - 0.03 * uBeatPulse * uPlaying);
+            // Flowing dual/tri-color aurora wash
+            float2 centerA = float2(-0.30 * aspect + 0.16 * sin(t * 0.78), 0.32 + 0.10 * cos(t * 0.56) - 0.10 * uBass * uPlaying);
+            float2 centerB = float2(0.30 * aspect + 0.16 * cos(t * 0.68), 0.28 + 0.10 * sin(t * 0.50) - 0.08 * uMid * uPlaying);
+            float2 centerC = float2(0.10 * sin(t * 0.92), 0.08 + 0.11 * cos(t * 0.46) - 0.06 * uBeatPulse * uPlaying);
 
             float dA = dot(warped - centerA, warped - centerA);
             float dB = dot(warped - centerB, warped - centerB);
             float dC = dot(warped - centerC, warped - centerC);
 
-            float wA = exp(-dA / (0.34 + 0.12 * uBass * uPlaying));
-            float wB = exp(-dB / (0.32 + 0.10 * uMid * uPlaying));
-            float wC = exp(-dC / (0.42 + 0.08 * uBeatPulse * uPlaying));
+            float wA = exp(-dA / (0.34 + 0.18 * uBass * uPlaying + 0.10 * uBeatPulse * uPlaying));
+            float wB = exp(-dB / (0.32 + 0.14 * uMid * uPlaying));
+            float wC = exp(-dC / (0.40 + 0.12 * uBeatPulse * uPlaying));
 
-            // Keep top edge subtly darker for lyric/title readability; bloom gently from lower half
-            float verticalLift = smoothstep(0.0, 0.92, uv.y);
+            float verticalLift = smoothstep(0.0, 0.90, uv.y);
             float weightSum = max(wA + wB + wC, 0.0001);
             float3 cloudColor = (colA * wA + colB * wB + colC * wC) / weightSum;
-            float baseGlow = clamp((wA * 0.30 + wB * 0.28 + wC * 0.24) * (0.45 + 0.55 * verticalLift), 0.0, 0.46);
-            float activityGain = (0.58 + 0.42 * uPlaying) * (1.0 + 0.14 * uBeatPulse * uPlaying + 0.08 * uBass * uPlaying);
-            float cloudAlpha = clamp(baseGlow * activityGain, 0.0, 0.52);
+            float baseGlow = clamp((wA * 0.34 + wB * 0.30 + wC * 0.24) * (0.42 + 0.58 * verticalLift), 0.0, 0.52);
+            float activityGain = (0.48 + 0.52 * uPlaying) * (0.85 + 0.34 * uBeatPulse * uPlaying + 0.22 * uBass * uPlaying);
+            float cloudAlpha = clamp(baseGlow * activityGain, 0.0, 0.58);
 
-            // Wide, silky ambient beat wash (zero harsh ring flashes)
+            // Three overlapping silky harmonic audio-reactive wave ribbons (wide smooth Gaussians, strict lo < hi)
+            float bassAmp = (0.045 + 0.095 * uBass + 0.065 * uBeatPulse) * uPlaying;
+            float yBass = 0.80 - 0.14 * uBass * uPlaying - 0.08 * uBeatPulse * uPlaying
+                + sin(uv.x * 5.2 - t * 1.95 + warpX * 1.1) * bassAmp
+                + sin(uv.x * 2.8 + t * 1.15) * (0.025 + 0.03 * uBass * uPlaying);
+            float bassDist = (uv.y - yBass) / (0.14 + 0.05 * uBass * uPlaying);
+            float bassRibbon = exp(-bassDist * bassDist * 1.65) * (0.20 + 0.28 * uBass + 0.22 * uBeatPulse) * uPlaying;
+
+            float midAmp = (0.035 + 0.065 * uMid) * uPlaying;
+            float yMid = 0.62 - 0.06 * uMid * uPlaying
+                + sin(uv.x * 6.4 + t * 1.65 + warpY * 1.3 + 1.2) * midAmp;
+            float midDist = (uv.y - yMid) / 0.115;
+            float midRibbon = exp(-midDist * midDist * 1.85) * (0.14 + 0.22 * uMid) * uPlaying;
+
+            float highAmp = (0.024 + 0.040 * uHigh) * uPlaying;
+            float yHigh = 0.44 + sin(uv.x * 8.0 - t * 2.35 + warpX * 0.9 + 2.4) * highAmp;
+            float highDist = (uv.y - yHigh) / 0.085;
+            float highRibbon = exp(-highDist * highDist * 2.0) * (0.08 + 0.16 * uHigh) * uPlaying * smoothstep(0.05, 0.55, uv.y);
+
+            float waveRibbonAlpha = clamp(bassRibbon + midRibbon + highRibbon, 0.0, 0.44);
+            float3 waveRibbonColor = (colA * bassRibbon + colB * midRibbon + sheenCol * highRibbon)
+                / max(bassRibbon + midRibbon + highRibbon, 0.0001);
+
+            // Crisp soft expanding radial beat shockwave radiating from album-art center
             float rippleAlpha = 0.0;
-            float3 rippleColor = colB;
+            float3 rippleColor = sheenCol;
             if (uBeatRipple > 0.001 && uBeatRipple < 0.999 && uBeatRippleStrength > 0.01) {
-                float yFromBottom = 1.0 - uv.y;
-                float2 originUv = float2((uv.x - 0.5) * aspect, yFromBottom + 0.16);
+                float2 originUv = float2((uv.x - 0.18) * aspect, uv.y - 0.34);
                 float dOrigin = length(originUv);
-                float waveRadius = uBeatRipple * 1.18;
-                float bandWidth = 0.26;
+                float waveRadius = uBeatRipple * (0.95 * max(aspect, 1.0));
+                float bandWidth = 0.13 + 0.07 * uBeatRipple;
                 float delta = (dOrigin - waveRadius) / bandWidth;
-                float envelope = sin(uBeatRipple * 3.1415926) * (1.0 - uBeatRipple * 0.45);
-                float crest = exp(-delta * delta * 2.1);
-                rippleAlpha = clamp(crest * envelope * uBeatRippleStrength * 0.16 * uPlaying, 0.0, 0.16);
+                float envelope = sin(uBeatRipple * 3.14159265) * (1.0 - uBeatRipple * 0.28);
+                float crest = exp(-delta * delta * 2.4);
+                float pulseWeight = 0.45 + 0.55 * max(uBeatPulse, uBeatRippleStrength * 0.72);
+                rippleAlpha = clamp(crest * envelope * uBeatRippleStrength * pulseWeight * 0.34 * uPlaying, 0.0, 0.34);
                 rippleColor = mix(colB, colA, clamp(0.5 + delta * 0.4, 0.0, 1.0));
-                rippleColor = mix(rippleColor, float3(0.97, 0.98, 1.0), crest * 0.18);
+                rippleColor = mix(rippleColor, float3(0.98, 0.99, 1.0), crest * 0.34);
             }
 
-            float rawAlpha = clamp(cloudAlpha + rippleAlpha, 0.0, 0.58);
+            float rawAlpha = clamp(cloudAlpha + waveRibbonAlpha * 0.85 + rippleAlpha, 0.0, 0.72);
             if (rawAlpha <= 0.002) {
                 return half4(0.0);
             }
-            float3 blendedColor = (cloudColor * cloudAlpha + rippleColor * rippleAlpha) / max(cloudAlpha + rippleAlpha, 0.0001);
+            float ribbonContrib = waveRibbonAlpha * 0.85;
+            float totalWeight = max(cloudAlpha + ribbonContrib + rippleAlpha, 0.0001);
+            float3 blendedColor = (cloudColor * cloudAlpha + waveRibbonColor * ribbonContrib + rippleColor * rippleAlpha) / totalWeight;
             float d = ignDither(fragCoord);
             float finalA = clamp(rawAlpha + d, 0.0, 1.0);
             // Single clean premultiplied alpha multiplication (no double alpha scaling)

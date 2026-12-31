@@ -1,5 +1,8 @@
 package com.raf.capsuleos.data.market
 
+import android.content.Context
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import com.raf.capsuleos.domain.model.BinancePopularSymbols
 import com.raf.capsuleos.domain.model.MarketCatalogEntry
 import com.raf.capsuleos.domain.model.MarketCategory
@@ -8,6 +11,7 @@ import com.raf.capsuleos.domain.model.MarketKlinePoint
 import com.raf.capsuleos.domain.model.MarketSymbolValidationResult
 import com.raf.capsuleos.domain.model.MarketTickerSnapshot
 import com.raf.capsuleos.domain.repository.MarketTickerRepository
+import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -50,16 +54,18 @@ import kotlin.time.Duration.Companion.seconds
  * Guarantees:
  * - Zero API keys or private credentials.
  * - NEVER opens a WebSocket or performs REST/poll calls when [setSubscription] is disabled or empty.
- * - Coalesces ticker UI updates at ~400 ms so Compose stays smooth and battery-friendly.
+ * - Checks active internet capability via `ConnectivityManager` before opening sockets or polling.
+ * - Coalesces ticker UI updates at 500 ms so Compose stays smooth and battery-friendly.
  * - Falls back cleanly across Binance and Yahoo public hosts.
  */
 @Singleton
 class BinanceMarketTickerRepositoryImpl @Inject constructor(
+    @param:ApplicationContext private val context: Context,
     baseHttpClient: OkHttpClient,
 ) : MarketTickerRepository {
 
     private val wsClient: OkHttpClient = baseHttpClient.newBuilder()
-        .pingInterval(20.seconds)
+        .pingInterval(45.seconds)
         .connectTimeout(10.seconds)
         .readTimeout(0.seconds)
         .build()
@@ -183,6 +189,14 @@ class BinanceMarketTickerRepositoryImpl @Inject constructor(
         _isConnected.value = isEnabled && (binanceConnected || yahooConnected)
     }
 
+    private fun hasActiveInternet(): Boolean {
+        val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager ?: return true
+        val network = cm.activeNetwork ?: return false
+        val capabilities = cm.getNetworkCapabilities(network) ?: return false
+        return capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
+            capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
+    }
+
     private fun openSocketLocked(symbols: List<String>) {
         reconnectJob?.cancel()
         reconnectJob = null
@@ -190,6 +204,20 @@ class BinanceMarketTickerRepositoryImpl @Inject constructor(
         activeSocket = null
 
         val myGeneration = ++socketGeneration
+        if (!hasActiveInternet()) {
+            binanceConnected = false
+            updateConnectedLocked()
+            reconnectJob = scope.launch {
+                delay(OFFLINE_RECHECK_SECONDS.seconds)
+                synchronized(lock) {
+                    if (isEnabled && activeBinanceSymbols == symbols && myGeneration == socketGeneration) {
+                        openSocketLocked(symbols)
+                    }
+                }
+            }
+            return
+        }
+
         val streams = symbols.joinToString("/") { "${it.lowercase()}@miniTicker" }
         val host = if (reconnectAttempt % 2 == 0) PRIMARY_WS_HOST else FALLBACK_WS_HOST
         val request = Request.Builder()
@@ -235,6 +263,7 @@ class BinanceMarketTickerRepositoryImpl @Inject constructor(
         seedJob?.cancel()
         val myGeneration = socketGeneration
         seedJob = scope.launch {
+            if (!hasActiveInternet()) return@launch
             for (symbol in symbols) {
                 if (!isActive) return@launch
                 val snapshot = fetchBinanceRestSnapshot(symbol) ?: continue
@@ -252,6 +281,16 @@ class BinanceMarketTickerRepositoryImpl @Inject constructor(
         val myGeneration = ++yahooGeneration
         yahooPollJob = scope.launch {
             while (isActive) {
+                if (!hasActiveInternet()) {
+                    synchronized(lock) {
+                        if (myGeneration == yahooGeneration) {
+                            yahooConnected = false
+                            updateConnectedLocked()
+                        }
+                    }
+                    delay(OFFLINE_RECHECK_SECONDS.seconds)
+                    continue
+                }
                 var anySuccess = false
                 for (symbol in symbols) {
                     if (!isActive) return@launch
@@ -286,8 +325,13 @@ class BinanceMarketTickerRepositoryImpl @Inject constructor(
             updateConnectedLocked()
             if (!isEnabled || activeBinanceSymbols.isEmpty()) return
 
-            val delaySec = RECONNECT_DELAYS_SEC[reconnectAttempt.coerceAtMost(RECONNECT_DELAYS_SEC.lastIndex)]
-            reconnectAttempt++
+            val delaySec = if (!hasActiveInternet()) {
+                OFFLINE_RECHECK_SECONDS
+            } else {
+                val backoff = RECONNECT_DELAYS_SEC[reconnectAttempt.coerceAtMost(RECONNECT_DELAYS_SEC.lastIndex)]
+                reconnectAttempt++
+                backoff
+            }
             val symbolsToReconnect = activeBinanceSymbols
             reconnectJob?.cancel()
             reconnectJob = scope.launch {
@@ -654,10 +698,11 @@ class BinanceMarketTickerRepositoryImpl @Inject constructor(
         const val PRIMARY_YAHOO_HOST = "query1.finance.yahoo.com"
         const val FALLBACK_YAHOO_HOST = "query2.finance.yahoo.com"
         const val YAHOO_USER_AGENT = "Mozilla/5.0"
-        const val FLUSH_INTERVAL_MS = 400L
+        const val FLUSH_INTERVAL_MS = 500L
         const val KLINE_CACHE_TTL_MS = 30_000L
-        const val YAHOO_POLL_INTERVAL_SECONDS = 15L
-        val RECONNECT_DELAYS_SEC = listOf(2L, 4L, 8L, 16L, 30L)
+        const val YAHOO_POLL_INTERVAL_SECONDS = 30L
+        const val OFFLINE_RECHECK_SECONDS = 15L
+        val RECONNECT_DELAYS_SEC = listOf(2L, 4L, 8L, 16L, 30L, 60L, 120L)
         val YAHOO_KLINE_WINDOWS = listOf(
             "1d" to "5m",
             "5d" to "15m",
