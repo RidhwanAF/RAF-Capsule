@@ -16,7 +16,7 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/Version-v1.7.1-1976D2" alt="Versi v1.7.1" />
+  <img src="https://img.shields.io/badge/Version-v1.8.0-1976D2" alt="Versi v1.8.0" />
   <img src="https://img.shields.io/badge/Min%20SDK-33%20(Android%2013)-3DDC84?logo=android&logoColor=white" alt="Min SDK 33" />
   <img src="https://img.shields.io/badge/Target%20SDK-37%20(Android%2017)-0078D7?logo=android&logoColor=white" alt="Target SDK 37" />
   <img src="https://img.shields.io/badge/UI-Jetpack%20Compose%20M3%20Expressive-4285F4?logo=jetpackcompose&logoColor=white" alt="Jetpack Compose" />
@@ -111,7 +111,7 @@
 - **Mode Lanskap Penuh**: Mengikuti posisi kamera saat layar diputar dengan pil vertikal, gelembung status terpisah vertikal dengan indikator titik vertikal, kartu tinggi penuh (kecuali Senter), geser horizontal untuk buka/tutup, dan geser vertikal untuk ganti kartu.
 - **Bilah Samping Kamera**: Menampilkan ikon + nama aplikasi di satu sisi kamera dan jam aktif (dengan detik) + tanggal lengkap yang dapat diketuk untuk membuka aplikasi Kalender di sisi lainnya.
 - **Gelembung Status Terpisah**: Mendukung hingga 9 indikator sistem (Senter, Hotspot, Aktivitas Langsung, Mode Pesawat, Jangan Ganggu, Penghemat Baterai, VPN, Hening/Getar, Penghemat Data) dengan posisi yang dapat dikustomisasi.
-- **Visualizer Audio Reaktif Ketukan & Shader AGSL Halus (v1.7.1)**: Menggunakan Android `Visualizer` (`audioSessionId = 0`), `MEASUREMENT_MODE_PEAK_RMS` 32-bit, analisis FFT 3-band Kotlin murni, neuron titik yang bergerak mengalir sejak frame 0, pita warna kromatik yang halus, gelombang sutra reaktif ketukan & riak kejut radial di pemutar media, serta dithering IGN.
+- **Visualizer Audio Reaktif Ketukan & Shader AGSL Halus (v1.8.0)**: Menggunakan Android `Visualizer` (`audioSessionId = 0`), `MEASUREMENT_MODE_PEAK_RMS` 32-bit, analisis FFT 3-band Kotlin murni, neuron titik yang bergerak mengalir sejak frame 0, pita warna kromatik yang halus, gelombang sutra reaktif ketukan & riak kejut radial di pemutar media, serta dithering IGN.
 - **Pengaturan Lebih Sederhana**: Menghapus preset cahaya, sensitivitas beat, kalibrator ketuk-sinkron, profil Bluetooth per perangkat, dan Mode Berkendara agar aplikasi tetap ringkas (tetap mendukung impor cadangan JSON v1.6/v1.7).
 - **Utilitas Media & Now Brief**: **Seekbar Media Lebih Besar (`38 dp`)** dengan **Timer Tidur** bulan yang berfungsi penuh (`Mati → 15m → 30m → 60m → Mati` dengan hitung mundur langsung), tombol **Pintasan Aplikasi** tepat di atas slider volume Now Brief, tombol buka **Mixer Volume Penuh**, aturan ekspansi notifikasi per aplikasi, serta **Cadangan & Pemulihan JSON** via Android SAF.
 - **Ticker Pasar Multi-Aset (Mati Bawaan, Maks 10 Simbol)**: Tab kategori (`Semua`, `Logam`, `Kripto`, `Saham AS`, `Indeks & Forex`) dengan **Emas (`GC=F`)** dan **Perak (`SI=F`)** default, verifikasi simbol langsung, **pil horizontal seimbang**, chip **edge-to-edge scrollable** di State 3, serta hemat baterai (cek internet `ConnectivityManager`, ping WS `45 dtk`, polling Yahoo `30 dtk`, flush `500 ms`, backoff hingga `120 dtk`, putus instan di QS/kunci/layar penuh, dan putus otomatis `30 dtk` saat tidak terlihat).
@@ -121,7 +121,7 @@
 - **Pemutar Media, Lirik LRC & Desain Baru Mixer Volume**: Carousel multi-sesi, lirik sinkron, tombol pindah output audio, serta mixer volume M3 Expressive dengan tombol bisu cepat, persentase langsung, slider haptik super halus, dan bilah Dering/Getar/Hening.
 - **Pusat Izin Layar Penuh + Shizuku + Dukungan Xiaomi HyperOS**: Pemberian `WRITE_SECURE_SETTINGS` satu ketukan lewat **Shizuku** (tanpa PC), panduan **ADB** siap salin, serta perlindungan anti-crash & pintasan AutoStart/Baterai/Pop-up latar belakang khusus perangkat **Xiaomi / Redmi / POCO**.
 
-**Stack Terbaru (v1.7.1)**: Gradle `9.9.4` • AGP `9.5.3` • Kotlin `2.4.21` • KSP `2.3.16` • Compose BOM `2026.12.00` • Material 3 `1.5.0` • Hilt `2.61` • Navigation 3 `1.2.2` • OkHttp `5.5.1` • `kotlinx-serialization-json:1.13.0`
+**Stack Terbaru (v1.8.0)**: Gradle `9.9.4` • AGP `9.5.3` • Kotlin `2.4.21` • KSP `2.3.16` • Compose BOM `2026.12.00` • Material 3 `1.5.0` • Hilt `2.61` • Navigation 3 `1.2.2` • OkHttp `5.5.1` • `kotlinx-serialization-json:1.13.0`
 
 ---
 

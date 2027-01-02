@@ -85,6 +85,7 @@ class CapsuleBeatEnvelopeState {
  * @param isMediaPlaying True while an active media session is currently playing.
  * @param audioBeatState Latest DSP or simulated [AudioBeatState] telemetry.
  * @param isBatterySaverThrottled When true, freezes continuous shader animation to save power.
+ * @param speedMultiplier User-configured multiplier (`0.4f..2.0f`) scaling continuous shader flow speed smoothly.
  */
 @Composable
 fun rememberCapsuleBeatEnvelope(
@@ -92,10 +93,12 @@ fun rememberCapsuleBeatEnvelope(
     isMediaPlaying: Boolean,
     audioBeatState: AudioBeatState,
     isBatterySaverThrottled: Boolean = false,
+    speedMultiplier: Float = 1f,
 ): CapsuleBeatEnvelopeState {
     val envelope = remember { CapsuleBeatEnvelopeState() }
     val latestBeat by rememberUpdatedState(audioBeatState)
     val latestPlaying by rememberUpdatedState(isMediaPlaying)
+    val latestSpeed by rememberUpdatedState(speedMultiplier)
 
     val shouldRun = isClockActive && !isBatterySaverThrottled
     LaunchedEffect(shouldRun) {
@@ -117,6 +120,7 @@ fun rememberCapsuleBeatEnvelope(
             withFrameNanos { nowNanos ->
                 if (lastNanos != 0L) {
                     val dtSec = ((nowNanos - lastNanos) / 1_000_000_000f).coerceIn(0f, 0.05f)
+                    val safeSpeed = latestSpeed.coerceIn(0.4f, 2.0f)
                     val beat = latestBeat
                     val playing = latestPlaying
                     val live = beat.isLive && playing
@@ -210,18 +214,18 @@ fun rememberCapsuleBeatEnvelope(
                         }
                     }
 
-                    // Single-source mood-paced clock (no double time-dilation inside shaders)
-                    envelope.shaderTimeState.floatValue += dtSec
+                    // Single-source mood-paced clock scaled smoothly by user animation speed
+                    envelope.shaderTimeState.floatValue += dtSec * safeSpeed
                     val moodFlowSpeed = when {
                         live -> (0.45f + mood * 0.85f + bass * 0.45f + nextPulse * 0.95f).coerceIn(0.42f, 2.45f)
                         playing -> 0.75f
                         else -> 1.0f
                     }
-                    envelope.moodFlowTimeState.floatValue += dtSec * moodFlowSpeed
+                    envelope.moodFlowTimeState.floatValue += dtSec * moodFlowSpeed * safeSpeed
 
                     if (playing) {
-                        val cookieSpeed = if (live) 10f + mood * 34f + nextPulse * 24f else 20f
-                        val glowSpeed = if (live) 28f + mood * 76f + nextPulse * 48f else 54f
+                        val cookieSpeed = if (live) 10f + mood * 36f + nextPulse * 62f else 18f
+                        val glowSpeed = if (live) 24f + mood * 68f + nextPulse * 42f else 44f
                         envelope.cookieAngleDegState.floatValue =
                             (envelope.cookieAngleDegState.floatValue + dtSec * cookieSpeed) % 360f
                         envelope.albumGlowAngleDegState.floatValue =

@@ -10,6 +10,7 @@ import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
 import androidx.navigation3.runtime.entryProvider
@@ -18,6 +19,7 @@ import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.LocalNavAnimatedContentScope
 import androidx.navigation3.ui.NavDisplay
 import com.raf.capsuleos.presentation.appsettings.AppSettingsScreen
+import com.raf.capsuleos.presentation.customization.AnimationCustomizationScreen
 import com.raf.capsuleos.presentation.customization.CustomizationScreen
 import com.raf.capsuleos.presentation.permissions.PermissionsScreen
 import com.raf.capsuleos.presentation.profeatures.AppShortcutsSettingsScreen
@@ -29,20 +31,40 @@ import com.raf.capsuleos.presentation.simulation.SimulationScreen
 /**
  * Top-level Jetpack Navigation 3 host managing [CapsuleRoute.Setup], separate customization screens
  * ([CapsuleRoute.CameraPosition], [CapsuleRoute.BehaviorLayout], [CapsuleRoute.IndicatorsMedia],
- * [CapsuleRoute.GesturesActions]), pro feature destinations, [CapsuleRoute.Simulation],
- * and [CapsuleRoute.AppSettings].
+ * [CapsuleRoute.GesturesActions], [CapsuleRoute.AnimationStudio]), pro feature destinations,
+ * [CapsuleRoute.Simulation], and [CapsuleRoute.AppSettings].
  *
  * @param modifier Applied to the root [SharedTransitionLayout] container.
+ * @param pendingRoute Optional deep-link destination pushed directly from an overlay intent.
+ * @param onConsumePendingRoute Invoked once [pendingRoute] has been applied to the back stack.
  */
 @Composable
 fun CapsuleNavHost(
     modifier: Modifier = Modifier,
+    pendingRoute: CapsuleRoute? = null,
+    onConsumePendingRoute: () -> Unit = {},
 ) {
     val backStack = rememberNavBackStack(CapsuleRoute.Setup)
     val popBack: () -> Unit = {
         if (backStack.size > 1) {
             backStack.removeLastOrNull()
         }
+    }
+    val openAnimationStudio: () -> Unit = {
+        if (backStack.lastOrNull() != CapsuleRoute.AnimationStudio) {
+            backStack.add(CapsuleRoute.AnimationStudio)
+        }
+    }
+
+    LaunchedEffect(pendingRoute) {
+        val target = pendingRoute ?: return@LaunchedEffect
+        while (backStack.size > 1) {
+            backStack.removeLastOrNull()
+        }
+        if (target != CapsuleRoute.Setup) {
+            backStack.add(target)
+        }
+        onConsumePendingRoute()
     }
 
     SharedTransitionLayout(modifier = modifier) {
@@ -126,6 +148,7 @@ fun CapsuleNavHost(
                                 backStack.add(CapsuleRoute.AppShortcutsSettings)
                             }
                         },
+                        onOpenAnimationStudio = openAnimationStudio,
                     )
                 }
                 entry<CapsuleRoute.CameraPosition> {
@@ -133,6 +156,7 @@ fun CapsuleNavHost(
                         section = CustomizationSection.CAMERA_POSITION,
                         sharedTransitionScope = this@SharedTransitionLayout,
                         animatedVisibilityScope = LocalNavAnimatedContentScope.current,
+                        onOpenAnimationStudio = openAnimationStudio,
                         onBack = popBack,
                     )
                 }
@@ -141,6 +165,7 @@ fun CapsuleNavHost(
                         section = CustomizationSection.BEHAVIOR_LAYOUT,
                         sharedTransitionScope = this@SharedTransitionLayout,
                         animatedVisibilityScope = LocalNavAnimatedContentScope.current,
+                        onOpenAnimationStudio = openAnimationStudio,
                         onBack = popBack,
                     )
                 }
@@ -149,12 +174,21 @@ fun CapsuleNavHost(
                         section = CustomizationSection.INDICATORS_MEDIA,
                         sharedTransitionScope = this@SharedTransitionLayout,
                         animatedVisibilityScope = LocalNavAnimatedContentScope.current,
+                        onOpenAnimationStudio = openAnimationStudio,
                         onBack = popBack,
                     )
                 }
                 entry<CapsuleRoute.GesturesActions> {
                     CustomizationScreen(
                         section = CustomizationSection.GESTURES_ACTIONS,
+                        sharedTransitionScope = this@SharedTransitionLayout,
+                        animatedVisibilityScope = LocalNavAnimatedContentScope.current,
+                        onOpenAnimationStudio = openAnimationStudio,
+                        onBack = popBack,
+                    )
+                }
+                entry<CapsuleRoute.AnimationStudio> {
+                    AnimationCustomizationScreen(
                         sharedTransitionScope = this@SharedTransitionLayout,
                         animatedVisibilityScope = LocalNavAnimatedContentScope.current,
                         onBack = popBack,

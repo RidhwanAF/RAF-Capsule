@@ -26,6 +26,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.TrendingUp
 import androidx.compose.material.icons.rounded.Apps
+import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.Settings
@@ -54,6 +55,7 @@ import androidx.compose.ui.unit.dp
 import com.raf.capsuleos.domain.model.AppUpdateInfo
 import com.raf.capsuleos.domain.model.AppUpdateState
 import com.raf.capsuleos.domain.model.BinancePopularSymbols
+import com.raf.capsuleos.domain.model.CapsuleAnimationStyle
 import com.raf.capsuleos.domain.model.CapsulePreferences
 import com.raf.capsuleos.domain.model.NotificationRuleMode
 import com.raf.capsuleos.presentation.R
@@ -70,6 +72,7 @@ import com.raf.capsuleos.presentation.setup.components.GestureSettingsCard
 import com.raf.capsuleos.presentation.setup.components.IndicatorsAndMediaCard
 import com.raf.capsuleos.presentation.setup.components.QuickTestTriggersCard
 import com.raf.capsuleos.presentation.setup.components.SetupCategoryCard
+import java.util.Locale
 
 private val MAIN_MENU_MAX_WIDTH = 1040.dp
 
@@ -101,6 +104,7 @@ fun SetupContent(
     onOpenNotificationRules: () -> Unit = {},
     onOpenMarketTickerSettings: () -> Unit = {},
     onOpenAppShortcutsSettings: () -> Unit = {},
+    onOpenAnimationStudio: () -> Unit = {},
     onStartUpdateDownload: (AppUpdateInfo) -> Unit = {},
     onInstallUpdate: (String) -> Unit = {},
     onDismissUpdate: () -> Unit = {},
@@ -327,6 +331,26 @@ fun SetupContent(
                 ),
             )
 
+            val animStyleLabel = when (prefs.animationStyle) {
+                CapsuleAnimationStyle.GEMINI_FLOW -> stringResource(R.string.label_anim_style_gemini_short)
+                CapsuleAnimationStyle.AURORA_SOFT -> stringResource(R.string.label_anim_style_aurora_short)
+                CapsuleAnimationStyle.STARLIGHT_DOTS -> stringResource(R.string.label_anim_style_starlight_short)
+                CapsuleAnimationStyle.MINIMAL_EDGE -> stringResource(R.string.label_anim_style_minimal_short)
+            }
+            val animBadge = "$animStyleLabel · ${String.format(Locale.US, "%.1f×", prefs.animationSpeed)}"
+            ProFeatureNavCard(
+                icon = Icons.Rounded.AutoAwesome,
+                title = stringResource(R.string.title_animation_studio),
+                subtitle = stringResource(R.string.msg_animation_studio_short_desc),
+                badge = animBadge,
+                onClick = onOpenAnimationStudio,
+                modifier = mainCardModifier.sharedKeyModifier(
+                    key = "nav_animation_studio",
+                    sharedTransitionScope = sharedTransitionScope,
+                    animatedVisibilityScope = animatedVisibilityScope,
+                ),
+            )
+
             Text(
                 text = stringResource(R.string.title_capsule_config_section),
                 style = MaterialTheme.typography.labelLarge,
@@ -376,6 +400,7 @@ fun SetupContent(
                 onOpenDedicatedScreen = {
                     onOpenCustomizationSection(CustomizationSection.INDICATORS_MEDIA)
                 },
+                onOpenAnimationStudio = onOpenAnimationStudio,
                 onUpdatePreferences = onUpdatePreferences,
                 modifier = mainCardModifier.sectionSharedModifier(
                     section = CustomizationSection.INDICATORS_MEDIA,

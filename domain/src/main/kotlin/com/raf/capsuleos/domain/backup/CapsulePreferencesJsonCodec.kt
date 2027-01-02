@@ -3,6 +3,7 @@ package com.raf.capsuleos.domain.backup
 import com.raf.capsuleos.domain.model.AppThemeMode
 import com.raf.capsuleos.domain.model.BinancePopularSymbols
 import com.raf.capsuleos.domain.model.CameraAnchorPosition
+import com.raf.capsuleos.domain.model.CapsuleAnimationStyle
 import com.raf.capsuleos.domain.model.CapsuleGestureAction
 import com.raf.capsuleos.domain.model.CapsulePreferences
 import com.raf.capsuleos.domain.model.CardGestureConfig
@@ -22,7 +23,7 @@ import kotlinx.serialization.json.Json
  */
 object CapsulePreferencesJsonCodec {
     const val CURRENT_SCHEMA_VERSION = 1
-    const val APP_VERSION = "1.7.1"
+    const val APP_VERSION = "1.8.0"
     const val MAX_SHORTCUT_APPS = 10
 
     private val json = Json {
@@ -115,6 +116,14 @@ object CapsulePreferencesJsonCodec {
         selectedMarketSymbols = selectedMarketSymbols,
         shortcutAppPackages = shortcutAppPackages,
         autoCheckAppUpdates = autoCheckAppUpdates,
+        animationStyle = animationStyle.name,
+        animationSpeed = animationSpeed.coerceIn(0.4f, 2.0f),
+        innerGlowIntensity = innerGlowIntensity.coerceIn(0.3f, 1.5f),
+        outerGlowIntensity = outerGlowIntensity.coerceIn(0.3f, 1.5f),
+        outerGlowSpreadDp = outerGlowSpreadDp.coerceIn(40f, 110f),
+        dotNeuronDensity = dotNeuronDensity.coerceIn(0f, 1.5f),
+        enterAnimationDurationMs = enterAnimationDurationMs.coerceIn(1_000L, 4_000L),
+        dismissAnimationDurationMs = dismissAnimationDurationMs.coerceIn(500L, 2_000L),
     )
 
     private fun CapsulePreferencesBackupDto.toDomain(): CapsulePreferences {
@@ -206,6 +215,14 @@ object CapsulePreferencesJsonCodec {
             selectedMarketSymbols = normalizedSymbols,
             shortcutAppPackages = normalizedShortcuts,
             autoCheckAppUpdates = autoCheckAppUpdates,
+            animationStyle = enumOrNull<CapsuleAnimationStyle>(animationStyle) ?: defaults.animationStyle,
+            animationSpeed = animationSpeed.coerceIn(0.4f, 2.0f),
+            innerGlowIntensity = innerGlowIntensity.coerceIn(0.3f, 1.5f),
+            outerGlowIntensity = outerGlowIntensity.coerceIn(0.3f, 1.5f),
+            outerGlowSpreadDp = outerGlowSpreadDp.coerceIn(40f, 110f),
+            dotNeuronDensity = dotNeuronDensity.coerceIn(0f, 1.5f),
+            enterAnimationDurationMs = enterAnimationDurationMs.coerceIn(1_000L, 4_000L),
+            dismissAnimationDurationMs = dismissAnimationDurationMs.coerceIn(500L, 2_000L),
         )
     }
 
@@ -284,4 +301,12 @@ private data class CapsulePreferencesBackupDto(
     val selectedMarketSymbols: List<String> = BinancePopularSymbols.DEFAULT_SELECTED_SYMBOLS,
     val shortcutAppPackages: List<String> = emptyList(),
     val autoCheckAppUpdates: Boolean = true,
+    val animationStyle: String = CapsuleAnimationStyle.GEMINI_FLOW.name,
+    val animationSpeed: Float = 1.0f,
+    val innerGlowIntensity: Float = 1.0f,
+    val outerGlowIntensity: Float = 1.0f,
+    val outerGlowSpreadDp: Float = 72f,
+    val dotNeuronDensity: Float = 1.0f,
+    val enterAnimationDurationMs: Long = 2_200L,
+    val dismissAnimationDurationMs: Long = 1_050L,
 )

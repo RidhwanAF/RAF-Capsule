@@ -16,7 +16,7 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/Version-v1.7.1-1976D2" alt="版本 v1.7.1" />
+  <img src="https://img.shields.io/badge/Version-v1.8.0-1976D2" alt="版本 v1.8.0" />
   <img src="https://img.shields.io/badge/Min%20SDK-33%20(Android%2013)-3DDC84?logo=android&logoColor=white" alt="Min SDK 33" />
   <img src="https://img.shields.io/badge/Target%20SDK-37%20(Android%2017)-0078D7?logo=android&logoColor=white" alt="Target SDK 37" />
   <img src="https://img.shields.io/badge/Languages-14%20种语言-9C27B0" alt="14 种语言" />
@@ -65,6 +65,7 @@
 - **完整横屏模式**：跟随旋转后的摄像头位置，提供侧边纵向胶囊、纵向状态气泡与垂直指示点、全高卡片（手电筒保持紧凑方卡）、横向展开收起与纵向滑动切换。
 - **挖孔两侧实时信息栏**：在展开卡片顶部左右分别展示应用图标名称，以及带秒数的实时时钟和点击直达日历的完整日期。
 - **独立状态气泡**：支持手电筒、热点、实时活动、飞行模式、勿扰模式、省电模式、VPN、静音/振动、流量节省共 9 种状态。
+- **待机手势优化、快捷应用直达、专辑光环与动画工作室（v1.8.0）**：待机轻触摄像头圆环即可直接展开 **Now Brief**；短按或滑动进入水平胶囊，依次显示 **电量** → **应用快捷方式**，并按用户设置时间自动收起。空的快捷方式卡片新增 **添加应用** 按钮，可直接跳转到配置页面。专辑光环精准贴合圆角轮廓且无裁切，移除播放器径向波纹，播放/暂停饼干按钮仅在状态切换时改变形状（节拍仅控制旋转速度）。新增 **动画工作室** 页面，支持 4 种风格、更舒缓的默认速度、星点密度、内外亮度、外光晕范围、展开/收起时长及实时 **测试展开** / **测试收起**。
 - **丝滑 AGSL 着色器与节拍同步（v1.7.1）**：Android 原生 `Visualizer`（`audioSessionId = 0`）、三频段 FFT、自第 0 帧起持续流动的点阵神经元与色彩流光、展开播放器节拍联动丝绸波浪与径向脉冲波纹及 IGN 抖动。
 - **精简设置**：移除光晕预设、节拍灵敏度、点击同步校准器、蓝牙设备独立配置及驾驶模式（保留对 v1.6/v1.7 JSON 备份的兼容导入）。
 - **媒体与 Now Brief 优化**：加粗 **`38 dp` 进度条**与实时倒计时**睡眠定时器**（`关闭 → 15分 → 30分 → 60分 → 关闭`）；Now Brief 音量条上方新增**应用快捷方式**按钮及**完整音量混合器**快捷展开按钮；支持按应用通知规则与 Android SAF **JSON 备份恢复**。
@@ -75,7 +76,7 @@
 - **媒体播放器、LRC 歌词与全新音量混音器**：多会话切换、实时歌词、音频输出切换、支持点击静音与实时百分比显示的磨砂音量条。
 - **独立权限中心 + Shizuku + 小米澎湃 OS 专项兼容**：支持 **Shizuku** 免电脑一键授予 `WRITE_SECURE_SETTINGS`、ADB 命令一键复制，并针对小米 / Redmi / POCO 设备提供防崩溃保护。
 
-**技术栈更新 (v1.7.1)**：Gradle `9.9.4` • AGP `9.5.3` • Kotlin `2.4.21` • KSP `2.3.16` • Compose BOM `2026.12.00` • Material 3 `1.5.0` • Hilt `2.61` • Navigation 3 `1.2.2` • OkHttp `5.5.1` • `kotlinx-serialization-json:1.13.0`
+**技术栈更新 (v1.8.0)**：Gradle `9.9.4` • AGP `9.5.3` • Kotlin `2.4.21` • KSP `2.3.16` • Compose BOM `2026.12.00` • Material 3 `1.5.0` • Hilt `2.61` • Navigation 3 `1.2.2` • OkHttp `5.5.1` • `kotlinx-serialization-json:1.13.0`
 
 ---
 

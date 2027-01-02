@@ -82,6 +82,9 @@ sealed interface CapsuleEvent {
     /** Explicitly expands the App Shortcuts grid card into State 3 (e.g. from Now Brief). */
     data object ExpandAppShortcuts : CapsuleEvent
 
+    /** Requests collapsing the capsule and opening the App Shortcuts customization screen in the app. */
+    data object OpenAppShortcutsSettings : CapsuleEvent
+
     /** Explicitly expands the full Volume Mixer card into State 3 (e.g. from Now Brief). */
     data object ExpandVolumeMixer : CapsuleEvent
 
@@ -189,4 +192,7 @@ sealed interface CapsuleEffect {
 
     /** Switches coordinator active media session token so controls dispatch to the selected player. */
     data class SwitchMediaSession(val sessionTokenKey: String) : CapsuleEffect
+
+    /** Opens the RAF Capsule app directly to the App Shortcuts customization screen. */
+    data object OpenAppShortcutsSettings : CapsuleEffect
 }

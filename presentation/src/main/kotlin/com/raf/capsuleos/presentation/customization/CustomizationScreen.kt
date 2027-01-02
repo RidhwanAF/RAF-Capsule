@@ -41,6 +41,7 @@ fun CustomizationScreen(
     section: CustomizationSection,
     sharedTransitionScope: SharedTransitionScope? = null,
     animatedVisibilityScope: AnimatedVisibilityScope? = null,
+    onOpenAnimationStudio: () -> Unit = {},
     onBack: () -> Unit,
     viewModel: SetupViewModel = hiltViewModel(),
     simulationViewModel: SimulationViewModel = hiltViewModel(),
@@ -99,6 +100,7 @@ fun CustomizationScreen(
         animatedVisibilityScope = animatedVisibilityScope,
         onBack = onBack,
         onAutoDetectCamera = { viewModel.autoDetectCameraPosition(context) },
+        onOpenAnimationStudio = onOpenAnimationStudio,
         onUpdatePreferences = viewModel::updatePreferences,
         livePreviewContent = {
             BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {

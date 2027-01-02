@@ -2,6 +2,7 @@ package com.raf.capsuleos.domain.backup
 
 import com.raf.capsuleos.domain.model.AppThemeMode
 import com.raf.capsuleos.domain.model.CameraAnchorPosition
+import com.raf.capsuleos.domain.model.CapsuleAnimationStyle
 import com.raf.capsuleos.domain.model.CapsuleGestureAction
 import com.raf.capsuleos.domain.model.CapsulePreferences
 import com.raf.capsuleos.domain.model.CardGestureConfig
@@ -32,6 +33,14 @@ class CapsulePreferencesJsonCodecTest {
             selectedMarketSymbols = listOf("BTCUSDT", "ETHUSDT", "SOLUSDT"),
             shortcutAppPackages = listOf("com.app.one", "com.app.two"),
             autoCheckAppUpdates = false,
+            animationStyle = CapsuleAnimationStyle.STARLIGHT_DOTS,
+            animationSpeed = 0.7f,
+            innerGlowIntensity = 1.2f,
+            outerGlowIntensity = 0.8f,
+            outerGlowSpreadDp = 92f,
+            dotNeuronDensity = 1.3f,
+            enterAnimationDurationMs = 2_800L,
+            dismissAnimationDurationMs = 1_400L,
             cardGestures = mapOf(
                 GestureCardTarget.MEDIA to CardGestureConfig(
                     doubleTap = GestureActionBinding(CapsuleGestureAction.TOGGLE_MEDIA_PLAY_PAUSE),
@@ -53,6 +62,13 @@ class CapsulePreferencesJsonCodecTest {
               "schemaVersion": 1,
               "preferences": {
                 "bluetoothAudioSyncOffsetMs": 999,
+                "animationSpeed": 9.0,
+                "innerGlowIntensity": 0.01,
+                "outerGlowIntensity": 5.0,
+                "outerGlowSpreadDp": 400.0,
+                "dotNeuronDensity": -1.0,
+                "enterAnimationDurationMs": 99999,
+                "dismissAnimationDurationMs": 10,
                 "selectedMarketSymbols": [
                   "btcusdt", "ethusdt", "solusdt", "bnbusdt", "xrpusdt",
                   "adausdt", "dogeusdt", "avaxusdt", "linkusdt", "dotusdt",
@@ -65,6 +81,13 @@ class CapsulePreferencesJsonCodecTest {
 
         val decoded = CapsulePreferencesJsonCodec.decode(raw).getOrThrow()
         assertEquals(400, decoded.bluetoothAudioSyncOffsetMs)
+        assertEquals(2.0f, decoded.animationSpeed, 0.001f)
+        assertEquals(0.3f, decoded.innerGlowIntensity, 0.001f)
+        assertEquals(1.5f, decoded.outerGlowIntensity, 0.001f)
+        assertEquals(110f, decoded.outerGlowSpreadDp, 0.001f)
+        assertEquals(0f, decoded.dotNeuronDensity, 0.001f)
+        assertEquals(4_000L, decoded.enterAnimationDurationMs)
+        assertEquals(500L, decoded.dismissAnimationDurationMs)
         assertEquals(10, decoded.selectedMarketSymbols.size)
         assertEquals(
             listOf(
@@ -100,6 +123,10 @@ class CapsulePreferencesJsonCodecTest {
         assertEquals(95, decoded.bluetoothAudioSyncOffsetMs)
         assertTrue(decoded.enableLiveMarketTicker)
         assertEquals(listOf("GC=F", "SI=F", "BTCUSDT"), decoded.selectedMarketSymbols)
+        assertEquals(CapsuleAnimationStyle.GEMINI_FLOW, decoded.animationStyle)
+        assertEquals(1.0f, decoded.animationSpeed, 0.001f)
+        assertEquals(2_200L, decoded.enterAnimationDurationMs)
+        assertEquals(1_050L, decoded.dismissAnimationDurationMs)
     }
 
     @Test

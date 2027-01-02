@@ -281,6 +281,7 @@ class IslandStateCoordinator(
             CapsuleEvent.ExpandToFull -> handleExpandToFull()
             CapsuleEvent.ExpandNowBrief -> handleExpandNowBrief()
             CapsuleEvent.ExpandAppShortcuts -> handleExpandAppShortcuts()
+            CapsuleEvent.OpenAppShortcutsSettings -> handleOpenAppShortcutsSettings()
             CapsuleEvent.ExpandVolumeMixer -> handleExpandVolumeMixer()
             CapsuleEvent.UserInteractedInCard -> handleCardInteraction()
             is CapsuleEvent.ReplyFocusChanged -> handleReplyFocusChanged(event.isReplying)
@@ -1054,6 +1055,10 @@ class IslandStateCoordinator(
         if (_uiState.value.visualState != CapsuleVisualState.STATE1_CUTOUT_ANCHOR) return
 
         isHoldFromRingActive = true
+        showBatteryPeekPill()
+    }
+
+    private fun showBatteryPeekPill() {
         val (stackId, peekContent) = if (isCharging) {
             STACK_CHARGING_PEEK to CapsuleContent.Charging(batteryPercent = batteryPercent)
         } else {
@@ -1203,6 +1208,11 @@ class IslandStateCoordinator(
         enterState3Expanded(CapsuleContent.AppShortcuts(apps = configuredAppShortcuts))
     }
 
+    private fun handleOpenAppShortcutsSettings() {
+        collapseToBaseState(dismissShownTransient = true)
+        _effects.tryEmit(CapsuleEffect.OpenAppShortcutsSettings)
+    }
+
     private fun handleExpandVolumeMixer() {
         if (isHiddenByEnvironment || isRestrictedToRingByQs) return
         isHoldFromRingActive = false
@@ -1219,18 +1229,31 @@ class IslandStateCoordinator(
         val now = clockMillis()
         pruneExpired(now)
 
+        val wasIdleState1 = _uiState.value.visualState == CapsuleVisualState.STATE1_CUTOUT_ANCHOR
         val rawCarousel = buildCarouselEntries(now)
-        val carousel = if (isFullscreen) {
+        val filteredCarousel = if (isFullscreen) {
             rawCarousel.filter { isAllowedInFullscreen(it.content) }
         } else {
             rawCarousel
         }
-        if (carousel.isEmpty()) return
+        if (filteredCarousel.isEmpty()) return
+
+        val carousel = if (wasIdleState1) {
+            val batteryId = if (isCharging) STACK_CHARGING_PEEK else STACK_BATTERY_PEEK
+            val batteryEntry = filteredCarousel.firstOrNull { it.stackId == batteryId }
+            val shortcutsEntry = filteredCarousel.firstOrNull { it.stackId == STACK_APP_SHORTCUTS }
+            val remaining = filteredCarousel.filterNot {
+                it.stackId == batteryId || it.stackId == STACK_APP_SHORTCUTS
+            }
+            listOfNotNull(batteryEntry, shortcutsEntry) + remaining
+        } else {
+            filteredCarousel
+        }
 
         val activeId = currentStackId ?: findMatchingStackId(_uiState.value.content)
         val currentIndex = carousel.indexOfFirst { it.stackId == activeId }
         val targetIndex = if (currentIndex < 0) {
-            if (dir > 0) 0 else carousel.lastIndex
+            if (wasIdleState1) 0 else if (dir > 0) 0 else carousel.lastIndex
         } else {
             (currentIndex + dir).mod(carousel.size)
         }
@@ -1242,15 +1265,29 @@ class IslandStateCoordinator(
             return
         }
 
-        // Start 10-second user interaction hold on the manually selected view before returning to canonical priority
+        val hasPersistentBackground = viewStack.any {
+            !it.isTransient &&
+                it.stackId != STACK_BATTERY_PEEK &&
+                it.stackId != STACK_CHARGING_PEEK &&
+                it.stackId != STACK_APP_SHORTCUTS
+        }
+        val cycleHoldMs = if (hasPersistentBackground) {
+            MANUAL_CYCLE_TIMEOUT_MS
+        } else {
+            max(MIN_VIEW_DWELL_MS, effectiveAutoCollapseMs())
+        }
         manualOverrideStackId = targetEntry.stackId
-        manualOverrideExpiresAtMs = now + MANUAL_CYCLE_TIMEOUT_MS
+        manualOverrideExpiresAtMs = now + cycleHoldMs
         scheduleManualOverrideReset()
 
-        // Ensure chosen slot stays present in viewStack during the 10-second manual hold if needed
+        // Ensure chosen transient slot stays present & aligned to the active hold timeout
         val existingIdx = viewStack.indexOfFirst { it.stackId == targetEntry.stackId }
-        if (existingIdx < 0 && targetEntry.isTransient) {
-            viewStack.add(targetEntry.copy(expiresAtMs = manualOverrideExpiresAtMs))
+        if (targetEntry.isTransient) {
+            if (existingIdx < 0) {
+                viewStack.add(targetEntry.copy(expiresAtMs = manualOverrideExpiresAtMs))
+            } else {
+                viewStack[existingIdx] = viewStack[existingIdx].copy(expiresAtMs = manualOverrideExpiresAtMs)
+            }
         }
 
         manualSwipeSeq++
@@ -1278,28 +1315,7 @@ class IslandStateCoordinator(
         when (currentState.visualState) {
             CapsuleVisualState.HIDDEN_SYSTEM -> Unit
             CapsuleVisualState.STATE1_CUTOUT_ANCHOR -> {
-                if (isFullscreen) {
-                    enterState3Expanded(buildNowBrief())
-                    return
-                }
-                val (stackId, peekContent) = if (isCharging) {
-                    STACK_CHARGING_PEEK to CapsuleContent.Charging(batteryPercent = batteryPercent)
-                } else {
-                    STACK_BATTERY_PEEK to CapsuleContent.BatteryPeek(batteryPercent = batteryPercent)
-                }
-                val now = clockMillis()
-                viewStack.removeAll { it.stackId == STACK_CHARGING_PEEK || it.stackId == STACK_BATTERY_PEEK }
-                viewStack.add(
-                    StackEntry(
-                        stackId = stackId,
-                        content = peekContent,
-                        isTransient = true,
-                        expiresAtMs = now + max(MIN_VIEW_DWELL_MS, effectiveAutoCollapseMs()),
-                        priority = PRIORITY_MANUAL_PEEK,
-                        updatedAtMs = now,
-                    ),
-                )
-                forceShowStackEntry(stackId, peekContent, withPulse = true)
+                enterState3Expanded(buildNowBrief())
             }
             CapsuleVisualState.STATE2_HORIZONTAL_PILL -> {
                 when (val content = currentState.content) {
@@ -1400,7 +1416,7 @@ class IslandStateCoordinator(
             CapsuleGestureAction.TOGGLE_MEDIA_PLAY_PAUSE -> _effects.tryEmit(CapsuleEffect.ToggleMediaPlayPause)
             CapsuleGestureAction.PEEK_BATTERY -> {
                 if (_uiState.value.visualState == CapsuleVisualState.STATE1_CUTOUT_ANCHOR) {
-                    handleTapInteraction()
+                    showBatteryPeekPill()
                 } else {
                     val (stackId, peekContent) = if (isCharging) {
                         STACK_CHARGING_PEEK to CapsuleContent.Charging(batteryPercent = batteryPercent)
@@ -2104,19 +2120,17 @@ class IslandStateCoordinator(
             )
         }
 
-        if (configuredAppShortcuts.isNotEmpty()) {
-            items.putIfAbsent(
-                STACK_APP_SHORTCUTS,
-                StackEntry(
-                    stackId = STACK_APP_SHORTCUTS,
-                    content = CapsuleContent.AppShortcuts(apps = configuredAppShortcuts),
-                    isTransient = true,
-                    expiresAtMs = now + MANUAL_CYCLE_TIMEOUT_MS,
-                    priority = PRIORITY_APP_SHORTCUTS,
-                    updatedAtMs = now,
-                ),
-            )
-        }
+        items.putIfAbsent(
+            STACK_APP_SHORTCUTS,
+            StackEntry(
+                stackId = STACK_APP_SHORTCUTS,
+                content = CapsuleContent.AppShortcuts(apps = configuredAppShortcuts),
+                isTransient = true,
+                expiresAtMs = now + MANUAL_CYCLE_TIMEOUT_MS,
+                priority = PRIORITY_APP_SHORTCUTS,
+                updatedAtMs = now,
+            ),
+        )
 
         val marketPrefs = _uiState.value.preferences
         if (marketPrefs.enableLiveMarketTicker && marketPrefs.selectedMarketSymbols.isNotEmpty()) {
@@ -2171,7 +2185,11 @@ class IslandStateCoordinator(
             manualOverrideExpiresAtMs = 0L
             // Clear transient burst boosts & manual peeks so resting canonical priority wins immediately:
             // Media > LiveActivity > Notification > Other
-            viewStack.removeAll { it.stackId == STACK_CHARGING_PEEK || it.stackId == STACK_BATTERY_PEEK }
+            viewStack.removeAll {
+                it.stackId == STACK_CHARGING_PEEK ||
+                    it.stackId == STACK_BATTERY_PEEK ||
+                    it.stackId == STACK_APP_SHORTCUTS
+            }
             viewStack.indices.forEach { idx ->
                 if (viewStack[idx].burstUntilMs > 0L) {
                     viewStack[idx] = viewStack[idx].copy(burstUntilMs = 0L)
@@ -2285,38 +2303,39 @@ class IslandStateCoordinator(
 
     private fun triggerNeuralPulseCooldown() {
         neuralPulseJob?.cancel()
+        val holdMs = _uiState.value.preferences.enterAnimationDurationMs.coerceIn(1_000L, 4_000L)
         neuralPulseJob = scope.launch {
-            // 1450ms active hold + 550ms UI fade-out = 2.0s smooth dot-dot-dot neural disappear
-            delay(NEURAL_DOT_BURST_HOLD_MS.milliseconds)
+            delay(holdMs.milliseconds)
             _uiState.update { current -> current.copy(isNeuralPulseActive = false) }
         }
     }
 
     private fun triggerCollapseWavePulse() {
         collapseWaveJob?.cancel()
+        val holdMs = _uiState.value.preferences.dismissAnimationDurationMs.coerceIn(500L, 2_000L)
         _uiState.update { current -> current.copy(isCollapseWaveActive = true) }
         collapseWaveJob = scope.launch {
-            // 760ms active hold + 260ms UI fade-out = ~1.0s collapse wave & neuron animation
-            delay(COLLAPSE_WAVE_HOLD_MS.milliseconds)
+            delay(holdMs.milliseconds)
             _uiState.update { current -> current.copy(isCollapseWaveActive = false) }
         }
     }
 
     private fun triggerRingGlowPulse() {
         ringGlowJob?.cancel()
+        val holdMs = _uiState.value.preferences.dismissAnimationDurationMs.coerceIn(500L, 2_000L)
         _uiState.update { current -> current.copy(isRingGlowActive = true) }
         ringGlowJob = scope.launch {
-            // 760ms radiant hold + 280ms UI settle = ~1.0s battery ring glow back to normal
-            delay(RING_GLOW_HOLD_MS.milliseconds)
+            delay(holdMs.milliseconds)
             _uiState.update { current -> current.copy(isRingGlowActive = false) }
         }
     }
 
     private fun triggerSatelliteGlowPulse() {
         satelliteGlowJob?.cancel()
+        val holdMs = _uiState.value.preferences.dismissAnimationDurationMs.coerceIn(500L, 2_000L)
         _uiState.update { current -> current.copy(isSatelliteGlowActive = true) }
         satelliteGlowJob = scope.launch {
-            delay(RING_GLOW_HOLD_MS.milliseconds)
+            delay(holdMs.milliseconds)
             _uiState.update { current -> current.copy(isSatelliteGlowActive = false) }
         }
     }
@@ -2496,16 +2515,18 @@ class IslandStateCoordinator(
     private fun handleAppShortcutsUpdated(apps: List<AppShortcutItem>) {
         configuredAppShortcuts = apps.take(MAX_APP_SHORTCUTS)
         val current = _uiState.value
+        val payload = CapsuleContent.AppShortcuts(apps = configuredAppShortcuts)
         if (configuredAppShortcuts.isEmpty()) {
-            removeStackItem(STACK_APP_SHORTCUTS, allowImmediateReplace = true)
-            if (current.visualState == CapsuleVisualState.STATE3_FULL_EXPANDED &&
+            val isViewingShortcutsCard = current.visualState == CapsuleVisualState.STATE3_FULL_EXPANDED &&
                 current.content is CapsuleContent.AppShortcuts
-            ) {
-                collapseToBaseState(dismissShownTransient = false)
+            if (!isViewingShortcutsCard) {
+                removeStackItem(STACK_APP_SHORTCUTS, allowImmediateReplace = true)
+            }
+            if (current.content is CapsuleContent.AppShortcuts) {
+                _uiState.update { it.copy(content = payload) }
             }
             return
         }
-        val payload = CapsuleContent.AppShortcuts(apps = configuredAppShortcuts)
         upsertInPlaceIfPresent(STACK_APP_SHORTCUTS) { payload }
         if (current.content is CapsuleContent.AppShortcuts) {
             _uiState.update { it.copy(content = payload) }
@@ -2611,9 +2632,9 @@ class IslandStateCoordinator(
         const val MAX_NOTIFICATION_AUTO_DISMISS_MS = 15_000L
         const val MARKET_EXPANDED_MIN_COLLAPSE_MS = 15_000L
         const val MARKET_ROTATE_INTERVAL_MS = 4_500L
-        const val NEURAL_DOT_BURST_HOLD_MS = 1_900L
-        const val COLLAPSE_WAVE_HOLD_MS = 760L
-        const val RING_GLOW_HOLD_MS = 760L
+        const val NEURAL_DOT_BURST_HOLD_MS = 2_200L
+        const val COLLAPSE_WAVE_HOLD_MS = 1_050L
+        const val RING_GLOW_HOLD_MS = 1_050L
         const val MANUAL_CYCLE_TIMEOUT_MS = 10_000L
         const val MAX_APP_SHORTCUTS = 10
 
@@ -2635,9 +2656,9 @@ class IslandStateCoordinator(
         private const val NOTIF_SUMMARY_REAPPEAR_INTERVAL_MS = 60_000L
         private const val NOTIF_SUMMARY_VISIBLE_DURATION_MS = 3_000L
 
-        // Resting canonical priority order: Call > Notification > Media > LiveActivity > Bluetooth > Other > Volume > MarketTicker > AppShortcuts > NotifSummary
-        private const val PRIORITY_BATTERY_IDLE = 10
-        private const val PRIORITY_APP_SHORTCUTS = 15
+        // Resting canonical priority order: Call > Notification > Media > LiveActivity > Bluetooth > Other > Volume > MarketTicker > Battery > AppShortcuts > NotifSummary
+        private const val PRIORITY_APP_SHORTCUTS = 14
+        private const val PRIORITY_BATTERY_IDLE = 16
         private const val PRIORITY_MARKET_TICKER = 18
         private const val PRIORITY_PAUSED_MEDIA = 20
         private const val PRIORITY_NOTIF_SUMMARY = 25

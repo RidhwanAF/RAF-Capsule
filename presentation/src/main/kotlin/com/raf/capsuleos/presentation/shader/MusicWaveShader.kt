@@ -7,9 +7,9 @@ import org.intellij.lang.annotations.Language
 
 /**
  * AGSL GPU shader rendering a silky Apple Music / Gemini simplex-warped liquid ambient aurora
- * mesh inside the expanded media card, paired with a wide subtle ambient glow wave on confirmed
- * adaptive beat hits. Uses `layout(color)` uniforms, single clean premultiplied alpha output,
- * and IGN micro-dithering to eliminate OLED banding over dark blurred artwork.
+ * mesh inside the expanded media card, driven smoothly by live bass/mid/high audio bands.
+ * Uses `layout(color)` uniforms, single clean premultiplied alpha output, and IGN micro-dithering
+ * to eliminate OLED banding over dark blurred artwork.
  */
 object MusicWaveShader {
 
@@ -23,8 +23,6 @@ object MusicWaveShader {
         uniform float uHigh;
         uniform float uMood;
         uniform float uBeatPulse;
-        uniform float uBeatRipple;
-        uniform float uBeatRippleStrength;
         layout(color) uniform half4 uPrimaryColor;
         layout(color) uniform half4 uSecondaryColor;
 
@@ -72,7 +70,7 @@ object MusicWaveShader {
             float t = uTime;
             float warpX = snoise(aspectUv * 1.55 + float2(t * 0.62, -t * 0.44));
             float warpY = snoise(aspectUv * 1.45 + float2(-t * 0.48, t * 0.58) + float2(3.1, -1.7));
-            float2 warped = aspectUv + float2(warpX, warpY) * (0.14 + 0.09 * uMid * uPlaying + 0.06 * uBeatPulse * uPlaying);
+            float2 warped = aspectUv + float2(warpX, warpY) * (0.14 + 0.09 * uMid * uPlaying + 0.05 * uBeatPulse * uPlaying);
 
             float3 colA = float3(uPrimaryColor.rgb);
             float3 colB = float3(uSecondaryColor.rgb);
@@ -88,24 +86,24 @@ object MusicWaveShader {
             float dB = dot(warped - centerB, warped - centerB);
             float dC = dot(warped - centerC, warped - centerC);
 
-            float wA = exp(-dA / (0.34 + 0.18 * uBass * uPlaying + 0.10 * uBeatPulse * uPlaying));
+            float wA = exp(-dA / (0.34 + 0.18 * uBass * uPlaying + 0.09 * uBeatPulse * uPlaying));
             float wB = exp(-dB / (0.32 + 0.14 * uMid * uPlaying));
-            float wC = exp(-dC / (0.40 + 0.12 * uBeatPulse * uPlaying));
+            float wC = exp(-dC / (0.40 + 0.10 * uBeatPulse * uPlaying));
 
             float verticalLift = smoothstep(0.0, 0.90, uv.y);
             float weightSum = max(wA + wB + wC, 0.0001);
             float3 cloudColor = (colA * wA + colB * wB + colC * wC) / weightSum;
             float baseGlow = clamp((wA * 0.34 + wB * 0.30 + wC * 0.24) * (0.42 + 0.58 * verticalLift), 0.0, 0.52);
-            float activityGain = (0.48 + 0.52 * uPlaying) * (0.85 + 0.34 * uBeatPulse * uPlaying + 0.22 * uBass * uPlaying);
-            float cloudAlpha = clamp(baseGlow * activityGain, 0.0, 0.58);
+            float activityGain = (0.48 + 0.52 * uPlaying) * (0.85 + 0.28 * uBeatPulse * uPlaying + 0.20 * uBass * uPlaying);
+            float cloudAlpha = clamp(baseGlow * activityGain, 0.0, 0.56);
 
             // Three overlapping silky harmonic audio-reactive wave ribbons (wide smooth Gaussians, strict lo < hi)
-            float bassAmp = (0.045 + 0.095 * uBass + 0.065 * uBeatPulse) * uPlaying;
-            float yBass = 0.80 - 0.14 * uBass * uPlaying - 0.08 * uBeatPulse * uPlaying
+            float bassAmp = (0.045 + 0.090 * uBass + 0.055 * uBeatPulse) * uPlaying;
+            float yBass = 0.80 - 0.14 * uBass * uPlaying - 0.07 * uBeatPulse * uPlaying
                 + sin(uv.x * 5.2 - t * 1.95 + warpX * 1.1) * bassAmp
                 + sin(uv.x * 2.8 + t * 1.15) * (0.025 + 0.03 * uBass * uPlaying);
             float bassDist = (uv.y - yBass) / (0.14 + 0.05 * uBass * uPlaying);
-            float bassRibbon = exp(-bassDist * bassDist * 1.65) * (0.20 + 0.28 * uBass + 0.22 * uBeatPulse) * uPlaying;
+            float bassRibbon = exp(-bassDist * bassDist * 1.65) * (0.20 + 0.26 * uBass + 0.18 * uBeatPulse) * uPlaying;
 
             float midAmp = (0.035 + 0.065 * uMid) * uPlaying;
             float yMid = 0.62 - 0.06 * uMid * uPlaying
@@ -122,30 +120,13 @@ object MusicWaveShader {
             float3 waveRibbonColor = (colA * bassRibbon + colB * midRibbon + sheenCol * highRibbon)
                 / max(bassRibbon + midRibbon + highRibbon, 0.0001);
 
-            // Crisp soft expanding radial beat shockwave radiating from album-art center
-            float rippleAlpha = 0.0;
-            float3 rippleColor = sheenCol;
-            if (uBeatRipple > 0.001 && uBeatRipple < 0.999 && uBeatRippleStrength > 0.01) {
-                float2 originUv = float2((uv.x - 0.18) * aspect, uv.y - 0.34);
-                float dOrigin = length(originUv);
-                float waveRadius = uBeatRipple * (0.95 * max(aspect, 1.0));
-                float bandWidth = 0.13 + 0.07 * uBeatRipple;
-                float delta = (dOrigin - waveRadius) / bandWidth;
-                float envelope = sin(uBeatRipple * 3.14159265) * (1.0 - uBeatRipple * 0.28);
-                float crest = exp(-delta * delta * 2.4);
-                float pulseWeight = 0.45 + 0.55 * max(uBeatPulse, uBeatRippleStrength * 0.72);
-                rippleAlpha = clamp(crest * envelope * uBeatRippleStrength * pulseWeight * 0.34 * uPlaying, 0.0, 0.34);
-                rippleColor = mix(colB, colA, clamp(0.5 + delta * 0.4, 0.0, 1.0));
-                rippleColor = mix(rippleColor, float3(0.98, 0.99, 1.0), crest * 0.34);
-            }
-
-            float rawAlpha = clamp(cloudAlpha + waveRibbonAlpha * 0.85 + rippleAlpha, 0.0, 0.72);
+            float ribbonContrib = waveRibbonAlpha * 0.85;
+            float rawAlpha = clamp(cloudAlpha + ribbonContrib, 0.0, 0.68);
             if (rawAlpha <= 0.002) {
                 return half4(0.0);
             }
-            float ribbonContrib = waveRibbonAlpha * 0.85;
-            float totalWeight = max(cloudAlpha + ribbonContrib + rippleAlpha, 0.0001);
-            float3 blendedColor = (cloudColor * cloudAlpha + waveRibbonColor * ribbonContrib + rippleColor * rippleAlpha) / totalWeight;
+            float totalWeight = max(cloudAlpha + ribbonContrib, 0.0001);
+            float3 blendedColor = (cloudColor * cloudAlpha + waveRibbonColor * ribbonContrib) / totalWeight;
             float d = ignDither(fragCoord);
             float finalA = clamp(rawAlpha + d, 0.0, 1.0);
             // Single clean premultiplied alpha multiplication (no double alpha scaling)
@@ -157,7 +138,7 @@ object MusicWaveShader {
     /** Creates a new [RuntimeShader] instance for the audio-synced media aurora backdrop. */
     fun create(): RuntimeShader = RuntimeShader(SHADER_SOURCE)
 
-    /** Updates audio-synced uniform values for the music wave and beat shockwave shader. */
+    /** Updates audio-synced uniform values for the music wave aurora shader. */
     fun updateUniforms(
         shader: RuntimeShader,
         widthPx: Float,
@@ -171,8 +152,6 @@ object MusicWaveShader {
         high: Float = 0f,
         mood: Float = 0f,
         beatPulse: Float = 0f,
-        beatRipple: Float = 0f,
-        beatRippleStrength: Float = 0f,
     ) {
         shader.setFloatUniform("uResolution", widthPx.coerceAtLeast(1f), heightPx.coerceAtLeast(1f))
         shader.setFloatUniform("uTime", timeSeconds)
@@ -182,8 +161,6 @@ object MusicWaveShader {
         shader.setFloatUniform("uHigh", high.coerceIn(0f, 1f))
         shader.setFloatUniform("uMood", mood.coerceIn(0f, 1f))
         shader.setFloatUniform("uBeatPulse", beatPulse.coerceIn(0f, 1f))
-        shader.setFloatUniform("uBeatRipple", beatRipple.coerceIn(0f, 1f))
-        shader.setFloatUniform("uBeatRippleStrength", beatRippleStrength.coerceIn(0f, 1f))
         shader.setColorUniform("uPrimaryColor", primaryColor.toArgb())
         shader.setColorUniform("uSecondaryColor", secondaryColor.toArgb())
     }

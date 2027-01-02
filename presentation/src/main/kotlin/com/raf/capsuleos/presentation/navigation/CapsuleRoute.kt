@@ -63,4 +63,20 @@ sealed interface CapsuleRoute : NavKey {
     /** Dedicated App Shortcuts customization screen (max 10 apps rendered in 2 rows). */
     @Serializable
     data object AppShortcutsSettings : CapsuleRoute
+
+    /** Dedicated Animation Studio screen for entering/dismissing neuron & outer aura customization. */
+    @Serializable
+    data object AnimationStudio : CapsuleRoute
+}
+
+/** Intent extra key carrying a deep-link destination key for [CapsuleNavHost]. */
+const val CAPSULE_EXTRA_START_ROUTE = "com.raf.capsuleos.extra.START_ROUTE"
+
+/** Deep-link destination key opening [CapsuleRoute.AppShortcutsSettings]. */
+const val CAPSULE_ROUTE_APP_SHORTCUTS = "app_shortcuts_settings"
+
+/** Resolves an intent extra route key into its typed [CapsuleRoute], or null if unknown. */
+fun resolveStartCapsuleRoute(routeKey: String?): CapsuleRoute? = when (routeKey) {
+    CAPSULE_ROUTE_APP_SHORTCUTS -> CapsuleRoute.AppShortcutsSettings
+    else -> null
 }

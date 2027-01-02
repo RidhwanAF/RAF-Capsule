@@ -183,8 +183,6 @@ private fun MediaWaveShimmerOverlay(
                         high = if (live) beatEnvelope.high else 0f,
                         mood = if (live) beatEnvelope.mood else if (media.isPlaying) 0.25f else 0f,
                         beatPulse = if (live) beatEnvelope.beatPulse else 0f,
-                        beatRipple = if (live) beatEnvelope.beatRippleProgress else 0f,
-                        beatRippleStrength = if (live) beatEnvelope.beatRippleStrength else 0f,
                     )
                     drawRect(brush = brush)
                 }

@@ -20,6 +20,7 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import com.raf.capsuleos.domain.model.AudioBeatState
+import com.raf.capsuleos.domain.model.CapsuleAnimationStyle
 import com.raf.capsuleos.domain.model.CapsuleContent
 import com.raf.capsuleos.domain.model.CapsuleUiState
 import com.raf.capsuleos.domain.model.CapsuleVisualState
@@ -30,12 +31,13 @@ import com.raf.capsuleos.presentation.capsule.ui.rememberCapsuleBeatEnvelope
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import org.intellij.lang.annotations.Language
+import kotlin.math.roundToInt
 
 /**
- * AGSL shader rendering a smooth 2D simplex-warped Gemini outer phone-frame expansion aura with a
- * directional wavefront reveal curtain (`uRevealProgress`) anchored at the camera cutout origin,
- * analytical circular dot neurons in `dp` space, `layout(color)` color-space conversion, strict
- * `lo < hi` smoothsteps, and IGN micro-dithering to eliminate OLED banding.
+ * AGSL shader rendering a calm, silky 2D simplex-warped Gemini outer phone-frame expansion aura
+ * with a directional wavefront reveal curtain (`uRevealProgress`) anchored at the camera cutout
+ * origin, analytical circular dot neurons in `dp` space, `layout(color)` color-space conversion,
+ * strict `lo < hi` smoothsteps, and IGN micro-dithering to eliminate OLED banding.
  */
 object OuterExpansionAuraShader {
 
@@ -47,12 +49,13 @@ object OuterExpansionAuraShader {
         uniform float uCornerRadius;
         uniform float uSpreadPx;
         uniform float uIntensity;
+        uniform float uDotIntensity;
+        uniform float uStyleMode;
         uniform float uRevealProgress;
         uniform float2 uCutoutOrigin;
         uniform float uEdgeMode;
         uniform float uMood;
         uniform float uBeatPulse;
-        uniform float uBeatRipple;
         layout(color) uniform half4 uColorA;
         layout(color) uniform half4 uColorB;
 
@@ -97,14 +100,14 @@ object OuterExpansionAuraShader {
             float2 rnd = hash22(cellId);
             float active = step(0.20, rnd.x);
             if (active < 0.5) return 0.0;
-            float driftPhase = rnd.y * 6.2831853 + timeSec * (speed + rnd.x * 1.3);
+            float driftPhase = rnd.y * 6.2831853 + timeSec * (speed + rnd.x * 0.70);
             float2 jitterDp = ((rnd - 0.5) * 0.24 + float2(cos(driftPhase), sin(driftPhase * 0.87)) * 0.18) * cellDp;
             float d = length(localDp - jitterDp);
             float edgeFade = 1.0 - smoothstep(cellDp * 0.22, cellDp * 0.34, d);
             float core = 1.0 - smoothstep(coreRadiusDp * 0.35, coreRadiusDp * 1.25, d);
             float halo = exp(-(d * d) / max(coreRadiusDp * coreRadiusDp * 2.4, 0.1)) * 0.48;
-            float twinkleWave = 0.5 + 0.5 * sin(timeSec * (4.2 + rnd.x * 2.8) + rnd.y * 6.2831853);
-            float twinkle = 0.42 + 0.58 * (twinkleWave * twinkleWave);
+            float twinkleWave = 0.5 + 0.5 * sin(timeSec * (1.9 + rnd.x * 1.3) + rnd.y * 6.2831853);
+            float twinkle = 0.44 + 0.56 * (twinkleWave * twinkleWave);
             return (core * 0.90 + halo) * edgeFade * twinkle;
         }
 
@@ -161,6 +164,11 @@ object OuterExpansionAuraShader {
             float outerCornerMask = 1.0 - smoothstep(-0.5, 1.5, sd);
             float dOuterEdge = max(-sd, 0.0);
 
+            // Style modes: 0 = Gemini Flow, 1 = Aurora Soft, 2 = Starlight Dots, 3 = Minimal Edge
+            float isAurora = 1.0 - smoothstep(0.5, 1.5, abs(uStyleMode - 1.0) * 1.5);
+            float isStarlight = 1.0 - smoothstep(0.5, 1.5, abs(uStyleMode - 2.0) * 1.5);
+            float isMinimal = smoothstep(2.4, 2.9, uStyleMode);
+
             // Directional Gemini light curtain expanding outward from camera cutout origin (strict lo < hi)
             float2 originPx = float2(clamp(originNorm.x, 0.0, 1.0) * w, clamp(originNorm.y, 0.0, 0.25) * h);
             float distFromCutout = length(coord - originPx);
@@ -171,52 +179,56 @@ object OuterExpansionAuraShader {
                 : (1.0 - smoothstep(revealRadius - 110.0, revealRadius + 32.0, distFromCutout));
             float frontCrest = (uRevealProgress >= 0.995)
                 ? 0.0
-                : exp(-pow((distFromCutout - revealRadius) / 76.0, 2.0)) * (1.0 - uRevealProgress * 0.45);
+                : exp(-pow((distFromCutout - revealRadius) / 80.0, 2.0)) * (1.0 - uRevealProgress * 0.45);
 
-            // Smooth 2D simplex-warped fluid plasma (uTime is already mood-paced by CapsuleBeatClock)
+            // Calm 2D simplex-warped fluid plasma (uTime already scaled by user speed & mood clock)
             float2 pNoise = dpCoord * 0.0060;
-            float n1 = 0.5 + 0.5 * snoise(pNoise + float2(uTime * 0.85, -uTime * 0.95));
-            float n2 = 0.5 + 0.5 * snoise(pNoise * 1.75 - float2(uTime * 0.72, uTime * 1.05) + float2(n1 * 0.90, -n1 * 0.65));
+            float n1 = 0.5 + 0.5 * snoise(pNoise + float2(uTime * 0.38, -uTime * 0.42));
+            float n2 = 0.5 + 0.5 * snoise(pNoise * 1.75 - float2(uTime * 0.32, uTime * 0.48) + float2(n1 * 0.90, -n1 * 0.65));
             float plasma = n1 * 0.56 + n2 * 0.44;
 
-            float spread = max(uSpreadPx, 28.0) * (0.86 + 0.22 * plasma + 0.24 * uBeatPulse);
+            float spreadScale = mix(1.0, 1.24, isAurora) * mix(1.0, 0.52, isMinimal);
+            float spread = max(uSpreadPx * spreadScale, 20.0) * (0.86 + 0.22 * plasma + 0.20 * uBeatPulse);
             float inwardNorm = clamp(dOuterEdge / max(spread, 12.0), 0.0, 1.0);
-            float auraBody = pow(max(1.0 - inwardNorm, 0.0), 1.80) * (0.56 + 0.22 * plasma);
-            float bezelRim = exp(-dOuterEdge / max(spread * 0.14, 3.0)) * (0.72 + 0.28 * uBeatPulse);
-            float ribbonPos = fract(uTime * 0.62 + v * 0.34 + n1 * 0.14) * (spread * 0.88);
+            float auraBody = pow(max(1.0 - inwardNorm, 0.0), mix(1.80, 2.50, isMinimal)) * (0.56 + 0.20 * plasma);
+            float bezelRim = exp(-dOuterEdge / max(spread * 0.14, 3.0)) * (0.72 + 0.24 * uBeatPulse);
+            float ribbonPos = fract(uTime * 0.28 + v * 0.34 + n1 * 0.14) * (spread * 0.88);
             float inwardRibbon = exp(-abs(dOuterEdge - ribbonPos) / max(spread * 0.18, 4.0))
-                * (1.0 - inwardNorm) * (0.34 + 0.28 * uBeatRipple);
-            float waveLum = (auraBody + bezelRim + inwardRibbon + frontCrest * 0.42) * curtainMask;
+                * (1.0 - inwardNorm) * 0.30;
+            float waveStyleGain = mix(1.0, 0.68, isStarlight);
+            float waveLum = (auraBody + bezelRim + inwardRibbon + frontCrest * 0.38) * curtainMask * waveStyleGain;
 
-            // Dual-layer advected analytical circular dot neurons streaming inward along bezel wave
+            // Dual-layer advected analytical circular dot neurons streaming gently inward along bezel wave
+            float dotStyleGain = mix(1.0, 0.35, isAurora) * mix(1.0, 1.35, isStarlight) * (1.0 - isMinimal);
             float dotLum = 0.0;
-            float dotMask = smoothstep(0.05, 0.30, waveLum) * (1.0 - smoothstep(0.18, 0.94, inwardNorm));
-            if (dotMask > 0.01) {
+            float dotMask = smoothstep(0.05, 0.30, waveLum / max(waveStyleGain, 0.2)) * (1.0 - smoothstep(0.18, 0.94, inwardNorm));
+            if (uDotIntensity > 0.004 && dotStyleGain > 0.01 && dotMask > 0.01) {
                 float2 rotDp = float2(
                     dpCoord.x * 0.84 - dpCoord.y * 0.54,
                     dpCoord.x * 0.54 + dpCoord.y * 0.84
                 ) + float2(23.7, 11.3);
-                float dotsA = dotNeuronLayer(dpCoord, 8.8, 0.88, uTime, 2.5, float2(20.0, 16.0));
-                float dotsB = dotNeuronLayer(rotDp, 12.2, 0.70, uTime + 4.1, 2.0, float2(-15.0, 22.0));
+                float dotsA = dotNeuronLayer(dpCoord, 8.8, 0.88, uTime, 1.10, float2(8.0, 6.5));
+                float dotsB = dotNeuronLayer(rotDp, 12.2, 0.70, uTime + 4.1, 0.90, float2(-6.0, 9.0));
                 float combinedDots = clamp(dotsA * 0.82 + dotsB * 0.66, 0.0, 1.0);
-                dotLum = combinedDots * dotMask * (0.78 + 0.34 * uBeatPulse + 0.34 * frontCrest) * curtainMask * 0.92;
+                dotLum = combinedDots * dotMask * (0.76 + 0.28 * uBeatPulse + 0.28 * frontCrest)
+                    * curtainMask * uDotIntensity * dotStyleGain * 0.88;
             }
 
             float3 colA = float3(uColorA.rgb);
             float3 colB = float3(uColorB.rgb);
             float colorMix = clamp(
-                0.5 + 0.45 * sin(u * 3.4 + v * 2.4 + uTime * 2.15 + n1 * 1.9),
+                0.5 + 0.45 * sin(u * 3.4 + v * 2.4 + uTime * 0.95 + n1 * 1.9),
                 0.0,
                 1.0
             );
             float3 baseCol = mix(colA, colB, colorMix);
-            float3 hdrCore = mix(baseCol, float3(0.97, 0.99, 1.0), clamp(bezelRim * 0.30 + frontCrest * 0.38, 0.0, 0.66));
+            float3 hdrCore = mix(baseCol, float3(0.97, 0.99, 1.0), clamp(bezelRim * 0.28 + frontCrest * 0.34, 0.0, 0.64));
             float3 dotCol = mix(baseCol, float3(0.98, 0.99, 1.0), 0.78);
 
             float envMask = verticalMask * outerCornerMask * uIntensity;
-            float rawWaveAlpha = clamp(waveLum * envMask, 0.0, 0.78);
-            float rawDotAlpha = clamp(dotLum * envMask, 0.0, 0.82);
-            float rawAlpha = clamp(rawWaveAlpha + rawDotAlpha, 0.0, 0.86);
+            float rawWaveAlpha = clamp(waveLum * envMask, 0.0, 0.80);
+            float rawDotAlpha = clamp(dotLum * envMask, 0.0, 0.84);
+            float rawAlpha = clamp(rawWaveAlpha + rawDotAlpha, 0.0, 0.88);
             if (rawAlpha <= 0.002) {
                 return half4(0.0);
             }
@@ -241,13 +253,14 @@ object OuterExpansionAuraShader {
         cornerRadiusPx: Float,
         spreadPx: Float,
         intensity: Float,
+        dotIntensity: Float = 1f,
+        styleMode: Int = 0,
         revealProgress: Float = 1f,
         cutoutOriginX: Float = 0.5f,
         cutoutOriginY: Float = 0f,
         edgeMode: Int = 0,
         mood: Float = 0f,
         beatPulse: Float = 0f,
-        beatRipple: Float = 0f,
         colorA: Color,
         colorB: Color,
         density: Float = 3f,
@@ -257,13 +270,14 @@ object OuterExpansionAuraShader {
         shader.setFloatUniform("uTime", timeSeconds)
         shader.setFloatUniform("uCornerRadius", cornerRadiusPx.coerceAtLeast(0f))
         shader.setFloatUniform("uSpreadPx", spreadPx.coerceAtLeast(16f))
-        shader.setFloatUniform("uIntensity", intensity.coerceIn(0f, 1f))
+        shader.setFloatUniform("uIntensity", intensity.coerceIn(0f, 1.5f))
+        shader.setFloatUniform("uDotIntensity", dotIntensity.coerceIn(0f, 1.5f))
+        shader.setFloatUniform("uStyleMode", styleMode.toFloat().coerceIn(0f, 3f))
         shader.setFloatUniform("uRevealProgress", revealProgress.coerceIn(0f, 1f))
         shader.setFloatUniform("uCutoutOrigin", cutoutOriginX.coerceIn(0f, 1f), cutoutOriginY.coerceIn(0f, 1f))
         shader.setFloatUniform("uEdgeMode", edgeMode.toFloat())
         shader.setFloatUniform("uMood", mood.coerceIn(0f, 1f))
         shader.setFloatUniform("uBeatPulse", beatPulse.coerceIn(0f, 1f))
-        shader.setFloatUniform("uBeatRipple", beatRipple.coerceIn(0f, 1f))
         shader.setColorUniform("uColorA", colorA.toArgb())
         shader.setColorUniform("uColorB", colorB.toArgb())
     }
@@ -325,6 +339,10 @@ fun shouldShowOuterExpansionAura(state: CapsuleUiState): Boolean {
  * @param colorB Secondary gradient color.
  * @param screenCornerRadiusDp Physical display corner radius in dp.
  * @param spreadDp Base inward plasma spread width in dp.
+ * @param animationStyle Visual preset shaping wave reach and dot neuron balance.
+ * @param animationSpeed Speed multiplier scaling reveal curtain and shader flow speed smoothly.
+ * @param intensityScale User multiplier scaling outer aura brightness.
+ * @param dotIntensityScale User multiplier scaling drifting stardust dot neuron visibility.
  * @param edgeMode Edge orientation (`0` = top portrait, `1` = left landscape, `2` = right landscape).
  * @param cutoutOriginNormalized Normalized `(x, y)` cutout origin powering the directional light curtain.
  * @param audioBeatState Latest live or simulated [AudioBeatState] telemetry.
@@ -339,6 +357,10 @@ fun OuterScreenExpansionAura(
     colorB: Color,
     screenCornerRadiusDp: Float = 36f,
     spreadDp: Float = 72f,
+    animationStyle: CapsuleAnimationStyle = CapsuleAnimationStyle.GEMINI_FLOW,
+    animationSpeed: Float = 1.0f,
+    intensityScale: Float = 1.0f,
+    dotIntensityScale: Float = 1.0f,
     edgeMode: Int = 0,
     cutoutOriginNormalized: Offset = Offset(0.5f, 0f),
     audioBeatState: AudioBeatState = AudioBeatState.Silent,
@@ -348,13 +370,16 @@ fun OuterScreenExpansionAura(
     val revealAnim = remember { Animatable(if (visible) 1f else 0f) }
     val intensityAnim = remember { Animatable(if (visible) 1f else 0f) }
     val emphasizedDecelerate = remember { CubicBezierEasing(0.05f, 0.7f, 0.1f, 1.0f) }
-    LaunchedEffect(visible, isBatterySaverThrottled) {
+    val safeSpeed = animationSpeed.coerceIn(0.4f, 2.0f)
+    LaunchedEffect(visible, isBatterySaverThrottled, safeSpeed) {
         if (visible && !isBatterySaverThrottled) {
+            val fadeInMs = (420f / safeSpeed).roundToInt().coerceIn(200, 900)
+            val revealMs = (680f / safeSpeed).roundToInt().coerceIn(320, 1400)
             coroutineScope {
                 launch {
                     intensityAnim.animateTo(
                         targetValue = 1f,
-                        animationSpec = tween(durationMillis = 300, easing = emphasizedDecelerate),
+                        animationSpec = tween(durationMillis = fadeInMs, easing = emphasizedDecelerate),
                     )
                 }
                 launch {
@@ -363,22 +388,23 @@ fun OuterScreenExpansionAura(
                     }
                     revealAnim.animateTo(
                         targetValue = 1f,
-                        animationSpec = tween(durationMillis = 520, easing = emphasizedDecelerate),
+                        animationSpec = tween(durationMillis = revealMs, easing = emphasizedDecelerate),
                     )
                 }
             }
         } else {
+            val fadeOutMs = (520f / safeSpeed).roundToInt().coerceIn(240, 1100)
             coroutineScope {
                 launch {
                     intensityAnim.animateTo(
                         targetValue = 0f,
-                        animationSpec = tween(durationMillis = 340, easing = FastOutSlowInEasing),
+                        animationSpec = tween(durationMillis = fadeOutMs, easing = FastOutSlowInEasing),
                     )
                 }
                 launch {
                     revealAnim.animateTo(
                         targetValue = 0.65f,
-                        animationSpec = tween(durationMillis = 340, easing = FastOutSlowInEasing),
+                        animationSpec = tween(durationMillis = fadeOutMs, easing = FastOutSlowInEasing),
                     )
                 }
             }
@@ -402,6 +428,7 @@ fun OuterScreenExpansionAura(
         isMediaPlaying = isMediaPlaying && visible,
         audioBeatState = audioBeatState,
         isBatterySaverThrottled = isBatterySaverThrottled,
+        speedMultiplier = safeSpeed,
     )
 
     val density = LocalDensity.current
@@ -422,17 +449,17 @@ fun OuterScreenExpansionAura(
                     val bass = if (live) envelope.bass else 0f
                     val energy = if (live) envelope.energy else 0f
                     val mood = if (live) envelope.mood else 0f
-                    val ripple = if (live) envelope.beatRippleProgress else 0f
                     val effectiveSpreadDp = if (live) {
-                        spreadDp * (0.62f + bass * 0.34f + pulse * 0.44f)
+                        spreadDp * (0.66f + bass * 0.30f + pulse * 0.36f)
                     } else {
                         spreadDp
                     }
+                    val scaledBase = (baseInt * intensityScale.coerceIn(0.3f, 1.5f)).coerceIn(0f, 1.5f)
                     val effectiveIntensity = if (live) {
-                        val beatGain = (0.30f + energy * 0.34f + pulse * 0.46f).coerceIn(0.24f, 1.0f)
-                        (baseInt * beatGain).coerceIn(0f, 1f)
+                        val beatGain = (0.34f + energy * 0.32f + pulse * 0.40f).coerceIn(0.26f, 1.0f)
+                        (scaledBase * beatGain).coerceIn(0f, 1.5f)
                     } else {
-                        baseInt.coerceIn(0f, 1f)
+                        scaledBase
                     }
                     OuterExpansionAuraShader.updateUniforms(
                         shader = auraShader,
@@ -442,13 +469,14 @@ fun OuterScreenExpansionAura(
                         cornerRadiusPx = cornerPx,
                         spreadPx = effectiveSpreadDp * densityScale,
                         intensity = effectiveIntensity,
+                        dotIntensity = dotIntensityScale.coerceIn(0f, 1.5f),
+                        styleMode = animationStyle.ordinal,
                         revealProgress = rev,
                         cutoutOriginX = cutoutOriginNormalized.x,
                         cutoutOriginY = cutoutOriginNormalized.y,
                         edgeMode = edgeMode,
                         mood = mood,
                         beatPulse = pulse,
-                        beatRipple = ripple,
                         colorA = animatedColorA,
                         colorB = animatedColorB,
                         density = densityScale,
