@@ -31,8 +31,15 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import android.os.SystemClock
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -52,7 +59,9 @@ import com.raf.capsuleos.domain.model.StreamVolumeInfo
 import com.raf.capsuleos.presentation.R
 import com.raf.capsuleos.presentation.common.CapsuleExpressiveSurface
 import com.raf.capsuleos.presentation.common.CapsuleSlider
+import kotlinx.coroutines.delay
 import kotlin.math.roundToInt
+import kotlin.time.Duration.Companion.milliseconds
 
 /**
  * State 3 expanded multi-stream volume mixer featuring frosted M3 Expressive stream tiles with
@@ -162,8 +171,32 @@ private fun VolumeStreamCard(
 ) {
     val haptics = LocalHapticFeedback.current
     val max = stream.max.coerceAtLeast(1)
-    val percent = ((stream.current.toFloat() / max.toFloat()) * 100f).roundToInt().coerceIn(0, 100)
-    val isMuted = stream.current <= 0
+    var liveValue by remember(stream.streamType, max) {
+        mutableIntStateOf(stream.current.coerceIn(0, max))
+    }
+    var pendingTarget by remember(stream.streamType, max) { mutableStateOf<Int?>(null) }
+    var pendingUntilMs by remember(stream.streamType, max) { mutableLongStateOf(0L) }
+
+    LaunchedEffect(stream.current, max) {
+        val pending = pendingTarget
+        val clamped = stream.current.coerceIn(0, max)
+        if (pending == null || clamped == pending) {
+            pendingTarget = null
+            pendingUntilMs = 0L
+            liveValue = clamped
+        } else {
+            val remainingMs = pendingUntilMs - SystemClock.uptimeMillis()
+            if (remainingMs > 0L) {
+                delay(remainingMs.milliseconds)
+            }
+            pendingTarget = null
+            pendingUntilMs = 0L
+            liveValue = clamped
+        }
+    }
+
+    val percent = ((liveValue.toFloat() / max.toFloat()) * 100f).roundToInt().coerceIn(0, 100)
+    val isMuted = liveValue <= 0
 
     val baseIcon = when (stream.streamType) {
         AudioStreamType.MEDIA -> Icons.Rounded.MusicNote
@@ -247,6 +280,9 @@ private fun VolumeStreamCard(
                         } else {
                             0
                         }
+                        liveValue = toggledTarget
+                        pendingTarget = toggledTarget
+                        pendingUntilMs = SystemClock.uptimeMillis() + 380L
                         onSetStreamVolume(stream.streamType, toggledTarget)
                     },
             ) {
@@ -285,10 +321,13 @@ private fun VolumeStreamCard(
                 }
 
                 CapsuleSlider(
-                    value = stream.current.toFloat(),
+                    value = liveValue.toFloat(),
                     onValueChange = { next ->
                         val target = next.roundToInt().coerceIn(0, max)
-                        if (target != stream.current) {
+                        if (target != liveValue) {
+                            liveValue = target
+                            pendingTarget = target
+                            pendingUntilMs = SystemClock.uptimeMillis() + 380L
                             onSetStreamVolume(stream.streamType, target)
                         }
                     },

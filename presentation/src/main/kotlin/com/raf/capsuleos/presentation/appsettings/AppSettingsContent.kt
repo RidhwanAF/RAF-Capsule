@@ -174,6 +174,7 @@ fun AppSettingsContent(
     modifier: Modifier = Modifier,
     appThemeMode: AppThemeMode,
     useDynamicColor: Boolean,
+    useThemedAppIcons: Boolean = false,
     activeLocaleTag: String,
     currentVersionName: String,
     autoCheckAppUpdates: Boolean,
@@ -185,6 +186,7 @@ fun AppSettingsContent(
     onBack: () -> Unit,
     onSelectThemeMode: (AppThemeMode) -> Unit,
     onToggleDynamicColor: (Boolean) -> Unit,
+    onToggleThemedAppIcons: (Boolean) -> Unit = {},
     onSelectLanguageTag: (String) -> Unit,
     onExportBackup: () -> Unit,
     onImportBackup: () -> Unit,
@@ -422,6 +424,38 @@ fun AppSettingsContent(
                         CapsuleHapticSwitch(
                             checked = useDynamicColor,
                             onCheckedChange = onToggleDynamicColor,
+                        )
+                    }
+
+                    HorizontalDivider()
+
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Column(
+                            verticalArrangement = Arrangement.spacedBy(2.dp),
+                            modifier = Modifier.weight(1f),
+                        ) {
+                            Text(
+                                text = stringResource(R.string.label_use_themed_app_icons),
+                                style = MaterialTheme.typography.bodyLarge,
+                                fontWeight = FontWeight.Medium,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.basicMarquee(),
+                            )
+                            Text(
+                                text = stringResource(R.string.msg_themed_app_icons_desc),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        Spacer(modifier = Modifier.width(12.dp))
+                        CapsuleHapticSwitch(
+                            checked = useThemedAppIcons,
+                            onCheckedChange = onToggleThemedAppIcons,
                         )
                     }
                 }

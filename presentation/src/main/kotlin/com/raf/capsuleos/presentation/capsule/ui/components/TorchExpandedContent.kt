@@ -30,8 +30,15 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
+import android.os.SystemClock
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -45,7 +52,9 @@ import com.raf.capsuleos.domain.model.CapsuleContent
 import com.raf.capsuleos.presentation.R
 import com.raf.capsuleos.presentation.common.CapsuleExpressiveSurface
 import com.raf.capsuleos.presentation.common.CapsuleSlider
+import kotlinx.coroutines.delay
 import kotlin.math.roundToInt
+import kotlin.time.Duration.Companion.milliseconds
 
 /**
  * Dedicated State 3 square flashlight card sharing icon & label elements with Now Brief,
@@ -74,6 +83,35 @@ fun TorchExpandedContent(
     onSetTorchStrength: (Int) -> Unit,
 ) {
     val primary = MaterialTheme.colorScheme.primary
+    val maxLevel = torch.maxStrengthLevel.coerceAtLeast(1)
+    var liveStrength by remember(maxLevel) {
+        mutableIntStateOf(torch.strengthLevel.coerceIn(1, maxLevel))
+    }
+    var pendingStrength by remember(maxLevel) { mutableStateOf<Int?>(null) }
+    var pendingUntilMs by remember(maxLevel) { mutableLongStateOf(0L) }
+
+    LaunchedEffect(torch.strengthLevel, maxLevel) {
+        val pending = pendingStrength
+        val clamped = torch.strengthLevel.coerceIn(1, maxLevel)
+        if (pending == null || clamped == pending) {
+            pendingStrength = null
+            pendingUntilMs = 0L
+            liveStrength = clamped
+        } else {
+            val remainingMs = pendingUntilMs - SystemClock.uptimeMillis()
+            if (remainingMs > 0L) {
+                delay(remainingMs.milliseconds)
+            }
+            pendingStrength = null
+            pendingUntilMs = 0L
+            liveStrength = clamped
+        }
+    }
+    val liveBrightnessPercent = if (maxLevel > 1) {
+        ((liveStrength.toFloat() / maxLevel.toFloat()) * 100f).roundToInt().coerceIn(1, 100)
+    } else {
+        100
+    }
     val iconBoxBg by animateColorAsState(
         targetValue = if (torch.isEnabled) primary.copy(alpha = 0.22f) else Color.White.copy(alpha = 0.12f),
         animationSpec = tween(durationMillis = 240),
@@ -171,7 +209,7 @@ fun TorchExpandedContent(
                     )
                     val statusLabel = when {
                         !torch.isEnabled -> "OFF"
-                        torch.maxStrengthLevel > 1 -> "${stringResource(R.string.label_torch_brightness)} ${torch.brightnessPercent}%"
+                        maxLevel > 1 -> "${stringResource(R.string.label_torch_brightness)} $liveBrightnessPercent%"
                         else -> "ON"
                     }
                     AnimatedContent(
@@ -194,16 +232,19 @@ fun TorchExpandedContent(
                 }
             }
 
-            if (torch.maxStrengthLevel > 1) {
+            if (maxLevel > 1) {
                 CapsuleSlider(
-                    value = torch.strengthLevel.toFloat(),
+                    value = liveStrength.toFloat(),
                     onValueChange = { next ->
-                        val target = next.roundToInt().coerceIn(1, torch.maxStrengthLevel)
-                        if (target != torch.strengthLevel || !torch.isEnabled) {
+                        val target = next.roundToInt().coerceIn(1, maxLevel)
+                        if (target != liveStrength || !torch.isEnabled) {
+                            liveStrength = target
+                            pendingStrength = target
+                            pendingUntilMs = SystemClock.uptimeMillis() + 420L
                             onSetTorchStrength(target)
                         }
                     },
-                    valueRange = 1f..torch.maxStrengthLevel.toFloat(),
+                    valueRange = 1f..maxLevel.toFloat(),
                     steps = 0,
                     enabled = interactionsEnabled,
                     onInteraction = onUserInteraction,

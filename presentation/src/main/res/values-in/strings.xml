@@ -549,4 +549,12 @@
     <string name="title_restricted_settings_guide">Izinkan Setelan Terbatas</string>
     <string name="title_shortcut_delete_category">Hapus Kategori</string>
     <string name="title_shortcut_rename_category">Ubah Nama Kategori</string>
+    <string name="action_download_update">Unduh Pembaruan</string>
+    <string name="action_update_later">Nanti</string>
+    <string name="desc_clear_text">Hapus teks</string>
+    <string name="label_satellite_update">Pembaruan Aplikasi</string>
+    <string name="label_update_available_short">Update</string>
+    <string name="label_use_themed_app_icons">Ikon aplikasi bertema</string>
+    <string name="msg_themed_app_icons_desc">Warnai ikon aplikasi di kapsul dan pintasan dengan warna Material You</string>
+    <string name="title_update_available_bubble">Pembaruan v%1$s tersedia</string>
 </resources>

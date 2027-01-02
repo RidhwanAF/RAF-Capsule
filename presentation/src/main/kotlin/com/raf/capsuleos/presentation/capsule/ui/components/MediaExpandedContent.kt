@@ -98,9 +98,11 @@ import com.raf.capsuleos.presentation.common.rememberCookieToCircleMorph
 import com.raf.capsuleos.presentation.common.tactilePress
 import com.raf.capsuleos.presentation.shader.AlbumGlowRingShader
 import com.raf.capsuleos.presentation.shader.rememberGeminiSparkleRipple
+import android.os.SystemClock
 import kotlinx.coroutines.delay
 import java.util.Locale
 import kotlin.math.PI
+import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.sin
 import kotlin.time.Duration.Companion.milliseconds
@@ -297,6 +299,8 @@ private fun MediaPlayerPage(
 
     var isScrubbing by remember { mutableStateOf(false) }
     var scrubProgress by remember { mutableFloatStateOf(0f) }
+    var pendingSeekProgress by remember(media.sessionTokenKey) { mutableStateOf<Float?>(null) }
+    var pendingSeekUntilMs by remember(media.sessionTokenKey) { mutableLongStateOf(0L) }
     var showLyrics by remember(media.sessionTokenKey) { mutableStateOf(false) }
     val hasLyrics = media.lyrics.isNotEmpty()
     LaunchedEffect(hasLyrics) {
@@ -315,7 +319,24 @@ private fun MediaPlayerPage(
     val remoteProgress = (media.positionMs.toFloat() / durationMs.toFloat()).coerceIn(0f, 1f)
 
     LaunchedEffect(remoteProgress, isScrubbing) {
-        if (!isScrubbing) {
+        if (isScrubbing) return@LaunchedEffect
+        val pending = pendingSeekProgress
+        if (pending != null) {
+            if (abs(remoteProgress - pending) <= 0.035f) {
+                pendingSeekProgress = null
+                pendingSeekUntilMs = 0L
+                scrubProgress = remoteProgress
+            } else {
+                val remainingMs = pendingSeekUntilMs - SystemClock.uptimeMillis()
+                if (remainingMs > 0L) {
+                    scrubProgress = pending
+                    delay(remainingMs.coerceAtMost(2_500L).milliseconds)
+                }
+                pendingSeekProgress = null
+                pendingSeekUntilMs = 0L
+                scrubProgress = remoteProgress
+            }
+        } else {
             scrubProgress = remoteProgress
         }
     }
@@ -468,11 +489,15 @@ private fun MediaPlayerPage(
                         onValueChange = { next ->
                             isScrubbing = true
                             scrubProgress = next
+                            pendingSeekProgress = null
                         },
                         onValueChangeFinished = {
+                            val target = scrubProgress.coerceIn(0f, 1f)
+                            pendingSeekProgress = target
+                            pendingSeekUntilMs = SystemClock.uptimeMillis() + 900L
                             isScrubbing = false
                             onUserInteraction()
-                            onSeekTo((scrubProgress * durationMs).toLong())
+                            onSeekTo((target * durationMs).toLong())
                         },
                         onInteraction = onUserInteraction,
                         modifier = Modifier
@@ -485,11 +510,15 @@ private fun MediaPlayerPage(
                         onValueChange = { next ->
                             isScrubbing = true
                             scrubProgress = next
+                            pendingSeekProgress = null
                         },
                         onValueChangeFinished = {
+                            val target = scrubProgress.coerceIn(0f, 1f)
+                            pendingSeekProgress = target
+                            pendingSeekUntilMs = SystemClock.uptimeMillis() + 900L
                             isScrubbing = false
                             onUserInteraction()
-                            onSeekTo((scrubProgress * durationMs).toLong())
+                            onSeekTo((target * durationMs).toLong())
                         },
                         enabled = interactionsEnabled,
                         onInteraction = onUserInteraction,

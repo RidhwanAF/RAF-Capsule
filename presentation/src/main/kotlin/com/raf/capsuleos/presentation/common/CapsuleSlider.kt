@@ -1,6 +1,8 @@
 package com.raf.capsuleos.presentation.common
 
-import androidx.compose.animation.core.animateFloatAsState
+import android.os.SystemClock
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -17,6 +19,7 @@ import androidx.compose.runtime.MutableIntState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -31,8 +34,11 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.abs
+import kotlin.math.max
 import kotlin.math.roundToInt
 import kotlin.time.Duration.Companion.milliseconds
+
+private const val COMMIT_SETTLE_HOLD_MS = 380L
 
 /**
  * Shared counter provided by overlay card roots so ancestor swipe/collapse gestures yield whenever
@@ -42,9 +48,9 @@ import kotlin.time.Duration.Companion.milliseconds
 val LocalCapsuleSliderTouchCount = staticCompositionLocalOf<MutableIntState?> { null }
 
 /**
- * Shared state-backed Material 3 slider wrapper with smooth continuous dragging and
- * a low-amplitude continuous wave vibration modeled after Android's system volume slider
- * (flowing smoothly while moving rather than ticking on each step change).
+ * Shared state-backed Material 3 slider wrapper with smooth continuous dragging, optimistic
+ * commit hold against delayed system/DataStore echoes, and a low-amplitude continuous wave
+ * vibration modeled after Android's system volume slider.
  *
  * @param modifier Applied to the underlying [Slider].
  * @param value Current slider position.
@@ -73,28 +79,25 @@ fun CapsuleSlider(
     val coroutineScope = rememberCoroutineScope()
     val interactionSource = remember { MutableInteractionSource() }
     val isDragged by interactionSource.collectIsDraggedAsState()
+    val activeSliderTouchCount = LocalCapsuleSliderTouchCount.current
+    var isThisSliderTouched by remember { mutableStateOf(false) }
+    val isUserInteracting = isDragged || isThisSliderTouched
 
+    val clampedExternal = value.coerceIn(valueRange.start, valueRange.endInclusive)
     val sliderState = remember(steps, valueRange) {
-        SliderState(value = value, steps = steps, trackRange = valueRange)
+        SliderState(value = clampedExternal, steps = steps, trackRange = valueRange)
     }
-
-    val animatedExternalValue by animateFloatAsState(
-        targetValue = value,
-        animationSpec = tween(durationMillis = 160),
-        label = "capsuleSliderExternalSync",
-    )
-
-    LaunchedEffect(animatedExternalValue, isDragged) {
-        if (!isDragged) {
-            sliderState.value = animatedExternalValue
-        }
-    }
+    val externalAnim = remember(valueRange) { Animatable(clampedExternal) }
 
     val span = (valueRange.endInclusive - valueRange.start).coerceAtLeast(0.0001f)
     val moveEpsilon = span * 0.002f
     val boundEpsilon = span * 0.005f
+    val settleTolerance = max(span * 0.03f, if (span >= 2f) 0.55f else 0.025f)
 
-    var lastMovedValue by remember(valueRange) { mutableFloatStateOf(value) }
+    var pendingCommitTarget by remember(valueRange) { mutableStateOf<Float?>(null) }
+    var pendingCommitUntilMs by remember(valueRange) { mutableLongStateOf(0L) }
+
+    var lastMovedValue by remember(valueRange) { mutableFloatStateOf(clampedExternal) }
     var boundaryEdge by remember(valueRange) { mutableIntStateOf(0) }
     var slideIdleJob by remember { mutableStateOf<Job?>(null) }
 
@@ -104,26 +107,56 @@ fun CapsuleSlider(
         (((v - valueRange.start) / span).coerceIn(0f, 1f) * fallbackBuckets).roundToInt()
 
     var lastFallbackBucket by remember(valueRange, fallbackBuckets) {
-        mutableIntStateOf(fallbackBucketFor(value))
+        mutableIntStateOf(fallbackBucketFor(clampedExternal))
     }
 
-    LaunchedEffect(value, isDragged) {
-        if (!isDragged) {
-            slideIdleJob?.cancel()
-            slideIdleJob = null
-            capsuleHaptics.stopSmoothSlideWave()
-            lastMovedValue = value
-            lastFallbackBucket = fallbackBucketFor(value)
-            boundaryEdge = when {
-                value <= valueRange.start + boundEpsilon -> -1
-                value >= valueRange.endInclusive - boundEpsilon -> 1
-                else -> 0
+    LaunchedEffect(clampedExternal, isUserInteracting) {
+        if (isUserInteracting) return@LaunchedEffect
+
+        val pending = pendingCommitTarget
+        if (pending != null) {
+            if (abs(clampedExternal - pending) <= settleTolerance) {
+                pendingCommitTarget = null
+                pendingCommitUntilMs = 0L
+            } else {
+                val remainingMs = pendingCommitUntilMs - SystemClock.uptimeMillis()
+                if (remainingMs > 0L) {
+                    sliderState.value = pending
+                    delay(remainingMs.milliseconds)
+                }
+                pendingCommitTarget = null
+                pendingCommitUntilMs = 0L
             }
         }
-    }
 
-    val activeSliderTouchCount = LocalCapsuleSliderTouchCount.current
-    var isThisSliderTouched by remember { mutableStateOf(false) }
+        val currentPos = sliderState.value.coerceIn(valueRange.start, valueRange.endInclusive)
+        if (abs(currentPos - clampedExternal) > moveEpsilon) {
+            externalAnim.snapTo(currentPos)
+            externalAnim.animateTo(
+                targetValue = clampedExternal,
+                animationSpec = tween(
+                    durationMillis = if (pending != null) 120 else 90,
+                    easing = FastOutSlowInEasing,
+                ),
+            ) {
+                sliderState.value = this.value
+            }
+        } else {
+            sliderState.value = clampedExternal
+            externalAnim.snapTo(clampedExternal)
+        }
+
+        slideIdleJob?.cancel()
+        slideIdleJob = null
+        capsuleHaptics.stopSmoothSlideWave()
+        lastMovedValue = clampedExternal
+        lastFallbackBucket = fallbackBucketFor(clampedExternal)
+        boundaryEdge = when {
+            clampedExternal <= valueRange.start + boundEpsilon -> -1
+            clampedExternal >= valueRange.endInclusive - boundEpsilon -> 1
+            else -> 0
+        }
+    }
 
     DisposableEffect(capsuleHaptics, activeSliderTouchCount) {
         onDispose {
@@ -144,14 +177,17 @@ fun CapsuleSlider(
         interactionSource = interactionSource,
         onValueChange = { next ->
             if (!enabled) return@Slider
-            sliderState.value = next
+            val clamped = next.coerceIn(valueRange.start, valueRange.endInclusive)
+            sliderState.value = clamped
+            pendingCommitTarget = clamped
+            pendingCommitUntilMs = SystemClock.uptimeMillis() + COMMIT_SETTLE_HOLD_MS
             onInteraction()
 
-            if (abs(next - lastMovedValue) > moveEpsilon) {
-                lastMovedValue = next
+            if (abs(clamped - lastMovedValue) > moveEpsilon) {
+                lastMovedValue = clamped
                 val newEdge = when {
-                    next <= valueRange.start + boundEpsilon -> -1
-                    next >= valueRange.endInclusive - boundEpsilon -> 1
+                    clamped <= valueRange.start + boundEpsilon -> -1
+                    clamped >= valueRange.endInclusive - boundEpsilon -> 1
                     else -> 0
                 }
                 if (newEdge != 0 && newEdge != boundaryEdge) {
@@ -169,7 +205,7 @@ fun CapsuleSlider(
                             capsuleHaptics.stopSmoothSlideWave()
                         }
                     } else {
-                        val bucket = fallbackBucketFor(next)
+                        val bucket = fallbackBucketFor(clamped)
                         if (bucket != lastFallbackBucket) {
                             lastFallbackBucket = bucket
                             localHapticFeedback.performHapticFeedback(HapticFeedbackType.SegmentFrequentTick)
@@ -177,9 +213,12 @@ fun CapsuleSlider(
                     }
                 }
             }
-            onValueChange(next)
+            onValueChange(clamped)
         },
         onValueChangeFinished = {
+            if (pendingCommitTarget != null) {
+                pendingCommitUntilMs = SystemClock.uptimeMillis() + COMMIT_SETTLE_HOLD_MS
+            }
             slideIdleJob?.cancel()
             slideIdleJob = null
             capsuleHaptics.stopSmoothSlideWave()
@@ -187,12 +226,12 @@ fun CapsuleSlider(
         },
         colors = colors,
         modifier = modifier.pointerInput(enabled, activeSliderTouchCount) {
-            if (!enabled || activeSliderTouchCount == null) return@pointerInput
+            if (!enabled) return@pointerInput
             awaitEachGesture {
                 // Observe on Initial pass WITHOUT consuming so Slider receives pristine pointer events
                 awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
                 isThisSliderTouched = true
-                activeSliderTouchCount.intValue += 1
+                activeSliderTouchCount?.let { it.intValue += 1 }
                 try {
                     do {
                         val event = awaitPointerEvent(PointerEventPass.Initial)
@@ -200,7 +239,9 @@ fun CapsuleSlider(
                 } finally {
                     if (isThisSliderTouched) {
                         isThisSliderTouched = false
-                        activeSliderTouchCount.intValue = (activeSliderTouchCount.intValue - 1).coerceAtLeast(0)
+                        activeSliderTouchCount?.let { counter ->
+                            counter.intValue = (counter.intValue - 1).coerceAtLeast(0)
+                        }
                     }
                 }
             }

@@ -3,6 +3,7 @@ package com.raf.capsuleos.data.hardware
 import android.content.Context
 import android.hardware.camera2.CameraCharacteristics
 import android.hardware.camera2.CameraManager
+import android.os.SystemClock
 import androidx.core.content.edit
 import com.raf.capsuleos.domain.model.CapsuleContent
 import com.raf.capsuleos.domain.repository.TorchRepository
@@ -62,6 +63,12 @@ class TorchRepositoryImpl @Inject constructor(
     @Volatile
     private var currentLevel = resolveInitialStrengthLevel()
 
+    @Volatile
+    private var lastWrittenStrengthLevel: Int? = null
+
+    @Volatile
+    private var lastWriteUptimeMs: Long = 0L
+
     override fun observeTorchState(): Flow<CapsuleContent.Torch> = callbackFlow {
         currentLevel = resolveInitialStrengthLevel()
         var hasReceivedInitial = false
@@ -72,7 +79,10 @@ class TorchRepositoryImpl @Inject constructor(
                 currentEnabled = enabled
                 if (enabled && maxStrengthLevel > 1) {
                     val liveSystemLevel = queryLiveHardwareStrength(cameraId)
-                    if (liveSystemLevel != null) {
+                    val target = lastWrittenStrengthLevel
+                    val elapsedMs = SystemClock.uptimeMillis() - lastWriteUptimeMs
+                    val isStale = target != null && elapsedMs in 0L..WRITE_ECHO_GUARD_MS && liveSystemLevel != target
+                    if (liveSystemLevel != null && !isStale) {
                         updateRememberedLevel(liveSystemLevel)
                     }
                 }
@@ -91,6 +101,14 @@ class TorchRepositoryImpl @Inject constructor(
 
             override fun onTorchStrengthLevelChanged(cameraId: String, newStrengthLevel: Int) {
                 if (cameraId != flashCameraId) return
+                val target = lastWrittenStrengthLevel
+                val elapsedMs = SystemClock.uptimeMillis() - lastWriteUptimeMs
+                if (target != null && elapsedMs in 0L..WRITE_ECHO_GUARD_MS && newStrengthLevel != target) {
+                    return
+                }
+                if (newStrengthLevel == target || elapsedMs > WRITE_ECHO_GUARD_MS) {
+                    lastWrittenStrengthLevel = null
+                }
                 updateRememberedLevel(newStrengthLevel)
                 currentEnabled = true
                 hasReceivedInitial = true
@@ -124,6 +142,8 @@ class TorchRepositoryImpl @Inject constructor(
         runCatching {
             if (enabled && maxStrengthLevel > 1) {
                 val targetLevel = currentLevel.coerceIn(1, maxStrengthLevel)
+                lastWrittenStrengthLevel = targetLevel
+                lastWriteUptimeMs = SystemClock.uptimeMillis()
                 cameraManager.turnOnTorchWithStrengthLevel(id, targetLevel)
             } else {
                 cameraManager.setTorchMode(id, enabled)
@@ -136,7 +156,10 @@ class TorchRepositoryImpl @Inject constructor(
         runCatching {
             if (maxStrengthLevel > 1) {
                 val safeLevel = level.coerceIn(1, maxStrengthLevel)
+                lastWrittenStrengthLevel = safeLevel
+                lastWriteUptimeMs = SystemClock.uptimeMillis()
                 updateRememberedLevel(safeLevel)
+                currentEnabled = true
                 cameraManager.turnOnTorchWithStrengthLevel(id, safeLevel)
             } else {
                 cameraManager.setTorchMode(id, true)
@@ -174,5 +197,6 @@ class TorchRepositoryImpl @Inject constructor(
     private companion object {
         const val PREFS_NAME = "capsule_torch_prefs"
         const val KEY_LAST_STRENGTH_LEVEL = "last_torch_strength_level"
+        const val WRITE_ECHO_GUARD_MS = 400L
     }
 }

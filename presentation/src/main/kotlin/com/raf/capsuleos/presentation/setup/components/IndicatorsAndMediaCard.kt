@@ -38,6 +38,7 @@ import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.NotificationsOff
 import androidx.compose.material.icons.rounded.RadioButtonChecked
 import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material.icons.rounded.VpnKey
 import androidx.compose.material.icons.rounded.WifiTethering
@@ -151,6 +152,14 @@ fun IndicatorsAndMediaCard(
                     checked = preferences.showBatteryOnCameraRing,
                     onCheckedChange = { checked ->
                         onUpdatePreferences { it.copy(showBatteryOnCameraRing = checked) }
+                    },
+                    modifier = itemMod,
+                )
+                IndicatorSwitchRow(
+                    label = stringResource(R.string.label_use_themed_app_icons),
+                    checked = preferences.useThemedAppIcons,
+                    onCheckedChange = { checked ->
+                        onUpdatePreferences { it.copy(useThemedAppIcons = checked) }
                     },
                     modifier = itemMod,
                 )
@@ -393,6 +402,15 @@ fun IndicatorsAndMediaCard(
                             checked = preferences.showDataSaverInSatellite,
                             onCheckedChange = { checked ->
                                 onUpdatePreferences { it.copy(showDataSaverInSatellite = checked) }
+                            },
+                            modifier = itemMod,
+                        )
+                        IndicatorSwitchRow(
+                            label = stringResource(R.string.label_satellite_update),
+                            leadingIcon = Icons.Rounded.SystemUpdate,
+                            checked = preferences.showUpdateInSatellite,
+                            onCheckedChange = { checked ->
+                                onUpdatePreferences { it.copy(showUpdateInSatellite = checked) }
                             },
                             modifier = itemMod,
                         )

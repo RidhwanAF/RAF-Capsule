@@ -212,6 +212,12 @@ class SimulationViewModel @Inject constructor(
                     is CapsuleEffect.ExecuteCustomViewAction -> {
                         recordSandboxAction("Sandbox Custom View [${effect.action.label}] -> ${effect.action.actionType.name}")
                     }
+                    is CapsuleEffect.StartAppUpdateDownload -> {
+                        recordSandboxAction("Sandbox Download Update (v${effect.info.versionName})")
+                    }
+                    CapsuleEffect.DismissAppUpdateAvailable -> {
+                        recordSandboxAction("Sandbox Dismiss Update")
+                    }
                 }
             }
         }
@@ -873,7 +879,8 @@ class SimulationViewModel @Inject constructor(
                 preferences.showBatterySaverInSatellite != previousPreferences.showBatterySaverInSatellite ||
                 preferences.showVpnInSatellite != previousPreferences.showVpnInSatellite ||
                 preferences.showRingerMutedInSatellite != previousPreferences.showRingerMutedInSatellite ||
-                preferences.showDataSaverInSatellite != previousPreferences.showDataSaverInSatellite
+                preferences.showDataSaverInSatellite != previousPreferences.showDataSaverInSatellite ||
+                preferences.showUpdateInSatellite != previousPreferences.showUpdateInSatellite
 
         val expandedMediaStyle =
             preferences.expandedMediaGlowEffects != previousPreferences.expandedMediaGlowEffects ||

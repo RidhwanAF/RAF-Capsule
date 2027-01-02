@@ -16,7 +16,7 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/Version-v1.9.0-1976D2" alt="Version v1.9.0" />
+  <img src="https://img.shields.io/badge/Version-v1.10.0-1976D2" alt="Version v1.10.0" />
   <img src="https://img.shields.io/badge/Min%20SDK-33%20(Android%2013)-3DDC84?logo=android&logoColor=white" alt="Min SDK 33" />
   <img src="https://img.shields.io/badge/Target%20SDK-37%20(Android%2017)-0078D7?logo=android&logoColor=white" alt="Target SDK 37" />
   <img src="https://img.shields.io/badge/UI-Jetpack%20Compose%20M3%20Expressive-4285F4?logo=jetpackcompose&logoColor=white" alt="Jetpack Compose" />
@@ -159,6 +159,14 @@
 - **Streamlined Now Brief**: Removed stopwatch & sleep buttons, added a dedicated **App Shortcuts** launcher button above the volume slider, and added a direct **Volume Mixer** expand trigger (matching volume-key tap-to-expand).
 - **Live Market Categories & Validation**: Added category filter tabs (`All`, `Metals`, `Crypto`, `US Stocks`, `Indices & FX`), pre-populated **Gold (`GC=F`)** and **Silver (`SI=F`)** defaults (while staying **OFF** by default), and added live symbol verification that rejects unavailable tickers with an on-screen explanation instead of blank rows.
 - **Contextual `"?"` Help Guides**: Every screen menu now includes a TopAppBar `"?"` button opening a concise visual guide.
+
+### Update Bubble, Themed App Icons, Slider Sync & Shortcut/Custom View Polish (v1.10.0)
+
+- **Update Available Separated Status Bubble**: Surfaces `AppUpdateState.Available` in the detached status bubble (toggleable via **App Update** inside Separated Status Bubble settings, default ON). Tapping opens a compact State 3 card showing the app icon, version, APK size, release notes preview, **Later**, and **Download Update**.
+- **Material You Themed App Icons (Android 13+)**: Optional toggle (`useThemedAppIcons`, default OFF) in App Settings and Capsule Visuals tints every capsule app icon (App Shortcuts, satellite bubble, pills, flank bar, Notification, Call, Live Activity, and Update Available) with Material You colors using `AdaptiveIconDrawable.monochrome` + icon mask (duotone fallback). Media album artwork stays untouched.
+- **Universal System Slider Sync**: Eliminates revert-and-jump glitches across Volume, Brightness, Torch Strength, Media Seekbar, and Now Brief sliders via repository echo guards (`350–400 ms`), optimistic `CapsuleSlider` commit hold windows (`380 ms` / `900 ms` media seek), and unconditional touch tracking.
+- **App Shortcuts & Custom View Fixes**: Hardened category JSON persistence (DOM serialization + R8 keep rules + unreadable-data guard + atomic screen mutations), fixed dragged card shadow shape (`RoundedCornerShape(12.dp)`), removed extra icon background boxes in State 3, top-aligned shortcut rows, added 1:1 fingertip drag snapping on the YouTube-style category chip strip, added clear (`X`) icons inside every Custom View text field, and fixed mid-typing character reordering (`"ti"` → `"itme"`) with focus-guarded debounced buffers.
+- **Locale & Landscape Polish**: State 3 top-right calendar date now follows the selected in-app locale (keeping time numeric), and Pro Feature landscape left columns received extra top padding so search bars never clip.
 
 ### Tactile Controls, Multi-Category Shortcuts, Notification History, Custom View & OEM Compatibility (v1.9.0)
 

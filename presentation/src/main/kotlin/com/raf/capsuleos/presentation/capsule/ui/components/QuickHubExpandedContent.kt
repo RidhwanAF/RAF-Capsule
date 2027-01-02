@@ -64,9 +64,13 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
+import android.os.SystemClock
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -89,7 +93,9 @@ import com.raf.capsuleos.domain.model.WeatherConditionKind
 import com.raf.capsuleos.presentation.R
 import com.raf.capsuleos.presentation.common.CapsuleExpressiveSurface
 import com.raf.capsuleos.presentation.common.CapsuleSlider
+import kotlinx.coroutines.delay
 import kotlin.math.roundToInt
+import kotlin.time.Duration.Companion.milliseconds
 
 /**
  * State 3 "Now Brief" control center showing At-a-Glance weather/notification counts,
@@ -161,7 +167,31 @@ fun QuickHubExpandedContent(
     val volumeRowContent: @Composable () -> Unit = {
         if (activeStream != null) {
             val max = activeStream.max.coerceAtLeast(1)
-            val isMuted = activeStream.current <= 0 || brief.volume.ringerMode == RingerModeState.SILENT
+            var liveVolume by remember(activeStream.streamType, max) {
+                mutableIntStateOf(activeStream.current.coerceIn(0, max))
+            }
+            var pendingVolume by remember(activeStream.streamType, max) { mutableStateOf<Int?>(null) }
+            var pendingVolumeUntilMs by remember(activeStream.streamType, max) { mutableLongStateOf(0L) }
+
+            LaunchedEffect(activeStream.current, max) {
+                val pending = pendingVolume
+                val clamped = activeStream.current.coerceIn(0, max)
+                if (pending == null || clamped == pending) {
+                    pendingVolume = null
+                    pendingVolumeUntilMs = 0L
+                    liveVolume = clamped
+                } else {
+                    val remainingMs = pendingVolumeUntilMs - SystemClock.uptimeMillis()
+                    if (remainingMs > 0L) {
+                        delay(remainingMs.milliseconds)
+                    }
+                    pendingVolume = null
+                    pendingVolumeUntilMs = 0L
+                    liveVolume = clamped
+                }
+            }
+
+            val isMuted = liveVolume <= 0 || brief.volume.ringerMode == RingerModeState.SILENT
             val ringerActive = brief.volume.ringerMode != RingerModeState.NORMAL
             val ringerBtnBg by animateColorAsState(
                 targetValue = if (ringerActive) primary.copy(alpha = 0.24f) else Color.White.copy(alpha = 0.12f),
@@ -198,10 +228,13 @@ fun QuickHubExpandedContent(
                 }
                 Spacer(modifier = Modifier.width(6.dp))
                 CapsuleSlider(
-                    value = activeStream.current.toFloat(),
+                    value = liveVolume.toFloat(),
                     onValueChange = { next ->
                         val target = next.roundToInt().coerceIn(0, max)
-                        if (target != activeStream.current) {
+                        if (target != liveVolume) {
+                            liveVolume = target
+                            pendingVolume = target
+                            pendingVolumeUntilMs = SystemClock.uptimeMillis() + 380L
                             onSetStreamVolume(activeStream.streamType, target)
                         }
                     },
@@ -273,22 +306,49 @@ fun QuickHubExpandedContent(
     }
 
     val brightnessRowContent: @Composable () -> Unit = {
+        var liveBrightness by remember {
+            mutableIntStateOf(brief.brightness.levelPercent.coerceIn(0, 100))
+        }
+        var pendingBrightness by remember { mutableStateOf<Int?>(null) }
+        var pendingBrightnessUntilMs by remember { mutableLongStateOf(0L) }
+
+        LaunchedEffect(brief.brightness.levelPercent) {
+            val pending = pendingBrightness
+            val clamped = brief.brightness.levelPercent.coerceIn(0, 100)
+            if (pending == null || clamped == pending) {
+                pendingBrightness = null
+                pendingBrightnessUntilMs = 0L
+                liveBrightness = clamped
+            } else {
+                val remainingMs = pendingBrightnessUntilMs - SystemClock.uptimeMillis()
+                if (remainingMs > 0L) {
+                    delay(remainingMs.milliseconds)
+                }
+                pendingBrightness = null
+                pendingBrightnessUntilMs = 0L
+                liveBrightness = clamped
+            }
+        }
+
         Row(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier.fillMaxWidth(),
         ) {
             Icon(
-                imageVector = brightnessIconForLevel(brief.brightness.levelPercent),
+                imageVector = brightnessIconForLevel(liveBrightness),
                 contentDescription = stringResource(R.string.desc_brightness_icon),
                 tint = primary,
                 modifier = Modifier.size(18.dp),
             )
             Spacer(modifier = Modifier.width(10.dp))
             CapsuleSlider(
-                value = brief.brightness.levelPercent.toFloat(),
+                value = liveBrightness.toFloat(),
                 onValueChange = { next ->
                     val target = next.roundToInt().coerceIn(0, 100)
-                    if (target != brief.brightness.levelPercent) {
+                    if (target != liveBrightness) {
+                        liveBrightness = target
+                        pendingBrightness = target
+                        pendingBrightnessUntilMs = SystemClock.uptimeMillis() + 380L
                         onSetBrightnessPercent(target)
                     }
                 },

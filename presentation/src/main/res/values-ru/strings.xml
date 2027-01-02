@@ -558,4 +558,12 @@
     <string name="title_restricted_settings_guide">Ограниченные настройки</string>
     <string name="title_shortcut_delete_category">Удалить категорию</string>
     <string name="title_shortcut_rename_category">Переименовать категорию</string>
+    <string name="action_download_update">Скачать обновление</string>
+    <string name="action_update_later">Позже</string>
+    <string name="desc_clear_text">Очистить текст</string>
+    <string name="label_satellite_update">Обновление</string>
+    <string name="label_update_available_short">Обн.</string>
+    <string name="label_use_themed_app_icons">Тематические значки</string>
+    <string name="msg_themed_app_icons_desc">Окрашивать значки приложений в капсуле и ярлыках в цвета Material You</string>
+    <string name="title_update_available_bubble">Доступно обновление v%1$s</string>
 </resources>

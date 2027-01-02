@@ -475,6 +475,8 @@ private fun MockupAnimatedCapsuleLayer(
                 onOpenAppShortcutsSettings = { onEvent(CapsuleEvent.OpenAppShortcutsSettings) },
                 onOpenVolumeMixer = { onEvent(CapsuleEvent.ExpandVolumeMixer) },
                 onExecuteCustomViewAction = { action -> onEvent(CapsuleEvent.ExecuteCustomViewAction(action)) },
+                onDownloadAppUpdate = { info -> onEvent(CapsuleEvent.StartAppUpdateDownload(info)) },
+                onDismissAppUpdate = { onEvent(CapsuleEvent.DismissAppUpdateAvailable) },
                 onStartSleepTimer = { onEvent(CapsuleEvent.StartSleepTimer(it)) },
                 onCancelSleepTimer = { onEvent(CapsuleEvent.CancelSleepTimer) },
                 modifier = Modifier.fillMaxSize(),

@@ -47,6 +47,7 @@ import androidx.compose.material.icons.rounded.LockOpen
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.NotificationsOff
+import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material.icons.automirrored.rounded.TrendingDown
 import androidx.compose.material.icons.automirrored.rounded.TrendingUp
@@ -90,6 +91,7 @@ import com.raf.capsuleos.domain.model.MediaAnimationColorMode
 import com.raf.capsuleos.domain.model.SystemStatusKind
 import com.raf.capsuleos.presentation.capsule.ui.CapsuleBeatEnvelopeState
 import com.raf.capsuleos.presentation.capsule.ui.rememberCapsuleBeatEnvelope
+import com.raf.capsuleos.presentation.common.CapsuleAppIconImage
 import com.raf.capsuleos.presentation.common.customViewIconVector
 import com.raf.capsuleos.presentation.common.rememberCachedImageBitmap
 import com.raf.capsuleos.presentation.shader.AlbumGlowRingShader
@@ -666,26 +668,15 @@ private fun LandscapeTopWingIcon(
                 }
             }
         }
-        is CapsuleContent.NotificationAlert -> {
-            val iconBitmap = rememberCachedImageBitmap(content.iconBytes)
-            if (iconBitmap != null) {
-                Image(
-                    bitmap = iconBitmap,
-                    contentDescription = null,
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier
-                        .size(24.dp)
-                        .clip(CircleShape),
-                )
-            } else {
-                Icon(
-                    imageVector = Icons.Rounded.Notifications,
-                    contentDescription = null,
-                    tint = primaryColor,
-                    modifier = Modifier.size(20.dp),
-                )
-            }
-        }
+        is CapsuleContent.NotificationAlert -> CapsuleAppIconImage(
+            packageName = content.packageName,
+            iconBytes = content.iconBytes,
+            size = 24.dp,
+            clipShape = CircleShape,
+            contentScale = ContentScale.Crop,
+            fallbackVector = Icons.Rounded.Notifications,
+            fallbackTint = primaryColor,
+        )
         is CapsuleContent.NotificationSummary -> Icon(
             imageVector = Icons.Rounded.Notifications,
             contentDescription = null,
@@ -720,11 +711,14 @@ private fun LandscapeTopWingIcon(
             tint = Color(0xFFFFD54F),
             modifier = Modifier.size(20.dp),
         )
-        is CapsuleContent.CallAlert -> Icon(
-            imageVector = Icons.Rounded.Call,
-            contentDescription = null,
-            tint = Color(0xFF4ADE80),
-            modifier = Modifier.size(20.dp),
+        is CapsuleContent.CallAlert -> CapsuleAppIconImage(
+            packageName = content.packageName,
+            iconBytes = content.appIconBytes,
+            size = 24.dp,
+            clipShape = CircleShape,
+            contentScale = ContentScale.Crop,
+            fallbackVector = Icons.Rounded.Call,
+            fallbackTint = Color(0xFF4ADE80),
         )
         is CapsuleContent.BluetoothDevice -> Icon(
             imageVector = Icons.Rounded.BluetoothConnected,
@@ -738,11 +732,14 @@ private fun LandscapeTopWingIcon(
             tint = tertiaryColor,
             modifier = Modifier.size(20.dp),
         )
-        is CapsuleContent.LiveActivity -> Icon(
-            imageVector = Icons.Rounded.Timer,
-            contentDescription = null,
-            tint = primaryColor,
-            modifier = Modifier.size(20.dp),
+        is CapsuleContent.LiveActivity -> CapsuleAppIconImage(
+            packageName = content.packageName,
+            iconBytes = content.iconBytes,
+            size = 24.dp,
+            clipShape = CircleShape,
+            contentScale = ContentScale.Crop,
+            fallbackVector = Icons.Rounded.Timer,
+            fallbackTint = primaryColor,
         )
         is CapsuleContent.MarketTicker -> {
             val snap = content.snapshots[content.activeSymbol]
@@ -762,6 +759,12 @@ private fun LandscapeTopWingIcon(
         )
         is CapsuleContent.CustomView -> Icon(
             imageVector = customViewIconVector(content.pillIcon),
+            contentDescription = null,
+            tint = primaryColor,
+            modifier = Modifier.size(20.dp),
+        )
+        is CapsuleContent.AppUpdateAvailable -> Icon(
+            imageVector = Icons.Rounded.SystemUpdate,
             contentDescription = null,
             tint = primaryColor,
             modifier = Modifier.size(20.dp),
@@ -882,6 +885,10 @@ private fun LandscapeBottomWingTelemetry(
         )
         is CapsuleContent.CustomView -> CompactVerticalBadgeText(
             text = content.pillText.ifBlank { "★" }.take(5),
+            color = primaryColor,
+        )
+        is CapsuleContent.AppUpdateAvailable -> CompactVerticalBadgeText(
+            text = "v${content.info.versionName.take(4)}",
             color = primaryColor,
         )
         else -> Box(

@@ -10,6 +10,7 @@ import android.media.AudioManager
 import android.net.Uri
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.provider.Settings
 import androidx.core.content.ContextCompat
 import com.raf.capsuleos.domain.model.AudioStreamType
@@ -37,18 +38,48 @@ class VolumeRepositoryImpl @Inject constructor(
     private val audioManager = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
     private val notificationManager = context.getSystemService(NotificationManager::class.java)
 
+    @Volatile
+    private var lastWrittenStream: AudioStreamType? = null
+
+    @Volatile
+    private var lastWrittenValue: Int = -1
+
+    @Volatile
+    private var lastWriteUptimeMs: Long = 0L
+
     override fun observeVolumeChanges(): Flow<CapsuleContent.Volume> = callbackFlow {
         var lastSnapshot = currentSnapshot()
 
         fun emitIfChanged(preferredStream: AudioStreamType?) {
             val probe = currentSnapshot()
-            val diffStream = probe.streams.firstOrNull { info ->
+            val pendingStream = lastWrittenStream
+            val elapsedMs = SystemClock.uptimeMillis() - lastWriteUptimeMs
+            val effectiveProbe = if (pendingStream != null && elapsedMs in 0L..WRITE_ECHO_GUARD_MS) {
+                val actualVal = probe.streams.firstOrNull { it.streamType == pendingStream }?.current
+                if (actualVal != null && actualVal != lastWrittenValue) {
+                    probe.copy(
+                        streams = probe.streams.map { info ->
+                            if (info.streamType == pendingStream) info.copy(current = lastWrittenValue) else info
+                        },
+                    )
+                } else {
+                    lastWrittenStream = null
+                    probe
+                }
+            } else {
+                if (pendingStream != null && elapsedMs > WRITE_ECHO_GUARD_MS) {
+                    lastWrittenStream = null
+                }
+                probe
+            }
+
+            val diffStream = effectiveProbe.streams.firstOrNull { info ->
                 lastSnapshot.streams.firstOrNull { it.streamType == info.streamType }?.current != info.current
             }?.streamType
-            val ringerChanged = probe.ringerMode != lastSnapshot.ringerMode
+            val ringerChanged = effectiveProbe.ringerMode != lastSnapshot.ringerMode
             if (diffStream == null && !ringerChanged) return
 
-            val next = probe.copy(activeStream = preferredStream ?: diffStream ?: lastSnapshot.activeStream)
+            val next = effectiveProbe.copy(activeStream = preferredStream ?: diffStream ?: lastSnapshot.activeStream)
             lastSnapshot = next
             trySend(next)
         }
@@ -121,7 +152,11 @@ class VolumeRepositoryImpl @Inject constructor(
     override fun setStreamVolume(streamType: AudioStreamType, value: Int) {
         val androidStream = streamType.toAndroidStream()
         val max = audioManager.getStreamMaxVolume(androidStream)
-        audioManager.setStreamVolume(androidStream, value.coerceIn(0, max), 0)
+        val clamped = value.coerceIn(0, max)
+        lastWrittenStream = streamType
+        lastWrittenValue = clamped
+        lastWriteUptimeMs = SystemClock.uptimeMillis()
+        audioManager.setStreamVolume(androidStream, clamped, 0)
     }
 
     override fun cycleRingerMode(): RingerModeState {
@@ -184,5 +219,6 @@ class VolumeRepositoryImpl @Inject constructor(
         const val EXTRA_VOLUME_STREAM_TYPE = "android.media.EXTRA_VOLUME_STREAM_TYPE"
         const val INTERNAL_RINGER_MODE_CHANGED_ACTION = "android.media.INTERNAL_RINGER_MODE_CHANGED_ACTION"
         const val STREAM_BLUETOOTH_SCO = 6
+        const val WRITE_ECHO_GUARD_MS = 350L
     }
 }

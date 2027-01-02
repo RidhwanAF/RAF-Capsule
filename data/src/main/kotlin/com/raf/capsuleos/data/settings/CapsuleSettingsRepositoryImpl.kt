@@ -36,9 +36,18 @@ import com.raf.capsuleos.domain.repository.CapsuleSettingsRepository
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
-import kotlinx.serialization.Serializable
-import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.booleanOrNull
+import kotlinx.serialization.json.buildJsonArray
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.put
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -60,6 +69,9 @@ class CapsuleSettingsRepositoryImpl @Inject constructor(
     override suspend fun updatePreferences(transform: (CapsulePreferences) -> CapsulePreferences) {
         context.capsuleDataStore.edit { prefs ->
             val current = readPreferences(prefs)
+            val existingCategoriesRaw = prefs[KEY_SHORTCUT_CATEGORIES]
+            val existingCategoriesParsed = existingCategoriesRaw?.let(::decodeShortcutCategoriesOrNull)
+            val existingCategoriesUnreadable = !existingCategoriesRaw.isNullOrBlank() && existingCategoriesParsed == null
             val updated = transform(current)
             prefs[KEY_BELOW_STATUS_BAR] = updated.belowStatusBar
             prefs[KEY_CAMERA_POSITION] = updated.cameraPosition.name
@@ -97,6 +109,7 @@ class CapsuleSettingsRepositoryImpl @Inject constructor(
             prefs[KEY_SHOW_VPN_SATELLITE] = updated.showVpnInSatellite
             prefs[KEY_SHOW_RINGER_MUTED_SATELLITE] = updated.showRingerMutedInSatellite
             prefs[KEY_SHOW_DATA_SAVER_SATELLITE] = updated.showDataSaverInSatellite
+            prefs[KEY_SHOW_UPDATE_SATELLITE] = updated.showUpdateInSatellite
             prefs[KEY_ENABLE_BLUETOOTH_ALERTS] = updated.enableBluetoothAlerts
             prefs[KEY_ENABLE_CALL_AUTO_EXPAND] = updated.enableCallAutoExpand
             prefs[KEY_GLOBAL_DOUBLE_TAP_ACTION] = updated.globalDoubleTapAction.name
@@ -108,6 +121,7 @@ class CapsuleSettingsRepositoryImpl @Inject constructor(
             prefs[KEY_CARD_GESTURES] = encodeCardGestures(updated.cardGestures)
             prefs[KEY_APP_THEME_MODE] = updated.appThemeMode.name
             prefs[KEY_USE_DYNAMIC_COLOR] = updated.useDynamicColor
+            prefs[KEY_USE_THEMED_APP_ICONS] = updated.useThemedAppIcons
             prefs[KEY_ENABLE_WAVY_MEDIA_SEEKBAR] = updated.enableWavyMediaSeekbar
             prefs[KEY_BT_AUDIO_SYNC_OFFSET_MS] = updated.bluetoothAudioSyncOffsetMs.coerceIn(0, 400)
             prefs[KEY_THROTTLE_SHADERS_BATTERY_SAVER] = updated.throttleShadersOnBatterySaver
@@ -149,7 +163,7 @@ class CapsuleSettingsRepositoryImpl @Inject constructor(
             prefs[KEY_SHORTCUT_APP_PACKAGES] = legacySynced.joinToString(separator = ",")
             if (normalizedCats.isNotEmpty()) {
                 prefs[KEY_SHORTCUT_CATEGORIES] = encodeShortcutCategories(normalizedCats)
-            } else {
+            } else if (!existingCategoriesUnreadable) {
                 prefs.remove(KEY_SHORTCUT_CATEGORIES)
             }
             prefs[KEY_ENABLE_NOTIFICATION_HISTORY] = updated.enableNotificationHistory
@@ -219,6 +233,7 @@ class CapsuleSettingsRepositoryImpl @Inject constructor(
         showVpnInSatellite = prefs[KEY_SHOW_VPN_SATELLITE] ?: DEFAULT_PREFS.showVpnInSatellite,
         showRingerMutedInSatellite = prefs[KEY_SHOW_RINGER_MUTED_SATELLITE] ?: DEFAULT_PREFS.showRingerMutedInSatellite,
         showDataSaverInSatellite = prefs[KEY_SHOW_DATA_SAVER_SATELLITE] ?: DEFAULT_PREFS.showDataSaverInSatellite,
+        showUpdateInSatellite = prefs[KEY_SHOW_UPDATE_SATELLITE] ?: DEFAULT_PREFS.showUpdateInSatellite,
         enableBluetoothAlerts = prefs[KEY_ENABLE_BLUETOOTH_ALERTS] ?: DEFAULT_PREFS.enableBluetoothAlerts,
         enableCallAutoExpand = prefs[KEY_ENABLE_CALL_AUTO_EXPAND] ?: DEFAULT_PREFS.enableCallAutoExpand,
         globalDoubleTapAction = prefs[KEY_GLOBAL_DOUBLE_TAP_ACTION]
@@ -234,6 +249,7 @@ class CapsuleSettingsRepositoryImpl @Inject constructor(
             ?.let { raw -> runCatching { AppThemeMode.valueOf(raw) }.getOrNull() }
             ?: DEFAULT_PREFS.appThemeMode,
         useDynamicColor = prefs[KEY_USE_DYNAMIC_COLOR] ?: DEFAULT_PREFS.useDynamicColor,
+        useThemedAppIcons = prefs[KEY_USE_THEMED_APP_ICONS] ?: DEFAULT_PREFS.useThemedAppIcons,
         enableWavyMediaSeekbar = prefs[KEY_ENABLE_WAVY_MEDIA_SEEKBAR] ?: DEFAULT_PREFS.enableWavyMediaSeekbar,
         bluetoothAudioSyncOffsetMs = (prefs[KEY_BT_AUDIO_SYNC_OFFSET_MS]
             ?: DEFAULT_PREFS.bluetoothAudioSyncOffsetMs).coerceIn(0, 400),
@@ -264,7 +280,7 @@ class CapsuleSettingsRepositoryImpl @Inject constructor(
             ?.take(MAX_SHORTCUT_APPS_PER_CATEGORY)
             ?: DEFAULT_PREFS.shortcutAppPackages,
         shortcutCategories = prefs[KEY_SHORTCUT_CATEGORIES]
-            ?.let(::decodeShortcutCategories)
+            ?.let(::decodeShortcutCategoriesOrNull)
             .orEmpty(),
         enableNotificationHistory = prefs[KEY_ENABLE_NOTIFICATION_HISTORY]
             ?: DEFAULT_PREFS.enableNotificationHistory,
@@ -331,73 +347,103 @@ class CapsuleSettingsRepositoryImpl @Inject constructor(
         }.toMap()
     }
 
-    private fun encodeShortcutCategories(categories: List<AppShortcutCategoryConfig>): String {
-        val dtos = categories.map { cat ->
-            ShortcutCategoryStorageDto(id = cat.id, name = cat.name, appPackages = cat.appPackages)
-        }
-        return settingsJson.encodeToString(ListSerializer(ShortcutCategoryStorageDto.serializer()), dtos)
-    }
+    private fun encodeShortcutCategories(categories: List<AppShortcutCategoryConfig>): String =
+        buildJsonArray {
+            categories.forEach { cat ->
+                add(
+                    buildJsonObject {
+                        put("id", cat.id)
+                        put("name", cat.name)
+                        put(
+                            "appPackages",
+                            buildJsonArray {
+                                cat.appPackages.forEach { pkg -> add(JsonPrimitive(pkg)) }
+                            },
+                        )
+                    },
+                )
+            }
+        }.toString()
 
-    private fun decodeShortcutCategories(raw: String): List<AppShortcutCategoryConfig> {
+    private fun decodeShortcutCategoriesOrNull(raw: String): List<AppShortcutCategoryConfig>? {
         if (raw.isBlank()) return emptyList()
         return runCatching {
-            settingsJson.decodeFromString(ListSerializer(ShortcutCategoryStorageDto.serializer()), raw)
-                .take(MAX_SHORTCUT_CATEGORIES)
-                .mapIndexed { idx, dto ->
-                    AppShortcutCategoryConfig(
-                        id = dto.id.trim().ifEmpty { "cat_${idx + 1}" },
-                        name = dto.name.trim().ifEmpty { "Category ${idx + 1}" },
-                        appPackages = dto.appPackages
-                            .map { it.trim() }
-                            .filter(String::isNotEmpty)
-                            .distinct()
-                            .take(MAX_SHORTCUT_APPS_PER_CATEGORY),
-                    )
-                }
-        }.getOrDefault(emptyList())
+            val array = settingsJson.parseToJsonElement(raw).jsonArray
+            array.take(MAX_SHORTCUT_CATEGORIES).mapIndexedNotNull { idx, elem ->
+                val obj = elem as? JsonObject ?: return@mapIndexedNotNull null
+                val rawId = obj["id"]?.jsonPrimitive?.contentOrNull.orEmpty().trim()
+                val rawName = obj["name"]?.jsonPrimitive?.contentOrNull.orEmpty().trim()
+                val packages = (obj["appPackages"] as? JsonArray)
+                    ?.mapNotNull { item -> item.jsonPrimitive.contentOrNull?.trim()?.takeIf(String::isNotEmpty) }
+                    ?.distinct()
+                    ?.take(MAX_SHORTCUT_APPS_PER_CATEGORY)
+                    .orEmpty()
+                AppShortcutCategoryConfig(
+                    id = rawId.ifEmpty { "cat_${idx + 1}" },
+                    name = rawName.ifEmpty { "Category ${idx + 1}" },
+                    appPackages = packages,
+                )
+            }
+        }.getOrNull()
     }
 
-    private fun encodeCustomView(config: CustomViewConfig): String {
-        val dto = CustomViewStorageDto(
-            enabled = config.enabled,
-            pillIcon = config.pillIcon.name,
-            pillText = config.pillText,
-            expandedTitle = config.expandedTitle,
-            expandedBody = config.expandedBody,
-            imagePath = config.imagePath,
-            actions = config.actions.take(CustomViewConfig.MAX_ACTION_BUTTONS).map { btn ->
-                CustomViewActionStorageDto(
-                    id = btn.id,
-                    label = btn.label,
-                    actionType = btn.actionType.name,
-                    targetValue = btn.targetValue,
-                )
-            },
-        )
-        return settingsJson.encodeToString(CustomViewStorageDto.serializer(), dto)
-    }
+    private fun encodeCustomView(config: CustomViewConfig): String =
+        buildJsonObject {
+            put("enabled", config.enabled)
+            put("pillIcon", config.pillIcon.name)
+            put("pillText", config.pillText)
+            put("expandedTitle", config.expandedTitle)
+            put("expandedBody", config.expandedBody)
+            if (!config.imagePath.isNullOrBlank()) {
+                put("imagePath", config.imagePath)
+            }
+            put(
+                "actions",
+                buildJsonArray {
+                    config.actions.take(CustomViewConfig.MAX_ACTION_BUTTONS).forEach { btn ->
+                        add(
+                            buildJsonObject {
+                                put("id", btn.id)
+                                put("label", btn.label)
+                                put("actionType", btn.actionType.name)
+                                put("targetValue", btn.targetValue)
+                            },
+                        )
+                    }
+                },
+            )
+        }.toString()
 
     private fun decodeCustomView(raw: String): CustomViewConfig {
         if (raw.isBlank()) return CustomViewConfig()
         return runCatching {
-            val dto = settingsJson.decodeFromString(CustomViewStorageDto.serializer(), raw)
-            CustomViewConfig(
-                enabled = dto.enabled,
-                pillIcon = runCatching { CustomViewIconKind.valueOf(dto.pillIcon) }
-                    .getOrDefault(CustomViewIconKind.STAR),
-                pillText = dto.pillText,
-                expandedTitle = dto.expandedTitle,
-                expandedBody = dto.expandedBody,
-                imagePath = dto.imagePath?.takeIf(String::isNotBlank),
-                actions = dto.actions.take(CustomViewConfig.MAX_ACTION_BUTTONS).mapIndexed { idx, action ->
+            val obj = settingsJson.parseToJsonElement(raw).jsonObject
+            val iconRaw = obj["pillIcon"]?.jsonPrimitive?.contentOrNull
+            val actions = (obj["actions"] as? JsonArray)
+                ?.take(CustomViewConfig.MAX_ACTION_BUTTONS)
+                ?.mapIndexedNotNull { idx, elem ->
+                    val btnObj = elem as? JsonObject ?: return@mapIndexedNotNull null
+                    val id = btnObj["id"]?.jsonPrimitive?.contentOrNull.orEmpty().trim().ifEmpty { "act_${idx + 1}" }
+                    val label = btnObj["label"]?.jsonPrimitive?.contentOrNull.orEmpty()
+                    val actionTypeRaw = btnObj["actionType"]?.jsonPrimitive?.contentOrNull
+                    val targetValue = btnObj["targetValue"]?.jsonPrimitive?.contentOrNull.orEmpty()
                     CustomViewActionButton(
-                        id = action.id.ifBlank { "act_${idx + 1}" },
-                        label = action.label,
-                        actionType = runCatching { CustomViewActionType.valueOf(action.actionType) }
-                            .getOrDefault(CustomViewActionType.OPEN_LINK),
-                        targetValue = action.targetValue,
+                        id = id,
+                        label = label,
+                        actionType = actionTypeRaw?.let { runCatching { CustomViewActionType.valueOf(it) }.getOrNull() }
+                            ?: CustomViewActionType.OPEN_LINK,
+                        targetValue = targetValue,
                     )
-                },
+                }.orEmpty()
+            CustomViewConfig(
+                enabled = obj["enabled"]?.jsonPrimitive?.booleanOrNull ?: false,
+                pillIcon = iconRaw?.let { runCatching { CustomViewIconKind.valueOf(it) }.getOrNull() }
+                    ?: CustomViewIconKind.STAR,
+                pillText = obj["pillText"]?.jsonPrimitive?.contentOrNull.orEmpty(),
+                expandedTitle = obj["expandedTitle"]?.jsonPrimitive?.contentOrNull.orEmpty(),
+                expandedBody = obj["expandedBody"]?.jsonPrimitive?.contentOrNull.orEmpty(),
+                imagePath = obj["imagePath"]?.jsonPrimitive?.contentOrNull?.takeIf(String::isNotBlank),
+                actions = actions,
             )
         }.getOrDefault(CustomViewConfig())
     }
@@ -458,6 +504,7 @@ class CapsuleSettingsRepositoryImpl @Inject constructor(
         val KEY_SHOW_VPN_SATELLITE = booleanPreferencesKey("v12_show_vpn_satellite")
         val KEY_SHOW_RINGER_MUTED_SATELLITE = booleanPreferencesKey("v12_show_ringer_muted_satellite")
         val KEY_SHOW_DATA_SAVER_SATELLITE = booleanPreferencesKey("v12_show_data_saver_satellite")
+        val KEY_SHOW_UPDATE_SATELLITE = booleanPreferencesKey("v23_show_update_satellite")
         val KEY_ENABLE_BLUETOOTH_ALERTS = booleanPreferencesKey("v5_enable_bluetooth_alerts")
         val KEY_ENABLE_CALL_AUTO_EXPAND = booleanPreferencesKey("v5_enable_call_auto_expand")
         val KEY_GLOBAL_DOUBLE_TAP_ACTION = stringPreferencesKey("v5_global_double_tap_action")
@@ -467,6 +514,7 @@ class CapsuleSettingsRepositoryImpl @Inject constructor(
         val KEY_CARD_GESTURES = stringPreferencesKey("v5_card_gestures")
         val KEY_APP_THEME_MODE = stringPreferencesKey("v6_app_theme_mode")
         val KEY_USE_DYNAMIC_COLOR = booleanPreferencesKey("v6_use_dynamic_color")
+        val KEY_USE_THEMED_APP_ICONS = booleanPreferencesKey("v23_use_themed_app_icons")
         val KEY_ENABLE_WAVY_MEDIA_SEEKBAR = booleanPreferencesKey("v19_enable_wavy_media_seekbar")
         val KEY_BT_AUDIO_SYNC_OFFSET_MS = intPreferencesKey("v19_bt_audio_sync_offset_ms")
         val KEY_THROTTLE_SHADERS_BATTERY_SAVER = booleanPreferencesKey("v19_throttle_shaders_battery_saver")
@@ -490,29 +538,3 @@ class CapsuleSettingsRepositoryImpl @Inject constructor(
         val KEY_CUSTOM_VIEW_JSON = stringPreferencesKey("v22_custom_view_json")
     }
 }
-
-@Serializable
-private data class ShortcutCategoryStorageDto(
-    val id: String = "",
-    val name: String = "",
-    val appPackages: List<String> = emptyList(),
-)
-
-@Serializable
-private data class CustomViewActionStorageDto(
-    val id: String = "",
-    val label: String = "",
-    val actionType: String = CustomViewActionType.OPEN_LINK.name,
-    val targetValue: String = "",
-)
-
-@Serializable
-private data class CustomViewStorageDto(
-    val enabled: Boolean = false,
-    val pillIcon: String = CustomViewIconKind.STAR.name,
-    val pillText: String = "",
-    val expandedTitle: String = "",
-    val expandedBody: String = "",
-    val imagePath: String? = null,
-    val actions: List<CustomViewActionStorageDto> = emptyList(),
-)

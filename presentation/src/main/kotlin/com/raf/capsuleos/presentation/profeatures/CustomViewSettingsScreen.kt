@@ -65,15 +65,20 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -110,11 +115,13 @@ import com.raf.capsuleos.presentation.common.loadInstalledLauncherApps
 import com.raf.capsuleos.presentation.common.rememberIsScrolled
 import com.raf.capsuleos.presentation.setup.SetupViewModel
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.ByteArrayOutputStream
 import java.io.File
 import kotlin.math.max
+import kotlin.time.Duration.Companion.milliseconds
 
 private const val MAX_PILL_TEXT_LEN = 18
 private const val MAX_EXPANDED_TITLE_LEN = 48
@@ -158,6 +165,33 @@ fun CustomViewSettingsScreen(
     var isProcessingImage by remember { mutableStateOf(false) }
     var previewImageBytes by remember { mutableStateOf<ByteArray?>(null) }
     var pickingAppForActionId by remember { mutableStateOf<String?>(null) }
+    var draftPillText by remember { mutableStateOf<String?>(null) }
+    var draftExpandedTitle by remember { mutableStateOf<String?>(null) }
+    var draftExpandedBody by remember { mutableStateOf<String?>(null) }
+    val draftActionLabels = remember { mutableStateMapOf<String, String>() }
+    val draftActionTargets = remember { mutableStateMapOf<String, String>() }
+    val targetSyncTokens = remember { mutableStateMapOf<String, Int>() }
+
+    val previewConfig = remember(
+        config,
+        draftPillText,
+        draftExpandedTitle,
+        draftExpandedBody,
+        draftActionLabels.toMap(),
+        draftActionTargets.toMap(),
+    ) {
+        config.copy(
+            pillText = draftPillText ?: config.pillText,
+            expandedTitle = draftExpandedTitle ?: config.expandedTitle,
+            expandedBody = draftExpandedBody ?: config.expandedBody,
+            actions = config.actions.map { btn ->
+                btn.copy(
+                    label = draftActionLabels[btn.id] ?: btn.label,
+                    targetValue = draftActionTargets[btn.id] ?: btn.targetValue,
+                )
+            },
+        )
+    }
 
     LaunchedEffect(config.imagePath) {
         val path = config.imagePath
@@ -199,6 +233,8 @@ fun CustomViewSettingsScreen(
         CustomViewAppPickerDialog(
             onDismiss = { pickingAppForActionId = null },
             onSelectPackage = { pkg ->
+                draftActionTargets[actionId] = pkg
+                targetSyncTokens[actionId] = (targetSyncTokens[actionId] ?: 0) + 1
                 updateConfig { cur ->
                     cur.copy(
                         actions = cur.actions.map { btn ->
@@ -293,7 +329,7 @@ fun CustomViewSettingsScreen(
                             modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp),
                         ) {
                             Icon(
-                                imageVector = customViewIconVector(config.pillIcon),
+                                imageVector = customViewIconVector(previewConfig.pillIcon),
                                 contentDescription = null,
                                 tint = MaterialTheme.colorScheme.primary,
                                 modifier = Modifier.size(16.dp),
@@ -305,7 +341,7 @@ fun CustomViewSettingsScreen(
                                     .background(Color(0xFF1A1D24)),
                             )
                             Text(
-                                text = config.pillText.ifBlank { stringResource(R.string.title_custom_view) },
+                                text = previewConfig.pillText.ifBlank { stringResource(R.string.title_custom_view) },
                                 color = MaterialTheme.colorScheme.primary,
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.Bold,
@@ -323,7 +359,7 @@ fun CustomViewSettingsScreen(
                             .heightIn(min = 140.dp, max = 280.dp),
                     ) {
                         CustomViewExpandedContent(
-                            customView = config,
+                            customView = previewConfig,
                             imageBytes = previewImageBytes,
                             interactionsEnabled = false,
                         )
@@ -398,12 +434,16 @@ fun CustomViewSettingsScreen(
                             }
                         }
                     }
-                    OutlinedTextField(
+                    CustomViewClearableTextField(
                         value = config.pillText,
-                        onValueChange = { value -> updateConfig { it.copy(pillText = value.take(MAX_PILL_TEXT_LEN)) } },
+                        label = stringResource(R.string.label_custom_view_pill_text),
+                        maxLength = MAX_PILL_TEXT_LEN,
                         singleLine = true,
-                        shape = RoundedCornerShape(14.dp),
-                        label = { Text(stringResource(R.string.label_custom_view_pill_text)) },
+                        onLocalChange = { draftPillText = it },
+                        onCommit = { committed ->
+                            draftPillText = null
+                            updateConfig { it.copy(pillText = committed) }
+                        },
                         modifier = Modifier.fillMaxWidth(),
                     )
                 }
@@ -459,21 +499,30 @@ fun CustomViewSettingsScreen(
                             }
                         }
                     }
-                    OutlinedTextField(
+                    CustomViewClearableTextField(
                         value = config.expandedTitle,
-                        onValueChange = { value -> updateConfig { it.copy(expandedTitle = value.take(MAX_EXPANDED_TITLE_LEN)) } },
+                        label = stringResource(R.string.label_custom_view_title),
+                        maxLength = MAX_EXPANDED_TITLE_LEN,
                         singleLine = true,
-                        shape = RoundedCornerShape(14.dp),
-                        label = { Text(stringResource(R.string.label_custom_view_title)) },
+                        onLocalChange = { draftExpandedTitle = it },
+                        onCommit = { committed ->
+                            draftExpandedTitle = null
+                            updateConfig { it.copy(expandedTitle = committed) }
+                        },
                         modifier = Modifier.fillMaxWidth(),
                     )
-                    OutlinedTextField(
+                    CustomViewClearableTextField(
                         value = config.expandedBody,
-                        onValueChange = { value -> updateConfig { it.copy(expandedBody = value.take(MAX_EXPANDED_BODY_LEN)) } },
+                        label = stringResource(R.string.label_custom_view_body),
+                        maxLength = MAX_EXPANDED_BODY_LEN,
+                        singleLine = false,
                         minLines = 3,
                         maxLines = 5,
-                        shape = RoundedCornerShape(14.dp),
-                        label = { Text(stringResource(R.string.label_custom_view_body)) },
+                        onLocalChange = { draftExpandedBody = it },
+                        onCommit = { committed ->
+                            draftExpandedBody = null
+                            updateConfig { it.copy(expandedBody = committed) }
+                        },
                         modifier = Modifier.fillMaxWidth(),
                     )
                 }
@@ -499,109 +548,116 @@ fun CustomViewSettingsScreen(
                         fontWeight = FontWeight.Bold,
                     )
                     config.actions.forEachIndexed { idx, action ->
-                        if (idx > 0) {
-                            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
-                        }
-                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            ) {
-                                OutlinedTextField(
-                                    value = action.label,
-                                    onValueChange = { value ->
-                                        updateConfig { cur ->
-                                            cur.copy(
-                                                actions = cur.actions.map { btn ->
-                                                    if (btn.id == action.id) btn.copy(label = value.take(MAX_ACTION_LABEL_LEN)) else btn
-                                                },
-                                            )
-                                        }
-                                    },
-                                    singleLine = true,
-                                    shape = RoundedCornerShape(14.dp),
-                                    label = { Text(stringResource(R.string.label_custom_view_action_name)) },
-                                    modifier = Modifier.weight(1f),
-                                )
-                                CapsuleTactileIconButton(
-                                    onClick = {
-                                        updateConfig { cur ->
-                                            cur.copy(actions = cur.actions.filterNot { it.id == action.id })
-                                        }
-                                    },
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Rounded.DeleteOutline,
-                                        contentDescription = stringResource(R.string.action_remove),
-                                        tint = MaterialTheme.colorScheme.error,
-                                    )
-                                }
+                        key(action.id) {
+                            if (idx > 0) {
+                                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
                             }
-                            FlowRow(
-                                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                verticalArrangement = Arrangement.spacedBy(4.dp),
-                            ) {
-                                val types = listOf(
-                                    CustomViewActionType.OPEN_LINK to R.string.label_action_open_link,
-                                    CustomViewActionType.OPEN_APP to R.string.label_action_open_app,
-                                    CustomViewActionType.COPY_TEXT to R.string.label_action_copy_text,
-                                    CustomViewActionType.SHARE_TEXT to R.string.label_action_share_text,
-                                )
-                                types.forEach { (type, res) ->
-                                    FilterChip(
-                                        selected = action.actionType == type,
-                                        onClick = {
-                                            haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                ) {
+                                    CustomViewClearableTextField(
+                                        value = action.label,
+                                        label = stringResource(R.string.label_custom_view_action_name),
+                                        maxLength = MAX_ACTION_LABEL_LEN,
+                                        singleLine = true,
+                                        onLocalChange = { draftActionLabels[action.id] = it },
+                                        onCommit = { committed ->
+                                            draftActionLabels.remove(action.id)
                                             updateConfig { cur ->
                                                 cur.copy(
                                                     actions = cur.actions.map { btn ->
-                                                        if (btn.id == action.id) btn.copy(actionType = type) else btn
+                                                        if (btn.id == action.id) btn.copy(label = committed) else btn
                                                     },
                                                 )
                                             }
                                         },
-                                        label = { Text(stringResource(res)) },
+                                        modifier = Modifier.weight(1f),
                                     )
-                                }
-                            }
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            ) {
-                                OutlinedTextField(
-                                    value = action.targetValue,
-                                    onValueChange = { value ->
-                                        updateConfig { cur ->
-                                            cur.copy(
-                                                actions = cur.actions.map { btn ->
-                                                    if (btn.id == action.id) btn.copy(targetValue = value) else btn
-                                                },
-                                            )
-                                        }
-                                    },
-                                    singleLine = true,
-                                    shape = RoundedCornerShape(14.dp),
-                                    label = {
-                                        Text(
-                                            stringResource(
-                                                when (action.actionType) {
-                                                    CustomViewActionType.OPEN_LINK -> R.string.hint_custom_view_url
-                                                    CustomViewActionType.OPEN_APP -> R.string.hint_custom_view_package
-                                                    CustomViewActionType.COPY_TEXT,
-                                                    CustomViewActionType.SHARE_TEXT,
-                                                    -> R.string.hint_custom_view_text_payload
-                                                },
-                                            ),
-                                        )
-                                    },
-                                    modifier = Modifier.weight(1f),
-                                )
-                                if (action.actionType == CustomViewActionType.OPEN_APP) {
-                                    CapsuleTactileTonalButton(
-                                        onClick = { pickingAppForActionId = action.id },
-                                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
+                                    CapsuleTactileIconButton(
+                                        onClick = {
+                                            draftActionLabels.remove(action.id)
+                                            draftActionTargets.remove(action.id)
+                                            targetSyncTokens.remove(action.id)
+                                            updateConfig { cur ->
+                                                cur.copy(actions = cur.actions.filterNot { it.id == action.id })
+                                            }
+                                        },
                                     ) {
-                                        Text(stringResource(R.string.title_pick_app))
+                                        Icon(
+                                            imageVector = Icons.Rounded.DeleteOutline,
+                                            contentDescription = stringResource(R.string.action_remove),
+                                            tint = MaterialTheme.colorScheme.error,
+                                        )
+                                    }
+                                }
+                                FlowRow(
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                                ) {
+                                    val types = listOf(
+                                        CustomViewActionType.OPEN_LINK to R.string.label_action_open_link,
+                                        CustomViewActionType.OPEN_APP to R.string.label_action_open_app,
+                                        CustomViewActionType.COPY_TEXT to R.string.label_action_copy_text,
+                                        CustomViewActionType.SHARE_TEXT to R.string.label_action_share_text,
+                                    )
+                                    types.forEach { (type, res) ->
+                                        FilterChip(
+                                            selected = action.actionType == type,
+                                            onClick = {
+                                                haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                                                updateConfig { cur ->
+                                                    cur.copy(
+                                                        actions = cur.actions.map { btn ->
+                                                            if (btn.id == action.id) btn.copy(actionType = type) else btn
+                                                        },
+                                                    )
+                                                }
+                                            },
+                                            label = { Text(stringResource(res)) },
+                                        )
+                                    }
+                                }
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                ) {
+                                    CustomViewClearableTextField(
+                                        value = action.targetValue,
+                                        label = stringResource(
+                                            when (action.actionType) {
+                                                CustomViewActionType.OPEN_LINK -> R.string.hint_custom_view_url
+                                                CustomViewActionType.OPEN_APP -> R.string.hint_custom_view_package
+                                                CustomViewActionType.COPY_TEXT,
+                                                CustomViewActionType.SHARE_TEXT,
+                                                -> R.string.hint_custom_view_text_payload
+                                            },
+                                        ),
+                                        maxLength = 512,
+                                        singleLine = true,
+                                        externalSyncToken = targetSyncTokens[action.id] ?: 0,
+                                        externalText = draftActionTargets[action.id],
+                                        onLocalChange = { draftActionTargets[action.id] = it },
+                                        onCommit = { committed ->
+                                            draftActionTargets.remove(action.id)
+                                            updateConfig { cur ->
+                                                cur.copy(
+                                                    actions = cur.actions.map { btn ->
+                                                        if (btn.id == action.id) btn.copy(targetValue = committed) else btn
+                                                    },
+                                                )
+                                            }
+                                        },
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                    if (action.actionType == CustomViewActionType.OPEN_APP) {
+                                        CapsuleTactileTonalButton(
+                                            onClick = { pickingAppForActionId = action.id },
+                                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
+                                        ) {
+                                            Text(stringResource(R.string.title_pick_app))
+                                        }
                                     }
                                 }
                             }
@@ -705,7 +761,7 @@ fun CustomViewSettingsScreen(
                             modifier = Modifier
                                 .fillMaxSize()
                                 .verticalScroll(leftScroll)
-                                .padding(bottom = bottomPad),
+                                .padding(top = 8.dp, bottom = bottomPad),
                         ) {
                             previewAndEnableColumn()
                         }
@@ -721,7 +777,7 @@ fun CustomViewSettingsScreen(
                             modifier = Modifier
                                 .fillMaxSize()
                                 .verticalScroll(rightScroll)
-                                .padding(bottom = bottomPad),
+                                .padding(top = 8.dp, bottom = bottomPad),
                         ) {
                             editorColumn()
                         }
@@ -741,7 +797,7 @@ fun CustomViewSettingsScreen(
                         modifier = Modifier
                             .fillMaxSize()
                             .verticalScroll(scrollState)
-                            .padding(bottom = bottomPad),
+                            .padding(top = 4.dp, bottom = bottomPad),
                     ) {
                         previewAndEnableColumn()
                         editorColumn()
@@ -750,6 +806,102 @@ fun CustomViewSettingsScreen(
             }
         }
     }
+}
+
+/**
+ * Local-buffer, focus-guarded [OutlinedTextField] with a trailing clear (`X`) icon button
+ * and debounced DataStore persistence so async emissions never reorder characters mid-typing.
+ */
+@Composable
+private fun CustomViewClearableTextField(
+    modifier: Modifier = Modifier,
+    value: String,
+    label: String,
+    maxLength: Int,
+    singleLine: Boolean,
+    minLines: Int = 1,
+    maxLines: Int = if (singleLine) 1 else 5,
+    externalSyncToken: Int = 0,
+    externalText: String? = null,
+    onLocalChange: (String) -> Unit,
+    onCommit: (String) -> Unit,
+) {
+    val haptics = LocalHapticFeedback.current
+    val latestOnCommit by rememberUpdatedState(onCommit)
+    var localText by remember { mutableStateOf(value) }
+    var isFocused by remember { mutableStateOf(false) }
+    var wasFocused by remember { mutableStateOf(false) }
+    var pendingSaveText by remember { mutableStateOf<String?>(null) }
+    val latestPendingSave by rememberUpdatedState(pendingSaveText)
+
+    LaunchedEffect(value, isFocused) {
+        if (!isFocused && pendingSaveText == null && localText != value) {
+            localText = value
+        }
+    }
+
+    LaunchedEffect(externalSyncToken) {
+        if (externalSyncToken > 0) {
+            pendingSaveText = null
+            localText = (externalText ?: value).take(maxLength)
+        }
+    }
+
+    LaunchedEffect(pendingSaveText) {
+        val pending = pendingSaveText ?: return@LaunchedEffect
+        delay(180.milliseconds)
+        pendingSaveText = null
+        latestOnCommit(pending)
+    }
+
+    DisposableEffect(Unit) {
+        onDispose {
+            latestPendingSave?.let { latestOnCommit(it) }
+        }
+    }
+
+    OutlinedTextField(
+        value = localText,
+        onValueChange = { raw ->
+            val clamped = raw.take(maxLength)
+            localText = clamped
+            onLocalChange(clamped)
+            pendingSaveText = clamped
+        },
+        singleLine = singleLine,
+        minLines = minLines,
+        maxLines = maxLines,
+        shape = RoundedCornerShape(14.dp),
+        label = { Text(label) },
+        trailingIcon = {
+            if (localText.isNotEmpty()) {
+                CapsuleTactileIconButton(
+                    onClick = {
+                        haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                        localText = ""
+                        pendingSaveText = null
+                        onLocalChange("")
+                        latestOnCommit("")
+                    },
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Close,
+                        contentDescription = stringResource(R.string.desc_clear_text),
+                    )
+                }
+            }
+        },
+        modifier = modifier.onFocusChanged { focusState ->
+            isFocused = focusState.isFocused
+            if (wasFocused && !focusState.isFocused) {
+                pendingSaveText?.let { pending ->
+                    pendingSaveText = null
+                    latestOnCommit(pending)
+                }
+            }
+            wasFocused = focusState.isFocused
+        },
+    )
 }
 
 @Composable

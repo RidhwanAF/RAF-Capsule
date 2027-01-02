@@ -8,6 +8,7 @@ import android.net.Uri
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.provider.Settings
 import android.view.Display
 import com.raf.capsuleos.domain.model.BrightnessInfo
@@ -37,11 +38,35 @@ class BrightnessRepositoryImpl @Inject constructor(
 
     private val displayManager = context.getSystemService(DisplayManager::class.java)
 
+    @Volatile
+    private var lastWrittenPercent: Int? = null
+
+    @Volatile
+    private var lastWriteUptimeMs: Long = 0L
+
+    private fun shouldSuppressStaleEcho(snapshot: BrightnessInfo): Boolean {
+        val target = lastWrittenPercent ?: return false
+        val elapsedMs = SystemClock.uptimeMillis() - lastWriteUptimeMs
+        if (elapsedMs in 0L..WRITE_ECHO_GUARD_MS && snapshot.levelPercent != target) {
+            return true
+        }
+        if (snapshot.levelPercent == target || elapsedMs > WRITE_ECHO_GUARD_MS) {
+            lastWrittenPercent = null
+        }
+        return false
+    }
+
     override fun observeBrightnessChanges(): Flow<BrightnessInfo> = callbackFlow {
         val resolver = context.contentResolver
+        fun emitSnapshotIfFresh() {
+            val snapshot = currentSnapshot()
+            if (!shouldSuppressStaleEcho(snapshot)) {
+                trySend(snapshot)
+            }
+        }
         val observer = object : ContentObserver(Handler(Looper.getMainLooper())) {
             override fun onChange(selfChange: Boolean) {
-                trySend(currentSnapshot())
+                emitSnapshotIfFresh()
             }
         }
         val displayListener = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.CINNAMON_BUN) {
@@ -50,7 +75,7 @@ class BrightnessRepositoryImpl @Inject constructor(
                 override fun onDisplayRemoved(displayId: Int) = Unit
                 override fun onDisplayChanged(displayId: Int) {
                     if (displayId == Display.DEFAULT_DISPLAY) {
-                        trySend(currentSnapshot())
+                        emitSnapshotIfFresh()
                     }
                 }
             }
@@ -105,6 +130,8 @@ class BrightnessRepositoryImpl @Inject constructor(
             return currentSnapshot()
         }
         val clamped = percent.coerceIn(0, 100)
+        lastWrittenPercent = clamped
+        lastWriteUptimeMs = SystemClock.uptimeMillis()
         val setViaDisplayManager = Build.VERSION.SDK_INT >= Build.VERSION_CODES.CINNAMON_BUN && runCatching {
             displayManager?.setBrightness(
                 Display.DEFAULT_DISPLAY,
@@ -122,13 +149,17 @@ class BrightnessRepositoryImpl @Inject constructor(
                     rawValue,
                 )
             }
-            return BrightnessInfo(
-                levelPercent = clamped,
-                isAuto = currentSnapshot().isAuto,
-                canWrite = true,
-            )
         }
-        return currentSnapshot()
+        val isAuto = Settings.System.getInt(
+            context.contentResolver,
+            Settings.System.SCREEN_BRIGHTNESS_MODE,
+            Settings.System.SCREEN_BRIGHTNESS_MODE_AUTOMATIC,
+        ) == Settings.System.SCREEN_BRIGHTNESS_MODE_AUTOMATIC
+        return BrightnessInfo(
+            levelPercent = clamped,
+            isAuto = isAuto,
+            canWrite = true,
+        )
     }
 
     override fun toggleAutoBrightness(): BrightnessInfo {
@@ -203,6 +234,7 @@ class BrightnessRepositoryImpl @Inject constructor(
     private companion object {
         const val MAX_RAW_BRIGHTNESS = 255
         const val DEFAULT_RAW_BRIGHTNESS = 128
+        const val WRITE_ECHO_GUARD_MS = 400L
 
         // AOSP SettingsLib BrightnessUtils HLG/gamma perception curve constants
         const val GAMMA_BREAKPOINT = 1f / 12f

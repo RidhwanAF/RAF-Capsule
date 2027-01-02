@@ -552,4 +552,12 @@
     <string name="title_restricted_settings_guide">प्रतिबंधित सेटिंग्स अनुमति</string>
     <string name="title_shortcut_delete_category">श्रेणी हटाएँ</string>
     <string name="title_shortcut_rename_category">श्रेणी का नाम बदलें</string>
+    <string name="action_download_update">अपडेट डाउनलोड करें</string>
+    <string name="action_update_later">बाद में</string>
+    <string name="desc_clear_text">टेक्स्ट साफ़ करें</string>
+    <string name="label_satellite_update">ऐप अपडेट</string>
+    <string name="label_update_available_short">अपडेट</string>
+    <string name="label_use_themed_app_icons">थीम वाले ऐप आइकन</string>
+    <string name="msg_themed_app_icons_desc">कैप्सूल और शॉर्टकट ऐप आइकन को Material You रंगों से रंगें</string>
+    <string name="title_update_available_bubble">अपडेट v%1$s उपलब्ध है</string>
 </resources>

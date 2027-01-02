@@ -249,5 +249,21 @@ class CapsulePreferencesJsonCodecTest {
         assertTrue(legacy.enableNotificationHistory)
         assertTrue(legacy.shortcutCategories.isEmpty())
         assertFalse(legacy.customView.enabled)
+        assertTrue(legacy.showUpdateInSatellite)
+        assertFalse(legacy.useThemedAppIcons)
+    }
+
+    @Test
+    fun encodeAndDecode_roundTripsV110Fields() {
+        val original = CapsulePreferences(
+            showUpdateInSatellite = false,
+            useThemedAppIcons = true,
+        )
+
+        val encoded = CapsulePreferencesJsonCodec.encode(original, exportedAtEpochMs = 1_700_000_000_000L)
+        val decoded = CapsulePreferencesJsonCodec.decode(encoded).getOrThrow()
+
+        assertFalse(decoded.showUpdateInSatellite)
+        assertTrue(decoded.useThemedAppIcons)
     }
 }

@@ -370,6 +370,7 @@ internal fun computeCapsuleLayoutDpSpec(
                             .coerceIn(168f, 356f)
                     }
                     is CapsuleContent.NotificationAlert -> computeNotificationExpandedHeightDp(content)
+                    is CapsuleContent.AppUpdateAvailable -> if (content.info.releaseNotes.isNotBlank()) 216f else 188f
                     else -> 154f
                 }
                 val h = baseH + extraContentPadDp * 1.4f

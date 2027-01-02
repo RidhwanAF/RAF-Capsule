@@ -552,4 +552,12 @@
     <string name="title_restricted_settings_guide">Eingeschränkte Einstellungen</string>
     <string name="title_shortcut_delete_category">Kategorie löschen</string>
     <string name="title_shortcut_rename_category">Kategorie umbenennen</string>
+    <string name="action_download_update">Update laden</string>
+    <string name="action_update_later">Später</string>
+    <string name="desc_clear_text">Text löschen</string>
+    <string name="label_satellite_update">App-Update</string>
+    <string name="label_update_available_short">Update</string>
+    <string name="label_use_themed_app_icons">App-Symbole einfärben</string>
+    <string name="msg_themed_app_icons_desc">Kapsel- und Shortcut-Symbole mit Material-You-Farben einfärben</string>
+    <string name="title_update_available_bubble">Update v%1$s verfügbar</string>
 </resources>

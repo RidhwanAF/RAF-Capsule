@@ -549,4 +549,12 @@
     <string name="title_restricted_settings_guide">제한된 설정 허용</string>
     <string name="title_shortcut_delete_category">카테고리 삭제</string>
     <string name="title_shortcut_rename_category">카테고리 이름 변경</string>
+    <string name="action_download_update">업데이트 다운로드</string>
+    <string name="action_update_later">나중에</string>
+    <string name="desc_clear_text">텍스트 지우기</string>
+    <string name="label_satellite_update">앱 업데이트</string>
+    <string name="label_update_available_short">업데이트</string>
+    <string name="label_use_themed_app_icons">테마 앱 아이콘</string>
+    <string name="msg_themed_app_icons_desc">캡슐과 바로가기 앱 아이콘에 Material You 색상을 적용합니다</string>
+    <string name="title_update_available_bubble">업데이트 v%1$s 사용 가능</string>
 </resources>

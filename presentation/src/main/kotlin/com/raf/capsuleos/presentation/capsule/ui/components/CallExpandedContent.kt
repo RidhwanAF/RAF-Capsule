@@ -1,12 +1,10 @@
 package com.raf.capsuleos.presentation.capsule.ui.components
 
-import android.graphics.BitmapFactory
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -28,12 +26,10 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -43,6 +39,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.raf.capsuleos.domain.model.CapsuleContent
 import com.raf.capsuleos.presentation.R
+import com.raf.capsuleos.presentation.common.CapsuleAppIconImage
 import com.raf.capsuleos.presentation.common.CapsuleExpressiveSurface
 
 /**
@@ -71,11 +68,6 @@ fun CallExpandedContent(
         ),
         label = "callHalo",
     )
-    val appIconBitmap = remember(call.appIconBytes) {
-        call.appIconBytes?.let { bytes ->
-            BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.asImageBitmap()
-        }
-    }
     val answerGreen = Color(0xFF2E9E5B)
     val declineRed = Color(0xFFD93B3B)
     val callSubText = call.callStatus.ifBlank {
@@ -109,21 +101,16 @@ fun CallExpandedContent(
                     .clip(CircleShape)
                     .background(Color.White.copy(alpha = 0.14f)),
             ) {
-                if (appIconBitmap != null) {
-                    Image(
-                        bitmap = appIconBitmap,
-                        contentDescription = call.appName,
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier.fillMaxSize(),
-                    )
-                } else {
-                    Icon(
-                        imageVector = Icons.Rounded.Call,
-                        contentDescription = stringResource(R.string.desc_call_icon),
-                        tint = answerGreen,
-                        modifier = Modifier.size(32.dp),
-                    )
-                }
+                CapsuleAppIconImage(
+                    packageName = call.packageName,
+                    iconBytes = call.appIconBytes,
+                    contentDescription = call.appName,
+                    size = 60.dp,
+                    clipShape = CircleShape,
+                    fallbackVector = Icons.Rounded.Call,
+                    fallbackTint = answerGreen,
+                    contentScale = ContentScale.Crop,
+                )
             }
             Spacer(modifier = Modifier.height(16.dp))
             Text(
@@ -161,21 +148,16 @@ fun CallExpandedContent(
                         .clip(CircleShape)
                         .background(Color.White.copy(alpha = 0.14f)),
                 ) {
-                    if (appIconBitmap != null) {
-                        Image(
-                            bitmap = appIconBitmap,
-                            contentDescription = call.appName,
-                            contentScale = ContentScale.Crop,
-                            modifier = Modifier.fillMaxSize(),
-                        )
-                    } else {
-                        Icon(
-                            imageVector = Icons.Rounded.Call,
-                            contentDescription = stringResource(R.string.desc_call_icon),
-                            tint = answerGreen,
-                            modifier = Modifier.size(22.dp),
-                        )
-                    }
+                    CapsuleAppIconImage(
+                        packageName = call.packageName,
+                        iconBytes = call.appIconBytes,
+                        contentDescription = call.appName,
+                        size = 40.dp,
+                        clipShape = CircleShape,
+                        fallbackVector = Icons.Rounded.Call,
+                        fallbackTint = answerGreen,
+                        contentScale = ContentScale.Crop,
+                    )
                 }
 
                 Column(modifier = Modifier.weight(1f)) {
