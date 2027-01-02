@@ -555,4 +555,12 @@
     <string name="title_restricted_settings_guide">Permitir configurações restritas</string>
     <string name="title_shortcut_delete_category">Excluir categoria</string>
     <string name="title_shortcut_rename_category">Renomear categoria</string>
+    <string name="action_download_update">Baixar atualização</string>
+    <string name="action_update_later">Depois</string>
+    <string name="desc_clear_text">Limpar texto</string>
+    <string name="label_satellite_update">Atualização</string>
+    <string name="label_update_available_short">Atualizar</string>
+    <string name="label_use_themed_app_icons">Ícones temáticos</string>
+    <string name="msg_themed_app_icons_desc">Colorir os ícones da cápsula e atalhos com cores Material You</string>
+    <string name="title_update_available_bubble">Atualização v%1$s disponível</string>
 </resources>

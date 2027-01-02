@@ -16,7 +16,7 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/Version-v1.9.0-1976D2" alt="Version v1.9.0" />
+  <img src="https://img.shields.io/badge/Version-v1.10.0-1976D2" alt="Version v1.10.0" />
   <img src="https://img.shields.io/badge/Min%20SDK-33%20(Android%2013)-3DDC84?logo=android&logoColor=white" alt="Min SDK 33" />
   <img src="https://img.shields.io/badge/Target%20SDK-37%20(Android%2017)-0078D7?logo=android&logoColor=white" alt="Target SDK 37" />
   <img src="https://img.shields.io/badge/Languages-14개%20언어-9C27B0" alt="14 Languages" />
@@ -75,6 +75,7 @@
 - **미디어 플레이어, LRC 가사 & 볼륨 믹서**: 다중 미디어 세션, 실시간 가사, 오디오 출력 전환, 탭 음소거 및 퍼센트 표시가 적용된 M3 Expressive 볼륨 믹서.
 - **전용 권한 허브 + Shizuku + Xiaomi HyperOS 호환성**: PC 없이 **Shizuku**로 원탭 `WRITE_SECURE_SETTINGS` 부여, ADB 명령어 복사, Xiaomi/Redmi/POCO 전용 백그라운드 보호.
 
+- **v1.10.0 업데이트 — 업데이트 버블·테마 앱 아이콘·슬라이더 동기화·바로가기/사용자 지정 보기 개선**: 새 버전 알림을 분리형 상태 버블로 표시(**업데이트 다운로드** / **나중에** 카드 제공, 기본 켜짐). 앨범 아트를 제외한 캡슐 내 모든 앱 아이콘을 Material You 색상으로 입히는 **테마 앱 아이콘**(기본 꺼짐) 추가. 볼륨·밝기·손전등·미디어 시크바·Now Brief 슬라이더의 되돌아감/튐 현상 해결. 카테고리 사라짐/드래그 그림자/아이콘 배경 제거/상단 정렬/칩 1:1 드래그 추적, 사용자 지정 보기 입력란 지우기(`X`) 버튼 및 타이핑 순서 꼬임 수정, 달력 날짜의 앱 언어 적용, 가로 모드 Pro 화면 상단 여백 보강.
 - **v1.9.0 업데이트 — 단일 햅틱·다중 카테고리 바로가기·24시간 알림 기록·사용자 지정 보기·HyperOS/중국 OEM 호환**: 버튼/스위치 이중 진동 해결 및 재생 쿠키 회전 잘림 수정; 최대 **8개 카테고리×10개 앱** 드래그 앤 드롭 정렬 및 YouTube 스타일 리퀴드 칩 탭(`HorizontalPager`); 검색 가능한 기기 내 **24시간 알림 기록**; 아이콘·문구·배너·최대 3개 작업 버튼의 **사용자 지정 보기**; 중국 ROM 직접 `WindowManager.addView` 호스트 및 실시간 호환성 점검; 대기 중 WebSocket을 끊는 **시세 티커 가로 표시 주기**(`항상`/`10초`/`15초`/`30초`/`1분`); 로딩 표시, 프리뷰/시뮬레이션 높이 확대, Pro 기능 가로 2열 레이아웃, 상단 스크롤 그림자 통일, 홈 설정 카드 화살표 전용 이동 적용.
 
 **최신 스택 (v1.9.0)**: Gradle `9.9.4` • AGP `9.5.3` • Kotlin `2.4.21` • KSP `2.3.16` • Compose BOM `2026.12.00` • Material 3 `1.5.0` • Hilt `2.61` • Navigation 3 `1.2.2` • OkHttp `5.5.1` • `kotlinx-serialization-json:1.13.0`

@@ -513,6 +513,15 @@ sealed interface CapsuleContent {
     }
 
     /**
+     * Newly available in-app release surfaced via the detached satellite bubble and expandable card.
+     *
+     * @property info Verified release metadata for download and installation.
+     */
+    data class AppUpdateAvailable(
+        val info: AppUpdateInfo,
+    ) : CapsuleContent
+
+    /**
      * Icon-only detached satellite indicator positioned to the left of the camera cutout.
      *
      * @property source Prioritized source identity across hardware, live activity, and system modes.
@@ -538,6 +547,7 @@ enum class SystemStatusKind {
 
 /** Source category shown in the separated left satellite circle. */
 enum class SatelliteSource {
+    APP_UPDATE,
     TORCH,
     HOTSPOT,
     LIVE_ACTIVITY,

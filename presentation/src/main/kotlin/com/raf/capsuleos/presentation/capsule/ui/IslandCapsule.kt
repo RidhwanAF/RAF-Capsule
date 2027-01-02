@@ -56,6 +56,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.dp
+import com.raf.capsuleos.domain.model.AppUpdateInfo
 import com.raf.capsuleos.domain.model.AudioBeatState
 import com.raf.capsuleos.domain.model.AudioStreamType
 import com.raf.capsuleos.domain.model.CameraAnchorPosition
@@ -80,6 +81,7 @@ import com.raf.capsuleos.presentation.capsule.ui.components.capsuleBatteryAccent
 import com.raf.capsuleos.presentation.capsule.ui.components.computeLandscapeVerticalPillGeometry
 import com.raf.capsuleos.presentation.capsule.ui.components.computeSidePillGeometry
 import com.raf.capsuleos.presentation.common.LocalCapsuleSliderTouchCount
+import com.raf.capsuleos.presentation.common.LocalCapsuleThemedAppIcons
 import com.raf.capsuleos.presentation.common.OemCompatibilityHelper
 import com.raf.capsuleos.presentation.common.rememberCapsuleHaptics
 import com.raf.capsuleos.presentation.shader.NeuralBorderShader
@@ -201,6 +203,8 @@ fun IslandCapsule(
     onOpenAppShortcutsSettings: () -> Unit = {},
     onOpenVolumeMixer: () -> Unit = {},
     onExecuteCustomViewAction: (CustomViewActionButton) -> Unit = {},
+    onDownloadAppUpdate: (AppUpdateInfo) -> Unit = {},
+    onDismissAppUpdate: () -> Unit = {},
     onStartSleepTimer: (Int) -> Unit = {},
     onCancelSleepTimer: () -> Unit = {},
     onToggleStopwatch: () -> Unit = {},
@@ -214,7 +218,10 @@ fun IslandCapsule(
     val dynamicScheme = remember(context) { OemCompatibilityHelper.safeDynamicDarkColorScheme(context) }
     val activeSliderTouchCount = remember { mutableIntStateOf(0) }
 
-    CompositionLocalProvider(LocalCapsuleSliderTouchCount provides activeSliderTouchCount) {
+    CompositionLocalProvider(
+        LocalCapsuleSliderTouchCount provides activeSliderTouchCount,
+        LocalCapsuleThemedAppIcons provides uiState.preferences.useThemedAppIcons,
+    ) {
     MaterialTheme(colorScheme = dynamicScheme) {
         val primaryColor = MaterialTheme.colorScheme.primary
         val tertiaryColor = MaterialTheme.colorScheme.tertiary
@@ -1417,6 +1424,8 @@ fun IslandCapsule(
                                         onOpenAppShortcutsSettings = onOpenAppShortcutsSettings,
                                         onOpenVolumeMixer = onOpenVolumeMixer,
                                         onExecuteCustomViewAction = onExecuteCustomViewAction,
+                                        onDownloadAppUpdate = onDownloadAppUpdate,
+                                        onDismissAppUpdate = onDismissAppUpdate,
                                         sleepTimer = uiState.sleepTimer,
                                         stopwatch = uiState.stopwatch,
                                         onStartSleepTimer = onStartSleepTimer,
@@ -1587,6 +1596,8 @@ fun IslandCapsule(
                                     onOpenAppShortcutsSettings = onOpenAppShortcutsSettings,
                                     onOpenVolumeMixer = onOpenVolumeMixer,
                                         onExecuteCustomViewAction = onExecuteCustomViewAction,
+                                        onDownloadAppUpdate = onDownloadAppUpdate,
+                                        onDismissAppUpdate = onDismissAppUpdate,
                                     sleepTimer = uiState.sleepTimer,
                                     stopwatch = uiState.stopwatch,
                                     onStartSleepTimer = onStartSleepTimer,

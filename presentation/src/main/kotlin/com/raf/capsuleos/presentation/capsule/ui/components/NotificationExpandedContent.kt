@@ -76,6 +76,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import com.raf.capsuleos.domain.model.CapsuleContent
 import com.raf.capsuleos.presentation.R
+import com.raf.capsuleos.presentation.common.CapsuleAppIconImage
 import com.raf.capsuleos.presentation.common.CapsuleExpressiveSurface
 import com.raf.capsuleos.presentation.common.rememberCachedImageBitmap
 import kotlinx.coroutines.flow.drop
@@ -179,21 +180,16 @@ fun NotificationExpandedContent(
                         .clip(CircleShape)
                         .background(primary.copy(alpha = 0.2f)),
                 ) {
-                    if (iconBitmap != null) {
-                        Image(
-                            bitmap = iconBitmap,
-                            contentDescription = notification.appName,
-                            contentScale = ContentScale.Crop,
-                            modifier = Modifier.fillMaxSize(),
-                        )
-                    } else {
-                        Icon(
-                            imageVector = Icons.Rounded.Notifications,
-                            contentDescription = notification.appName,
-                            tint = primary,
-                            modifier = Modifier.size(22.dp),
-                        )
-                    }
+                    CapsuleAppIconImage(
+                        packageName = notification.packageName,
+                        iconBytes = notification.iconBytes,
+                        contentDescription = notification.appName,
+                        size = 40.dp,
+                        clipShape = CircleShape,
+                        fallbackVector = Icons.Rounded.Notifications,
+                        fallbackTint = primary,
+                        contentScale = ContentScale.Crop,
+                    )
                 }
 
                 Spacer(modifier = Modifier.width(12.dp))
@@ -228,7 +224,6 @@ fun NotificationExpandedContent(
                         key = { _, item -> item.key },
                     ) { index, item ->
                         val isSelected = index == selectedNotificationIndex || item.key == notification.key
-                        val badgeBitmap = rememberCachedImageBitmap(item.iconBytes)
                         CapsuleExpressiveSurface(
                             onClick = {
                                 onUserInteraction()
@@ -260,23 +255,16 @@ fun NotificationExpandedContent(
                                 horizontalArrangement = Arrangement.spacedBy(5.dp),
                                 modifier = Modifier.padding(horizontal = 8.dp),
                             ) {
-                                if (badgeBitmap != null) {
-                                    Image(
-                                        bitmap = badgeBitmap,
-                                        contentDescription = item.appName,
-                                        contentScale = ContentScale.Crop,
-                                        modifier = Modifier
-                                            .size(16.dp)
-                                            .clip(CircleShape),
-                                    )
-                                } else {
-                                    Icon(
-                                        imageVector = Icons.Rounded.Notifications,
-                                        contentDescription = item.appName,
-                                        tint = if (isSelected) primary else Color.White.copy(alpha = 0.72f),
-                                        modifier = Modifier.size(14.dp),
-                                    )
-                                }
+                                CapsuleAppIconImage(
+                                    packageName = item.packageName,
+                                    iconBytes = item.iconBytes,
+                                    contentDescription = item.appName,
+                                    size = 16.dp,
+                                    clipShape = CircleShape,
+                                    fallbackVector = Icons.Rounded.Notifications,
+                                    fallbackTint = if (isSelected) primary else Color.White.copy(alpha = 0.72f),
+                                    contentScale = ContentScale.Crop,
+                                )
                                 Text(
                                     text = item.appName,
                                     color = if (isSelected) Color.White else Color.White.copy(alpha = 0.74f),

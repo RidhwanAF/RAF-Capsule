@@ -31,7 +31,7 @@ import kotlinx.serialization.json.Json
  */
 object CapsulePreferencesJsonCodec {
     const val CURRENT_SCHEMA_VERSION = 1
-    const val APP_VERSION = "1.9.0"
+    const val APP_VERSION = "1.10.0"
     const val MAX_SHORTCUT_APPS = 10
 
     private val json = Json {
@@ -99,6 +99,7 @@ object CapsulePreferencesJsonCodec {
         showVpnInSatellite = showVpnInSatellite,
         showRingerMutedInSatellite = showRingerMutedInSatellite,
         showDataSaverInSatellite = showDataSaverInSatellite,
+        showUpdateInSatellite = showUpdateInSatellite,
         enableBluetoothAlerts = enableBluetoothAlerts,
         enableCallAutoExpand = enableCallAutoExpand,
         globalDoubleTapAction = globalDoubleTapAction.name,
@@ -115,6 +116,7 @@ object CapsulePreferencesJsonCodec {
         },
         appThemeMode = appThemeMode.name,
         useDynamicColor = useDynamicColor,
+        useThemedAppIcons = useThemedAppIcons,
         enableWavyMediaSeekbar = enableWavyMediaSeekbar,
         bluetoothAudioSyncOffsetMs = bluetoothAudioSyncOffsetMs,
         throttleShadersOnBatterySaver = throttleShadersOnBatterySaver,
@@ -248,6 +250,7 @@ object CapsulePreferencesJsonCodec {
             showVpnInSatellite = showVpnInSatellite,
             showRingerMutedInSatellite = showRingerMutedInSatellite,
             showDataSaverInSatellite = showDataSaverInSatellite,
+            showUpdateInSatellite = showUpdateInSatellite,
             enableBluetoothAlerts = enableBluetoothAlerts,
             enableCallAutoExpand = enableCallAutoExpand,
             globalDoubleTapAction = enumOrNull<CapsuleGestureAction>(globalDoubleTapAction)
@@ -271,6 +274,7 @@ object CapsulePreferencesJsonCodec {
             }.toMap(),
             appThemeMode = enumOrNull<AppThemeMode>(appThemeMode) ?: defaults.appThemeMode,
             useDynamicColor = useDynamicColor,
+            useThemedAppIcons = useThemedAppIcons,
             enableWavyMediaSeekbar = enableWavyMediaSeekbar,
             bluetoothAudioSyncOffsetMs = bluetoothAudioSyncOffsetMs.coerceIn(0, 400),
             throttleShadersOnBatterySaver = throttleShadersOnBatterySaver,
@@ -352,6 +356,7 @@ private data class CapsulePreferencesBackupDto(
     val showVpnInSatellite: Boolean = true,
     val showRingerMutedInSatellite: Boolean = true,
     val showDataSaverInSatellite: Boolean = true,
+    val showUpdateInSatellite: Boolean = true,
     val enableBluetoothAlerts: Boolean = true,
     val enableCallAutoExpand: Boolean = true,
     val globalDoubleTapAction: String = CapsuleGestureAction.LOCK_SCREEN.name,
@@ -361,6 +366,7 @@ private data class CapsulePreferencesBackupDto(
     val cardGestures: Map<String, CardGestureDto> = emptyMap(),
     val appThemeMode: String = AppThemeMode.SYSTEM.name,
     val useDynamicColor: Boolean = true,
+    val useThemedAppIcons: Boolean = false,
     val enableWavyMediaSeekbar: Boolean = true,
     val bluetoothAudioSyncOffsetMs: Int = 0,
     val throttleShadersOnBatterySaver: Boolean = true,

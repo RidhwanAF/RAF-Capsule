@@ -16,7 +16,7 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/Version-v1.9.0-1976D2" alt="版本 v1.9.0" />
+  <img src="https://img.shields.io/badge/Version-v1.10.0-1976D2" alt="版本 v1.10.0" />
   <img src="https://img.shields.io/badge/Min%20SDK-33%20(Android%2013)-3DDC84?logo=android&logoColor=white" alt="Min SDK 33" />
   <img src="https://img.shields.io/badge/Target%20SDK-37%20(Android%2017)-0078D7?logo=android&logoColor=white" alt="Target SDK 37" />
   <img src="https://img.shields.io/badge/Languages-14%20种语言-9C27B0" alt="14 种语言" />
@@ -76,6 +76,7 @@
 - **媒体播放器、LRC 歌词与全新音量混音器**：多会话切换、实时歌词、音频输出切换、支持点击静音与实时百分比显示的磨砂音量条。
 - **独立权限中心 + Shizuku + 小米澎湃 OS 专项兼容**：支持 **Shizuku** 免电脑一键授予 `WRITE_SECURE_SETTINGS`、ADB 命令一键复制，并针对小米 / Redmi / POCO 设备提供防崩溃保护。
 
+- **v1.10.0 更新 — 更新提示气泡、主题应用图标、滑块同步与快捷方式/自定义视图修复**：在独立状态气泡中展示可用更新（含 **下载更新** / **稍后** 展开卡片，默认开启）；新增 **主题应用图标** 开关（默认关闭），为胶囊内所有应用图标着色 Material You 颜色（不影响专辑封面）；修复音量、亮度、手电筒、媒体进度条与 Now Brief 滑块的回弹延迟跳变；修复快捷分类丢失/重置、拖拽卡片阴影形状、去除图标多余背景框、行顶部对齐及分类标签 1:1 跟手拖拽；为自定义视图所有输入框添加清除（`X`）按钮并修复打字乱序问题；展开卡片右上角日期跟随应用语言；优化 Pro 页面横屏顶部边距。
 - **v1.9.0 更新 — 单次触感反馈、多分类快捷方式、24 小时通知历史、自定义视图与澎湃 OS/国产 ROM 适配**：修复按钮/开关双次震动与播放饼干按钮旋转裁切；支持最多 **8 个分类 × 10 个应用** 的长按拖拽排序，多分类时展开卡片显示 YouTube 风格液态玻璃标签栏（`HorizontalPager`）；新增本地可搜索、按应用分组的 **24 小时通知历史**；新增 1 个 **自定义视图**（图标、文字、可选横幅图及最多 3 个快捷操作按钮）；针对澎湃 OS/国产 ROM 启用 `WindowManager.addView` 直挂宿主与实时兼容性检测；新增省电 **行情横向轮播周期**（`始终`/`10 秒`/`15 秒`/`30 秒`/`1 分钟`，非展示期立即断开 WebSocket）；并加入加载指示、更高预览容器、Pro 页面横屏双栏、统一顶部滚动渐变阴影及首页配置卡片纯右箭头跳转。
 
 **技术栈更新 (v1.9.0)**：Gradle `9.9.4` • AGP `9.5.3` • Kotlin `2.4.21` • KSP `2.3.16` • Compose BOM `2026.12.00` • Material 3 `1.5.0` • Hilt `2.61` • Navigation 3 `1.2.2` • OkHttp `5.5.1` • `kotlinx-serialization-json:1.13.0`

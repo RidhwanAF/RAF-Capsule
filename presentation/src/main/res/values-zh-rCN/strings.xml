@@ -549,4 +549,12 @@
     <string name="title_restricted_settings_guide">允许受限制的设置</string>
     <string name="title_shortcut_delete_category">删除分类</string>
     <string name="title_shortcut_rename_category">重命名分类</string>
+    <string name="action_download_update">下载更新</string>
+    <string name="action_update_later">稍后</string>
+    <string name="desc_clear_text">清除文本</string>
+    <string name="label_satellite_update">应用更新</string>
+    <string name="label_update_available_short">更新</string>
+    <string name="label_use_themed_app_icons">主题应用图标</string>
+    <string name="msg_themed_app_icons_desc">使用 Material You 配色为胶囊和快捷方式中的应用图标着色</string>
+    <string name="title_update_available_bubble">有可用更新 v%1$s</string>
 </resources>

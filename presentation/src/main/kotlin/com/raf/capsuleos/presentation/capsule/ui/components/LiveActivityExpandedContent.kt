@@ -1,12 +1,10 @@
 package com.raf.capsuleos.presentation.capsule.ui.components
 
-import android.graphics.BitmapFactory
 import androidx.compose.animation.AnimatedVisibilityScope
 import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -38,7 +36,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -48,6 +45,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.raf.capsuleos.domain.model.CapsuleContent
 import com.raf.capsuleos.presentation.R
+import com.raf.capsuleos.presentation.common.CapsuleAppIconImage
 import com.raf.capsuleos.presentation.common.CapsuleExpressiveSurface
 import kotlinx.coroutines.delay
 import kotlin.time.Duration.Companion.milliseconds
@@ -112,11 +110,6 @@ fun LiveActivityExpandedContent(
 ) {
     val primary = MaterialTheme.colorScheme.primary
     val liveStatusText = rememberLiveActivityStatusText(liveActivity)
-    val iconBitmap = remember(liveActivity.iconBytes) {
-        liveActivity.iconBytes?.let { bytes ->
-            BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.asImageBitmap()
-        }
-    }
     val hasProgress = liveActivity.progressMax > 0 && liveActivity.progress >= 0
     val animatedProgress by animateFloatAsState(
         targetValue = if (hasProgress) {
@@ -159,21 +152,16 @@ fun LiveActivityExpandedContent(
                             .clip(CircleShape)
                             .background(primary.copy(alpha = 0.22f)),
                     ) {
-                        if (iconBitmap != null) {
-                            Image(
-                                bitmap = iconBitmap,
-                                contentDescription = liveActivity.title,
-                                contentScale = ContentScale.Crop,
-                                modifier = Modifier.fillMaxSize(),
-                            )
-                        } else {
-                            Icon(
-                                imageVector = Icons.Rounded.Timer,
-                                contentDescription = liveActivity.title,
-                                tint = primary,
-                                modifier = Modifier.size(32.dp),
-                            )
-                        }
+                        CapsuleAppIconImage(
+                            packageName = liveActivity.packageName,
+                            iconBytes = liveActivity.iconBytes,
+                            contentDescription = liveActivity.title,
+                            size = 64.dp,
+                            clipShape = CircleShape,
+                            fallbackVector = Icons.Rounded.Timer,
+                            fallbackTint = primary,
+                            contentScale = ContentScale.Crop,
+                        )
                     }
 
                     Text(
@@ -264,21 +252,16 @@ fun LiveActivityExpandedContent(
                                     .clip(CircleShape)
                                     .background(primary.copy(alpha = 0.22f)),
                             ) {
-                                if (iconBitmap != null) {
-                                    Image(
-                                        bitmap = iconBitmap,
-                                        contentDescription = liveActivity.title,
-                                        contentScale = ContentScale.Crop,
-                                        modifier = Modifier.fillMaxSize(),
-                                    )
-                                } else {
-                                    Icon(
-                                        imageVector = Icons.Rounded.Timer,
-                                        contentDescription = liveActivity.title,
-                                        tint = primary,
-                                        modifier = Modifier.size(22.dp),
-                                    )
-                                }
+                                CapsuleAppIconImage(
+                                    packageName = liveActivity.packageName,
+                                    iconBytes = liveActivity.iconBytes,
+                                    contentDescription = liveActivity.title,
+                                    size = 42.dp,
+                                    clipShape = CircleShape,
+                                    fallbackVector = Icons.Rounded.Timer,
+                                    fallbackTint = primary,
+                                    contentScale = ContentScale.Crop,
+                                )
                             }
 
                             Spacer(modifier = Modifier.width(12.dp))

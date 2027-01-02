@@ -1,6 +1,7 @@
 package com.raf.capsuleos.domain.coordinator
 
 import com.raf.capsuleos.domain.model.AppShortcutItem
+import com.raf.capsuleos.domain.model.AppUpdateInfo
 import com.raf.capsuleos.domain.model.CustomViewActionButton
 import com.raf.capsuleos.domain.model.MAX_SHORTCUT_APPS_PER_CATEGORY
 import com.raf.capsuleos.domain.model.MAX_SHORTCUT_CATEGORIES
@@ -87,6 +88,7 @@ class IslandStateCoordinator(
     private var selectedMediaSessionKey: String? = null
     private var activeLiveActivity: CapsuleContent.LiveActivity? = null
     private var activeUpdateLiveActivity: CapsuleContent.LiveActivity? = null
+    private var availableAppUpdate: AppUpdateInfo? = null
     private var activeStopwatchLiveActivity: CapsuleContent.LiveActivity? = null
     private var activeTorch: CapsuleContent.Torch? = null
     private var activeHotspot: CapsuleContent.Hotspot? = null
@@ -177,6 +179,7 @@ class IslandStateCoordinator(
                 prev.showVpnInSatellite != preferences.showVpnInSatellite ||
                 prev.showRingerMutedInSatellite != preferences.showRingerMutedInSatellite ||
                 prev.showDataSaverInSatellite != preferences.showDataSaverInSatellite ||
+                prev.showUpdateInSatellite != preferences.showUpdateInSatellite ||
                 prev.enableBluetoothAlerts != preferences.enableBluetoothAlerts
             if (routingChanged) {
                 reconcileSatelliteAndMainStack(preferences)
@@ -309,6 +312,9 @@ class IslandStateCoordinator(
             CapsuleEvent.ExpandCustomView -> handleExpandCustomView()
             is CapsuleEvent.ExecuteCustomViewAction -> handleExecuteCustomViewAction(event.action)
             is CapsuleEvent.AppUpdateLiveActivityUpdated -> handleAppUpdateLiveActivityUpdated(event.liveActivity)
+            is CapsuleEvent.AppUpdateAvailableUpdated -> handleAppUpdateAvailableUpdated(event.info)
+            is CapsuleEvent.StartAppUpdateDownload -> handleStartAppUpdateDownload(event.info)
+            CapsuleEvent.DismissAppUpdateAvailable -> handleDismissAppUpdateAvailable()
             is CapsuleEvent.StartSleepTimer -> handleStartSleepTimer(event.durationMinutes)
             CapsuleEvent.CancelSleepTimer -> handleCancelSleepTimer()
             CapsuleEvent.ToggleStopwatch -> handleToggleStopwatch()
@@ -466,7 +472,50 @@ class IslandStateCoordinator(
 
     private fun handleAppUpdateLiveActivityUpdated(liveActivity: CapsuleContent.LiveActivity?) {
         activeUpdateLiveActivity = liveActivity
+        if (liveActivity != null && availableAppUpdate != null) {
+            availableAppUpdate = null
+            refreshLeftSatellite()
+        }
         reconcileEffectiveLiveActivity()
+    }
+
+    private fun handleAppUpdateAvailableUpdated(info: AppUpdateInfo?) {
+        availableAppUpdate = info
+        val current = _uiState.value
+        if (current.visualState == CapsuleVisualState.STATE3_FULL_EXPANDED &&
+            current.content is CapsuleContent.AppUpdateAvailable
+        ) {
+            if (info != null) {
+                _uiState.update { it.copy(content = CapsuleContent.AppUpdateAvailable(info)) }
+            } else {
+                collapseToBaseState(dismissShownTransient = false)
+            }
+        }
+        refreshLeftSatellite()
+    }
+
+    private fun handleStartAppUpdateDownload(info: AppUpdateInfo) {
+        availableAppUpdate = null
+        _effects.tryEmit(CapsuleEffect.StartAppUpdateDownload(info))
+        val current = _uiState.value
+        if (current.visualState == CapsuleVisualState.STATE3_FULL_EXPANDED &&
+            current.content is CapsuleContent.AppUpdateAvailable
+        ) {
+            collapseToBaseState(dismissShownTransient = false)
+        }
+        refreshLeftSatellite()
+    }
+
+    private fun handleDismissAppUpdateAvailable() {
+        availableAppUpdate = null
+        _effects.tryEmit(CapsuleEffect.DismissAppUpdateAvailable)
+        val current = _uiState.value
+        if (current.visualState == CapsuleVisualState.STATE3_FULL_EXPANDED &&
+            current.content is CapsuleContent.AppUpdateAvailable
+        ) {
+            collapseToBaseState(dismissShownTransient = false)
+        }
+        refreshLeftSatellite()
     }
 
     private fun effectiveLiveActivity(): CapsuleContent.LiveActivity? =
@@ -1124,6 +1173,7 @@ class IslandStateCoordinator(
             is CapsuleContent.BluetoothDevice,
             is CapsuleContent.Hotspot,
             is CapsuleContent.LiveActivity,
+            is CapsuleContent.AppUpdateAvailable,
             is CapsuleContent.SystemStatus,
             is CapsuleContent.Torch,
             is CapsuleContent.Volume,
@@ -1390,6 +1440,7 @@ class IslandStateCoordinator(
                         _effects.tryEmit(CapsuleEffect.OpenNotificationShade)
                     }
                     is CapsuleContent.LiveActivity -> enterState3Expanded(content)
+                    is CapsuleContent.AppUpdateAvailable -> enterState3Expanded(content)
                     is CapsuleContent.NowBrief, CapsuleContent.Idle -> Unit
                 }
             }
@@ -1421,6 +1472,7 @@ class IslandStateCoordinator(
         clearManualOverride()
         isHoldFromRingActive = false
         when (val content = satellite.content) {
+            is CapsuleContent.AppUpdateAvailable -> enterState3Expanded(content, fromSatellite = true)
             is CapsuleContent.Torch -> enterState3Expanded(content, fromSatellite = true)
             is CapsuleContent.Hotspot -> enterState3Expanded(content, fromSatellite = true)
             is CapsuleContent.LiveActivity -> enterState3Expanded(content, fromSatellite = true)
@@ -1473,6 +1525,7 @@ class IslandStateCoordinator(
     }
 
     private fun satelliteSourceForContent(content: CapsuleContent): SatelliteSource? = when (content) {
+        is CapsuleContent.AppUpdateAvailable -> SatelliteSource.APP_UPDATE
         is CapsuleContent.Torch -> SatelliteSource.TORCH
         is CapsuleContent.Hotspot -> SatelliteSource.HOTSPOT
         is CapsuleContent.LiveActivity -> SatelliteSource.LIVE_ACTIVITY
@@ -1547,6 +1600,7 @@ class IslandStateCoordinator(
                 )
             }
             val nextContent = when (val content = target.content) {
+                is CapsuleContent.AppUpdateAvailable,
                 is CapsuleContent.Torch,
                 is CapsuleContent.Hotspot,
                 is CapsuleContent.LiveActivity,
@@ -1592,6 +1646,14 @@ class IslandStateCoordinator(
     private fun availableSatelliteItems(prefs: CapsulePreferences): List<CapsuleContent.LeftSatelliteItem> {
         if (isHiddenByEnvironment || !prefs.enableLeftSatelliteBubble) return emptyList()
         val raw = buildList {
+            availableAppUpdate?.takeIf { prefs.showUpdateInSatellite && activeUpdateLiveActivity == null }?.let { update ->
+                add(
+                    CapsuleContent.LeftSatelliteItem(
+                        source = SatelliteSource.APP_UPDATE,
+                        content = CapsuleContent.AppUpdateAvailable(update),
+                    ),
+                )
+            }
             activeTorch?.takeIf { it.isEnabled && prefs.showTorchInSatellite }?.let { torch ->
                 add(CapsuleContent.LeftSatelliteItem(source = SatelliteSource.TORCH, content = torch))
             }
@@ -2214,6 +2276,7 @@ class IslandStateCoordinator(
         is CapsuleContent.NotificationAlert -> "notif:${content.key}"
         is CapsuleContent.NotificationSummary -> STACK_NOTIF_SUMMARY
         is CapsuleContent.LiveActivity -> "live:${content.key}"
+        is CapsuleContent.AppUpdateAvailable -> STACK_APP_UPDATE
         is CapsuleContent.MarketTicker -> STACK_MARKET_TICKER
         is CapsuleContent.AppShortcuts -> STACK_APP_SHORTCUTS
         is CapsuleContent.CustomView -> STACK_CUSTOM_VIEW
@@ -2814,6 +2877,7 @@ class IslandStateCoordinator(
 
         const val STACK_UPDATE_LIVE_KEY = "raf_capsule_in_app_update"
         const val STACK_STOPWATCH_LIVE_KEY = "raf_capsule_stopwatch"
+        private const val STACK_APP_UPDATE = "app_update"
 
         private const val STACK_MEDIA = "media"
         private const val STACK_TORCH = "torch"

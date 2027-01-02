@@ -494,7 +494,7 @@ fun NotificationHistoryScreen(
                             modifier = Modifier
                                 .fillMaxSize()
                                 .verticalScroll(leftScroll)
-                                .padding(bottom = bottomPad),
+                                .padding(top = 8.dp, bottom = bottomPad),
                         ) {
                             toggleCard()
                             searchBar()

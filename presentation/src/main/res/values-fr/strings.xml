@@ -555,4 +555,12 @@
     <string name="title_restricted_settings_guide">Paramètres restreints</string>
     <string name="title_shortcut_delete_category">Supprimer la catégorie</string>
     <string name="title_shortcut_rename_category">Renommer la catégorie</string>
+    <string name="action_download_update">Télécharger</string>
+    <string name="action_update_later">Plus tard</string>
+    <string name="desc_clear_text">Effacer le texte</string>
+    <string name="label_satellite_update">Mise à jour</string>
+    <string name="label_update_available_short">MàJ</string>
+    <string name="label_use_themed_app_icons">Icônes thématiques</string>
+    <string name="msg_themed_app_icons_desc">Teinter les icônes de la capsule et des raccourcis aux couleurs Material You</string>
+    <string name="title_update_available_bubble">Mise à jour v%1$s disponible</string>
 </resources>

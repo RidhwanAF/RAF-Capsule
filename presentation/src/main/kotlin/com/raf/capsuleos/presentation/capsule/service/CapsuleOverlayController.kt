@@ -47,6 +47,7 @@ import com.raf.capsuleos.presentation.common.OemCompatibilityHelper
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -277,6 +278,7 @@ class CapsuleOverlayController @Inject constructor(
     private val _isBlurEnabled = MutableStateFlow(
         !OemCompatibilityHelper.isChineseOem && windowManager.isCrossWindowBlurEnabled,
     )
+    private val _appLocaleVersion = MutableStateFlow(0)
 
     private val blurEnabledListener = Consumer<Boolean> { enabled ->
         _isBlurEnabled.value = !OemCompatibilityHelper.isChineseOem && enabled
@@ -425,6 +427,12 @@ class CapsuleOverlayController @Inject constructor(
         dispatchEnvironmentVisibility(newConfig)
         syncAuraWindowHeight(hostContext)
         updateSpringTargets()
+        _appLocaleVersion.value += 1
+    }
+
+    /** Notifies the overlay composition to re-read the selected per-app locale immediately. */
+    fun notifyAppLocaleChanged() {
+        _appLocaleVersion.value += 1
     }
 
     private fun syncAuraWindowHeight(hostContext: Context) {
@@ -534,10 +542,17 @@ class CapsuleOverlayController @Inject constructor(
                 val state by coordinator.uiState.collectAsStateWithLifecycle()
                 val audioBeat by audioVisualizerRepository.beatState.collectAsStateWithLifecycle()
                 val blurSupported by _isBlurEnabled.collectAsStateWithLifecycle()
+                val localeVersion by _appLocaleVersion.collectAsStateWithLifecycle()
+                val selectedAppLocale = remember(localeVersion, hostContext) {
+                    com.raf.capsuleos.presentation.common.resolveSelectedAppLocale(hostContext)
+                }
                 val forceCamera by forceCameraCircleStageState
                 val suppressSatellite by suppressSatelliteStageState
                 val heldPill by holdPillBeforeRingState
                 val effectiveUiState = heldPill ?: state
+                androidx.compose.runtime.CompositionLocalProvider(
+                    com.raf.capsuleos.presentation.common.LocalCapsuleAppLocale provides selectedAppLocale,
+                ) {
                 MaterialTheme(colorScheme = OemCompatibilityHelper.safeDynamicDarkColorScheme(hostContext)) {
                     IslandCapsule(
                         uiState = effectiveUiState,
@@ -666,13 +681,29 @@ class CapsuleOverlayController @Inject constructor(
                         onSetTorchStrength = { level ->
                             coordinator.onEvent(CapsuleEvent.UserInteractedInCard)
                             torchRepository.setTorchStrength(level)
+                            coordinator.onEvent(
+                                CapsuleEvent.TorchUpdated(
+                                    torchRepository.currentSnapshot().copy(
+                                        isEnabled = true,
+                                        strengthLevel = level,
+                                    ),
+                                ),
+                            )
                         },
                         onSetStreamVolume = { stream, value ->
                             coordinator.onEvent(CapsuleEvent.UserInteractedInCard)
                             volumeRepository.setStreamVolume(stream, value)
-                            coordinator.onEvent(
-                                CapsuleEvent.VolumeChanged(volumeRepository.currentSnapshot(stream)),
+                            val snap = volumeRepository.currentSnapshot(stream)
+                            val optimistic = snap.copy(
+                                streams = snap.streams.map { info ->
+                                    if (info.streamType == stream) {
+                                        info.copy(current = value.coerceIn(0, info.max.coerceAtLeast(1)))
+                                    } else {
+                                        info
+                                    }
+                                },
                             )
+                            coordinator.onEvent(CapsuleEvent.VolumeChanged(optimistic))
                         },
                         onCycleRingerMode = {
                             coordinator.onEvent(CapsuleEvent.UserInteractedInCard)
@@ -844,8 +875,15 @@ class CapsuleOverlayController @Inject constructor(
                         onResetStopwatch = {
                             coordinator.onEvent(CapsuleEvent.ResetStopwatch)
                         },
+                        onDownloadAppUpdate = { info ->
+                            coordinator.onEvent(CapsuleEvent.StartAppUpdateDownload(info))
+                        },
+                        onDismissAppUpdate = {
+                            coordinator.onEvent(CapsuleEvent.DismissAppUpdateAvailable)
+                        },
                         modifier = Modifier.fillMaxSize(),
                     )
+                }
                 }
             }
         }
@@ -1309,6 +1347,9 @@ class CapsuleOverlayController @Inject constructor(
                     }
                 }
                 coordinator.onEvent(CapsuleEvent.AppUpdateLiveActivityUpdated(liveActivity))
+                coordinator.onEvent(
+                    CapsuleEvent.AppUpdateAvailableUpdated((updateState as? AppUpdateState.Available)?.info),
+                )
             }
         }
         scope.launch {
@@ -1396,6 +1437,8 @@ class CapsuleOverlayController @Inject constructor(
                     }
                     CapsuleEffect.OpenAppShortcutsSettings -> openAppShortcutsSettingsScreen()
                     is CapsuleEffect.ExecuteCustomViewAction -> executeCustomViewAction(effect.action)
+                    is CapsuleEffect.StartAppUpdateDownload -> appUpdateRepository.startDownload(effect.info)
+                    CapsuleEffect.DismissAppUpdateAvailable -> appUpdateRepository.dismissUpdatePrompt()
                 }
             }
         }

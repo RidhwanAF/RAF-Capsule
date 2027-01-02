@@ -36,6 +36,7 @@ import androidx.compose.material.icons.rounded.LockOpen
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.NotificationsOff
+import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material.icons.rounded.Vibration
 import androidx.compose.material.icons.rounded.VpnKey
@@ -53,7 +54,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -68,6 +68,10 @@ import com.raf.capsuleos.domain.model.CapsuleContent
 import com.raf.capsuleos.domain.model.CutoutGeometry
 import com.raf.capsuleos.domain.model.SatelliteSource
 import com.raf.capsuleos.domain.model.SystemStatusKind
+import com.raf.capsuleos.presentation.common.CapsuleAppIconImage
+import com.raf.capsuleos.presentation.common.LocalCapsuleAppLocale
+import com.raf.capsuleos.presentation.common.resolveSelectedAppLocale
+import java.util.Locale
 import com.raf.capsuleos.presentation.R
 import com.raf.capsuleos.presentation.common.CapsuleExpressiveSurface
 import com.raf.capsuleos.presentation.common.customViewIconVector
@@ -354,13 +358,17 @@ private fun FlankLiveClockAndDate(
     }
 
     val is24Hour = remember(context) { DateFormat.is24HourFormat(context) }
-    val locale = LocalLocale.current.platformLocale
-    val timeFormatter = remember(is24Hour, locale) {
-        SimpleDateFormat(if (is24Hour) "HH:mm:ss" else "h:mm:ss", locale)
+    val platformLocale = LocalLocale.current.platformLocale
+    val overrideLocale = LocalCapsuleAppLocale.current
+    val dateLocale = overrideLocale ?: remember(context, platformLocale) {
+        resolveSelectedAppLocale(context, platformLocale)
     }
-    val dateFormatter = remember(locale) {
-        val pattern = DateFormat.getBestDateTimePattern(locale, "EEE, MMM d")
-        SimpleDateFormat(pattern, locale)
+    val timeFormatter = remember(is24Hour) {
+        SimpleDateFormat(if (is24Hour) "HH:mm:ss" else "h:mm:ss", Locale.US)
+    }
+    val dateFormatter = remember(dateLocale) {
+        val pattern = DateFormat.getBestDateTimePattern(dateLocale, "EEE, MMM d")
+        SimpleDateFormat(pattern, dateLocale)
     }
     val dateObj = Date(nowMs)
     val timeText = timeFormatter.format(dateObj)
@@ -453,7 +461,6 @@ private fun FlankStartIdentity(
     when (content) {
         is CapsuleContent.Media -> {
             val activeMedia = mediaSessions.getOrNull(selectedMediaIndex) ?: content
-            val iconBitmap = rememberCachedImageBitmap(activeMedia.appIconBytes)
             val fallbackLabel = stringResource(R.string.label_card_media)
             val appLabel = remember(activeMedia.packageName, context) {
                 if (activeMedia.packageName.isBlank()) {
@@ -466,25 +473,26 @@ private fun FlankStartIdentity(
                 }
             } ?: fallbackLabel
             FlankBadgeRow(
-                bitmap = iconBitmap,
+                packageName = activeMedia.packageName,
+                iconBytes = activeMedia.appIconBytes,
                 fallbackIcon = Icons.Rounded.MusicNote,
                 tint = primary,
                 label = appLabel,
             )
         }
         is CapsuleContent.NotificationAlert -> {
-            val iconBitmap = rememberCachedImageBitmap(content.iconBytes)
             FlankBadgeRow(
-                bitmap = iconBitmap,
+                packageName = content.packageName,
+                iconBytes = content.iconBytes,
                 fallbackIcon = Icons.Rounded.Notifications,
                 tint = primary,
                 label = content.appName,
             )
         }
         is CapsuleContent.CallAlert -> {
-            val iconBitmap = rememberCachedImageBitmap(content.appIconBytes)
             FlankBadgeRow(
-                bitmap = iconBitmap,
+                packageName = content.packageName,
+                iconBytes = content.appIconBytes,
                 fallbackIcon = Icons.Rounded.Call,
                 tint = Color(0xFF4ADE80),
                 label = content.appName.ifBlank {
@@ -493,44 +501,37 @@ private fun FlankStartIdentity(
             )
         }
         is CapsuleContent.NowBrief -> FlankBadgeRow(
-            bitmap = null,
             fallbackIcon = Icons.Rounded.AutoAwesome,
             tint = primary,
             label = stringResource(R.string.title_now_brief),
             labelColor = primary,
         )
         is CapsuleContent.Torch -> FlankBadgeRow(
-            bitmap = null,
             fallbackIcon = if (content.isEnabled) Icons.Rounded.FlashlightOn else Icons.Rounded.FlashlightOff,
             tint = if (content.isEnabled) primary else Color.White.copy(alpha = 0.65f),
             label = stringResource(R.string.label_torch),
         )
         is CapsuleContent.Volume -> FlankBadgeRow(
-            bitmap = null,
             fallbackIcon = Icons.AutoMirrored.Rounded.VolumeUp,
             tint = primary,
             label = stringResource(R.string.label_volume_mixer),
         )
         is CapsuleContent.Hotspot -> FlankBadgeRow(
-            bitmap = null,
             fallbackIcon = Icons.Rounded.WifiTethering,
             tint = primary,
             label = stringResource(R.string.label_hotspot),
         )
         is CapsuleContent.BluetoothDevice -> FlankBadgeRow(
-            bitmap = null,
             fallbackIcon = Icons.Rounded.BluetoothConnected,
             tint = primary,
             label = stringResource(R.string.label_bluetooth_connected),
         )
         is CapsuleContent.Alarm -> FlankBadgeRow(
-            bitmap = null,
             fallbackIcon = Icons.Rounded.Alarm,
             tint = primary,
             label = stringResource(R.string.label_next_alarm),
         )
         is CapsuleContent.LiveActivity -> {
-            val iconBitmap = rememberCachedImageBitmap(content.iconBytes)
             val fallbackLabel = content.title.ifBlank { stringResource(R.string.label_live_activity) }
             val resolvedLabel = remember(content.packageName, context) {
                 val pkg = content.packageName
@@ -544,38 +545,40 @@ private fun FlankStartIdentity(
                 }
             } ?: fallbackLabel
             FlankBadgeRow(
-                bitmap = iconBitmap,
+                packageName = content.packageName,
+                iconBytes = content.iconBytes,
                 fallbackIcon = Icons.Rounded.Timer,
                 tint = primary,
                 label = resolvedLabel,
             )
         }
+        is CapsuleContent.AppUpdateAvailable -> FlankBadgeRow(
+            packageName = context.packageName,
+            fallbackIcon = Icons.Rounded.SystemUpdate,
+            tint = primary,
+            label = stringResource(R.string.label_update_available_short),
+        )
         is CapsuleContent.SystemStatus -> FlankBadgeRow(
-            bitmap = null,
             fallbackIcon = flankSystemStatusIcon(content),
             tint = primary,
             label = flankSystemStatusLabel(content.kind),
         )
         is CapsuleContent.Unlock -> FlankBadgeRow(
-            bitmap = null,
             fallbackIcon = Icons.Rounded.LockOpen,
             tint = primary,
             label = "",
         )
         is CapsuleContent.MarketTicker -> FlankBadgeRow(
-            bitmap = null,
             fallbackIcon = androidx.compose.material.icons.Icons.AutoMirrored.Rounded.TrendingUp,
             tint = if (content.isStreamConnected) Color(0xFF34D399) else Color(0xFFFBBF24),
             label = stringResource(R.string.label_market_flank_badge),
         )
         is CapsuleContent.AppShortcuts -> FlankBadgeRow(
-            bitmap = null,
             fallbackIcon = androidx.compose.material.icons.Icons.Rounded.Apps,
             tint = primary,
             label = stringResource(R.string.label_app_shortcuts),
         )
         is CapsuleContent.CustomView -> FlankBadgeRow(
-            bitmap = null,
             fallbackIcon = customViewIconVector(content.pillIcon),
             tint = primary,
             label = content.expandedTitle.ifBlank {
@@ -588,7 +591,8 @@ private fun FlankStartIdentity(
 
 @Composable
 private fun FlankBadgeRow(
-    bitmap: ImageBitmap?,
+    packageName: String? = null,
+    iconBytes: ByteArray? = null,
     fallbackIcon: ImageVector,
     tint: Color,
     label: String,
@@ -598,14 +602,16 @@ private fun FlankBadgeRow(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(5.dp),
     ) {
-        if (bitmap != null) {
-            Image(
-                bitmap = bitmap,
+        if (!packageName.isNullOrBlank() || iconBytes != null) {
+            CapsuleAppIconImage(
+                packageName = packageName,
+                iconBytes = iconBytes,
                 contentDescription = null,
+                size = 15.dp,
+                clipShape = CircleShape,
+                fallbackVector = fallbackIcon,
+                fallbackTint = tint,
                 contentScale = ContentScale.Crop,
-                modifier = Modifier
-                    .size(15.dp)
-                    .clip(CircleShape),
             )
         } else {
             Icon(
@@ -629,6 +635,7 @@ private fun FlankBadgeRow(
 }
 
 private fun flankSatelliteSourceFor(content: CapsuleContent): SatelliteSource? = when (content) {
+    is CapsuleContent.AppUpdateAvailable -> SatelliteSource.APP_UPDATE
     is CapsuleContent.Torch -> SatelliteSource.TORCH
     is CapsuleContent.Hotspot -> SatelliteSource.HOTSPOT
     is CapsuleContent.LiveActivity -> SatelliteSource.LIVE_ACTIVITY

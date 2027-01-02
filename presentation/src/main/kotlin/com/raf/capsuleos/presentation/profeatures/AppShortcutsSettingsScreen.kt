@@ -126,7 +126,14 @@ fun AppShortcutsSettingsScreen(
     val resources = LocalResources.current
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val defaultFirstCategoryName = stringResource(R.string.label_shortcut_category_default, 1)
-    val categories = uiState.preferences.effectiveShortcutCategories(defaultFirstCategoryName)
+    val persistedCategories = uiState.preferences.effectiveShortcutCategories(defaultFirstCategoryName)
+    var localCategories by remember { mutableStateOf<List<AppShortcutCategoryConfig>?>(null) }
+    val categories = localCategories ?: persistedCategories
+    LaunchedEffect(persistedCategories) {
+        if (localCategories == persistedCategories) {
+            localCategories = null
+        }
+    }
     val haptics = LocalHapticFeedback.current
     val layoutDirection = LocalLayoutDirection.current
     val snackbarHostState = remember { SnackbarHostState() }
@@ -147,6 +154,11 @@ fun AppShortcutsSettingsScreen(
     }
 
     var activeCategoryId by rememberSaveable { mutableStateOf(categories.first().id) }
+    LaunchedEffect(categories, localCategories) {
+        if (localCategories == null && categories.none { it.id == activeCategoryId }) {
+            activeCategoryId = categories.first().id
+        }
+    }
     val activeCategory = categories.firstOrNull { it.id == activeCategoryId } ?: categories.first()
     val selected = activeCategory.appPackages
 
@@ -177,35 +189,55 @@ fun AppShortcutsSettingsScreen(
         }
     }
 
-    fun persistCategories(updated: List<AppShortcutCategoryConfig>) {
-        val safe = updated.take(MAX_SHORTCUT_CATEGORIES)
-        val legacyFirst = safe.firstOrNull()?.appPackages.orEmpty()
+    fun mutateCategories(transform: (List<AppShortcutCategoryConfig>) -> List<AppShortcutCategoryConfig>) {
+        val optimistic = transform(categories).take(MAX_SHORTCUT_CATEGORIES)
+        localCategories = optimistic
         viewModel.updatePreferences { prefs ->
+            val currentCats = prefs.effectiveShortcutCategories(defaultFirstCategoryName)
+            val nextCats = transform(currentCats).take(MAX_SHORTCUT_CATEGORIES)
             prefs.copy(
-                shortcutCategories = safe,
-                shortcutAppPackages = legacyFirst,
+                shortcutCategories = nextCats,
+                shortcutAppPackages = nextCats.firstOrNull()?.appPackages.orEmpty(),
             )
         }
     }
 
     fun updateActivePackages(newPackages: List<String>) {
+        val targetId = activeCategory.id
         val normalized = newPackages.distinct().take(MAX_SHORTCUT_APPS_PER_CATEGORY)
-        val updated = categories.map { cat ->
-            if (cat.id == activeCategory.id) cat.copy(appPackages = normalized) else cat
+        mutateCategories { list ->
+            val resolvedId = if (list.any { it.id == targetId }) targetId else list.first().id
+            list.map { cat ->
+                if (cat.id == resolvedId) cat.copy(appPackages = normalized) else cat
+            }
         }
-        persistCategories(updated)
     }
 
     fun togglePackage(pkg: String) {
+        val targetId = activeCategory.id
         if (pkg in selected) {
             haptics.performHapticFeedback(HapticFeedbackType.ToggleOff)
-            updateActivePackages(selected - pkg)
+            mutateCategories { list ->
+                val resolvedId = if (list.any { it.id == targetId }) targetId else list.first().id
+                list.map { cat ->
+                    if (cat.id == resolvedId) cat.copy(appPackages = cat.appPackages - pkg) else cat
+                }
+            }
         } else if (selected.size >= MAX_SHORTCUT_APPS_PER_CATEGORY) {
             haptics.performHapticFeedback(HapticFeedbackType.Reject)
             scope.launch { snackbarHostState.showSnackbar(maxAppsMessage) }
         } else {
             haptics.performHapticFeedback(HapticFeedbackType.ToggleOn)
-            updateActivePackages(selected + pkg)
+            mutateCategories { list ->
+                val resolvedId = if (list.any { it.id == targetId }) targetId else list.first().id
+                list.map { cat ->
+                    if (cat.id == resolvedId) {
+                        cat.copy(appPackages = (cat.appPackages + pkg).distinct().take(MAX_SHORTCUT_APPS_PER_CATEGORY))
+                    } else {
+                        cat
+                    }
+                }
+            }
         }
     }
 
@@ -222,8 +254,10 @@ fun AppShortcutsSettingsScreen(
         while (nextNum in usedIndices) nextNum++
         val newName = resources.getString(R.string.label_shortcut_category_default, nextNum)
         val newId = "cat_${System.currentTimeMillis()}_$nextNum"
-        val updated = categories + AppShortcutCategoryConfig(id = newId, name = newName, appPackages = emptyList())
-        persistCategories(updated)
+        val newCat = AppShortcutCategoryConfig(id = newId, name = newName, appPackages = emptyList())
+        mutateCategories { list ->
+            if (list.size >= MAX_SHORTCUT_CATEGORIES) list else list + newCat
+        }
         activeCategoryId = newId
         haptics.performHapticFeedback(HapticFeedbackType.Confirm)
     }
@@ -231,8 +265,10 @@ fun AppShortcutsSettingsScreen(
     fun deleteCategory(target: AppShortcutCategoryConfig) {
         if (categories.size <= 1) return
         val remaining = categories.filterNot { it.id == target.id }
-        persistCategories(remaining)
-        if (activeCategoryId == target.id) {
+        mutateCategories { list ->
+            if (list.size <= 1) list else list.filterNot { it.id == target.id }.ifEmpty { list }
+        }
+        if (activeCategoryId == target.id && remaining.isNotEmpty()) {
             activeCategoryId = remaining.first().id
         }
         pendingDeleteCategory = null
@@ -257,11 +293,13 @@ fun AppShortcutsSettingsScreen(
                     onClick = {
                         val trimmed = renameDraft.trim().take(MAX_CATEGORY_NAME_LENGTH)
                         if (trimmed.isNotEmpty()) {
-                            persistCategories(
-                                categories.map { cat ->
-                                    if (cat.id == activeCategory.id) cat.copy(name = trimmed) else cat
-                                },
-                            )
+                            val targetId = activeCategory.id
+                            mutateCategories { list ->
+                                val resolvedId = if (list.any { it.id == targetId }) targetId else list.first().id
+                                list.map { cat ->
+                                    if (cat.id == resolvedId) cat.copy(name = trimmed) else cat
+                                }
+                            }
                         }
                         showRenameDialog = false
                     },
@@ -596,7 +634,7 @@ fun AppShortcutsSettingsScreen(
                             modifier = Modifier
                                 .fillMaxSize()
                                 .verticalScroll(leftScroll)
-                                .padding(bottom = bottomPad),
+                                .padding(top = 8.dp, bottom = bottomPad),
                         ) {
                             categoryAndGridContent()
                         }
@@ -640,10 +678,13 @@ private fun ReorderableShortcutsPreviewCard(
     val haptics = LocalHapticFeedback.current
     val latestPackages by rememberUpdatedState(selectedPackages)
     val latestOnReorder by rememberUpdatedState(onReorder)
+    val dragCardShape = remember { RoundedCornerShape(12.dp) }
 
     var gridSize by remember { mutableStateOf(IntSize.Zero) }
+    var dragWorkingOrder by remember(categoryId) { mutableStateOf<List<String>?>(null) }
     var draggingIndex by remember(categoryId) { mutableStateOf<Int?>(null) }
     var dragOffset by remember(categoryId) { mutableStateOf(Offset.Zero) }
+    val displayedPackages = dragWorkingOrder ?: selectedPackages
 
     Card(
         shape = RoundedCornerShape(20.dp),
@@ -665,7 +706,7 @@ private fun ReorderableShortcutsPreviewCard(
                     fontWeight = FontWeight.SemiBold,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                if (selectedPackages.size > 1) {
+                if (displayedPackages.size > 1) {
                     Text(
                         text = stringResource(R.string.msg_shortcuts_drag_hint),
                         style = MaterialTheme.typography.labelSmall,
@@ -676,14 +717,14 @@ private fun ReorderableShortcutsPreviewCard(
                 }
             }
 
-            if (selectedPackages.isEmpty()) {
+            if (displayedPackages.isEmpty()) {
                 Text(
                     text = stringResource(R.string.msg_shortcuts_empty),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             } else {
-                val rows = selectedPackages.take(MAX_SHORTCUT_APPS_PER_CATEGORY).chunked(GRID_COLUMNS)
+                val rows = displayedPackages.take(MAX_SHORTCUT_APPS_PER_CATEGORY).chunked(GRID_COLUMNS)
                 val rowCount = rows.size.coerceAtLeast(1)
                 Column(
                     verticalArrangement = Arrangement.spacedBy(6.dp),
@@ -702,6 +743,7 @@ private fun ReorderableShortcutsPreviewCard(
                                     val row = (startOffset.y / cellH).toInt().coerceIn(0, totalRows - 1)
                                     val idx = row * GRID_COLUMNS + col
                                     if (idx in list.indices) {
+                                        dragWorkingOrder = list
                                         draggingIndex = idx
                                         dragOffset = Offset.Zero
                                         haptics.performHapticFeedback(HapticFeedbackType.LongPress)
@@ -709,7 +751,7 @@ private fun ReorderableShortcutsPreviewCard(
                                 },
                                 onDrag = { change, dragAmount ->
                                     val currentIdx = draggingIndex ?: return@detectDragGesturesAfterLongPress
-                                    val list = latestPackages
+                                    val list = dragWorkingOrder ?: latestPackages
                                     if (list.isEmpty() || gridSize.width <= 0 || gridSize.height <= 0) return@detectDragGesturesAfterLongPress
                                     change.consume()
                                     val nextOffset = dragOffset + dragAmount
@@ -735,20 +777,26 @@ private fun ReorderableShortcutsPreviewCard(
                                             y = nextOffset.y + (oldRow - newRow) * cellH,
                                         )
                                         draggingIndex = targetIdx
+                                        dragWorkingOrder = mutable
                                         haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
-                                        latestOnReorder(mutable)
                                     } else {
                                         dragOffset = nextOffset
                                     }
                                 },
                                 onDragEnd = {
+                                    val finalOrder = dragWorkingOrder
                                     if (draggingIndex != null) {
                                         haptics.performHapticFeedback(HapticFeedbackType.GestureEnd)
                                     }
+                                    if (finalOrder != null && finalOrder != latestPackages) {
+                                        latestOnReorder(finalOrder)
+                                    }
+                                    dragWorkingOrder = null
                                     draggingIndex = null
                                     dragOffset = Offset.Zero
                                 },
                                 onDragCancel = {
+                                    dragWorkingOrder = null
                                     draggingIndex = null
                                     dragOffset = Offset.Zero
                                 },
@@ -775,6 +823,8 @@ private fun ReorderableShortcutsPreviewCard(
                                                 translationY = dragOffset.y
                                                 scaleX = 1.08f
                                                 scaleY = 1.08f
+                                                shape = dragCardShape
+                                                clip = false
                                                 shadowElevation = 10f
                                             }
                                         },
@@ -784,7 +834,7 @@ private fun ReorderableShortcutsPreviewCard(
                                         verticalArrangement = Arrangement.spacedBy(3.dp),
                                         modifier = Modifier
                                             .fillMaxWidth()
-                                            .clip(RoundedCornerShape(12.dp))
+                                            .clip(dragCardShape)
                                             .background(
                                                 if (isDragging) {
                                                     MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.9f)

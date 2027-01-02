@@ -549,4 +549,12 @@
     <string name="title_restricted_settings_guide">Cho phép cài đặt bị hạn chế</string>
     <string name="title_shortcut_delete_category">Xóa danh mục</string>
     <string name="title_shortcut_rename_category">Đổi tên danh mục</string>
+    <string name="action_download_update">Tải bản cập nhật</string>
+    <string name="action_update_later">Để sau</string>
+    <string name="desc_clear_text">Xóa văn bản</string>
+    <string name="label_satellite_update">Cập nhật ứng dụng</string>
+    <string name="label_update_available_short">Cập nhật</string>
+    <string name="label_use_themed_app_icons">Biểu tượng theo chủ đề</string>
+    <string name="msg_themed_app_icons_desc">Tô màu biểu tượng ứng dụng trong capsule và lối tắt theo Material You</string>
+    <string name="title_update_available_bubble">Đã có bản cập nhật v%1$s</string>
 </resources>

@@ -237,4 +237,5 @@ class SetupViewModel @Inject constructor(
     fun dismissUpdatePrompt() = appUpdateRepository.dismissUpdatePrompt()
     fun installUpdate(apkFilePath: String): Boolean = appUpdateRepository.launchInstaller(apkFilePath)
     fun openUnknownSourcesSettings() = appUpdateRepository.openUnknownSourcesSettings()
+    fun notifyAppLocaleChanged() = overlayController.notifyAppLocaleChanged()
 }

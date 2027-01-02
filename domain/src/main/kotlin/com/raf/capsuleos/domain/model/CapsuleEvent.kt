@@ -161,6 +161,15 @@ sealed interface CapsuleEvent {
     /** In-app update download/install Live Activity state pushed by the overlay host. */
     data class AppUpdateLiveActivityUpdated(val liveActivity: CapsuleContent.LiveActivity?) : CapsuleEvent
 
+    /** Newly available release surfaced in the detached satellite bubble (null clears it). */
+    data class AppUpdateAvailableUpdated(val info: AppUpdateInfo?) : CapsuleEvent
+
+    /** User tapped Download inside the expanded update-available capsule card. */
+    data class StartAppUpdateDownload(val info: AppUpdateInfo) : CapsuleEvent
+
+    /** User tapped Later/Dismiss inside the expanded update-available capsule card. */
+    data object DismissAppUpdateAvailable : CapsuleEvent
+
     /** Starts the Quick Hub / Media sleep timer for [durationMinutes]. */
     data class StartSleepTimer(val durationMinutes: Int) : CapsuleEvent
 
@@ -210,4 +219,10 @@ sealed interface CapsuleEffect {
 
     /** Executes a user-defined Custom View action (open link, open app, copy text, share text). */
     data class ExecuteCustomViewAction(val action: CustomViewActionButton) : CapsuleEffect
+
+    /** Starts downloading and verifying the available release inside the overlay host. */
+    data class StartAppUpdateDownload(val info: AppUpdateInfo) : CapsuleEffect
+
+    /** Dismisses the available update bubble for the current check/session. */
+    data object DismissAppUpdateAvailable : CapsuleEffect
 }

@@ -86,6 +86,7 @@ fun AppSettingsScreen(
             if (event == Lifecycle.Event.ON_RESUME) {
                 activeLocaleTag = resolveCurrentLocaleTag()
                 canInstallPackages = viewModel.canRequestPackageInstalls()
+                viewModel.notifyAppLocaleChanged()
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
@@ -97,6 +98,7 @@ fun AppSettingsScreen(
     AppSettingsContent(
         appThemeMode = uiState.preferences.appThemeMode,
         useDynamicColor = uiState.preferences.useDynamicColor,
+        useThemedAppIcons = uiState.preferences.useThemedAppIcons,
         activeLocaleTag = activeLocaleTag,
         currentVersionName = viewModel.currentVersionName(),
         autoCheckAppUpdates = uiState.preferences.autoCheckAppUpdates,
@@ -112,6 +114,9 @@ fun AppSettingsScreen(
         onToggleDynamicColor = { enabled ->
             viewModel.updatePreferences { it.copy(useDynamicColor = enabled) }
         },
+        onToggleThemedAppIcons = { enabled ->
+            viewModel.updatePreferences { it.copy(useThemedAppIcons = enabled) }
+        },
         onSelectLanguageTag = { tag ->
             val localeList = if (tag.isEmpty()) {
                 LocaleListCompat.getEmptyLocaleList()
@@ -119,6 +124,7 @@ fun AppSettingsScreen(
                 LocaleListCompat.forLanguageTags(tag)
             }
             AppCompatDelegate.setApplicationLocales(localeList)
+            viewModel.notifyAppLocaleChanged()
             activeLocaleTag = resolveCurrentLocaleTag()
         },
         onExportBackup = {

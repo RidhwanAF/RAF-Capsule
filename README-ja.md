@@ -16,7 +16,7 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/Version-v1.9.0-1976D2" alt="Version v1.9.0" />
+  <img src="https://img.shields.io/badge/Version-v1.10.0-1976D2" alt="Version v1.10.0" />
   <img src="https://img.shields.io/badge/Min%20SDK-33%20(Android%2013)-3DDC84?logo=android&logoColor=white" alt="Min SDK 33" />
   <img src="https://img.shields.io/badge/Target%20SDK-37%20(Android%2017)-0078D7?logo=android&logoColor=white" alt="Target SDK 37" />
   <img src="https://img.shields.io/badge/Languages-14%20言語-9C27B0" alt="14 Languages" />
@@ -86,6 +86,7 @@
 - **メディアプレーヤー＆新音量ミキサー**: マルチセッション切替、LRC同期歌詞、オーディオ出力切替、ワンタップミュート＆パーセント表示付きフロスト音量ミキサー。
 - **フルスクリーン権限ハブ＋Shizuku＋Xiaomi HyperOS対応**: PC不要の **Shizuku** ワンタップ権限付与、ADB手順コピー、Xiaomi/Redmi/POCO端末専用のクラッシュ保護とバックグラウンド許可ショートカット。
 
+- **v1.10.0 新機能 — 更新バブル・テーマアイコン・スライダー同期・ショートカット＆カスタムビュー改善**: 利用可能なアプリ更新を独立ステータスバブルに表示（**アップデートを取得** / **あとで** カード付き、初期設定オン）。アルバムアートを除きカプセル内の全アプリアイコンを Material You カラーで着色する **テーマアイコン**（初期設定オフ）を追加。音量・明るさ・ライト・メディアシークバー・Now Brief のスライダーの巻き戻りを解消。カテゴリ消失・ドラッグ影形状・アイコン背景除去・上揃え・タブの1:1ドラッグ追従、カスタムビューの全入力欄クリア（`X`）ボタン＆入力順乱れ修正、カレンダー日付のアプリ言語連動、Pro横画面の上余白調整を実施。
 - **v1.9.0 新機能 — 単一ハプティクス・複数カテゴリ＆並び替えショートカット・24時間通知履歴・カスタムビュー・HyperOS/中国OEM互換性**: ボタン/スイッチの二重振動解消と再生クッキーボタン回転時のクリップ修正。最大 **8カテゴリ×10アプリ** の長押しドラッグ並び替えと、複数カテゴリ時の YouTube 風リキッドタブ（`HorizontalPager`）を追加。端末内保存・検索対応の **24時間通知履歴**、アイコン/文字/バナー/最大3アクションボタン対応の **カスタムビュー**、中国ROM向け直接 `WindowManager.addView` ホストと実行時互換性チェック、非表示時にWebSocketを切断する **相場ティッカー横長表示スケジュール**（`常時`/`10秒`/`15秒`/`30秒`/`1分`）、ローディング表示、プレビュー高さ拡大、Pro画面の横向き2カラム、統一スクロール上部シャドウ、ホーム設定カードの右矢印ナビ化に対応。
 
 **主要スタック (v1.9.0)**: Gradle `9.9.4` • AGP `9.5.3` • Kotlin `2.4.21` • KSP `2.3.16` • Compose BOM `2026.12.00` • Material 3 `1.5.0` • Hilt `2.61` • Navigation 3 `1.2.2` • OkHttp `5.5.1` • `kotlinx-serialization-json:1.13.0`

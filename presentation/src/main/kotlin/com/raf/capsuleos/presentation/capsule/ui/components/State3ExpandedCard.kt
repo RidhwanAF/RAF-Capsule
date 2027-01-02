@@ -18,6 +18,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.raf.capsuleos.domain.model.AppUpdateInfo
 import com.raf.capsuleos.domain.model.AudioStreamType
 import com.raf.capsuleos.domain.model.CameraAnchorPosition
 import com.raf.capsuleos.domain.model.CapsuleContent
@@ -103,6 +104,8 @@ fun State3ExpandedCard(
     onOpenAppShortcutsSettings: () -> Unit = {},
     onOpenVolumeMixer: () -> Unit = {},
     onExecuteCustomViewAction: (CustomViewActionButton) -> Unit = {},
+    onDownloadAppUpdate: (AppUpdateInfo) -> Unit = {},
+    onDismissAppUpdate: () -> Unit = {},
     sleepTimer: com.raf.capsuleos.domain.model.SleepTimerState = com.raf.capsuleos.domain.model.SleepTimerState(),
     stopwatch: com.raf.capsuleos.domain.model.StopwatchState = com.raf.capsuleos.domain.model.StopwatchState(),
     onStartSleepTimer: (Int) -> Unit = {},
@@ -366,6 +369,15 @@ fun State3ExpandedCard(
                     onSetRingerMode = onSetRingerMode,
                     modifier = sideInsetModifier,
                 )
+                is CapsuleContent.AppUpdateAvailable -> AppUpdateExpandedContent(
+                    info = active.info,
+                    topClearanceDp = effectiveTopClearanceDp,
+                    contentPaddingDp = contentPaddingDp,
+                    interactionsEnabled = interactionsEnabled,
+                    onDownloadUpdate = { onDownloadAppUpdate(active.info) },
+                    onDismissLater = onDismissAppUpdate,
+                    modifier = sideInsetModifier,
+                )
                 is CapsuleContent.Charging,
                 is CapsuleContent.BatteryPeek,
                 is CapsuleContent.NotificationSummary,
@@ -448,5 +460,6 @@ private fun state3CategoryKey(content: CapsuleContent): String = when (content) 
     is CapsuleContent.MarketTicker -> "market"
     is CapsuleContent.AppShortcuts -> "shortcuts"
     is CapsuleContent.CustomView -> "custom_view"
+    is CapsuleContent.AppUpdateAvailable -> "app_update:${content.info.versionCode}"
     else -> "other"
 }

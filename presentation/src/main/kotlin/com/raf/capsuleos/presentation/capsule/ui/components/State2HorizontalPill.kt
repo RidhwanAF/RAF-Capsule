@@ -55,6 +55,7 @@ import androidx.compose.material.icons.rounded.FlashlightOn
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.NotificationsOff
+import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material.icons.rounded.TrendingDown
 import androidx.compose.material.icons.rounded.TrendingUp
@@ -260,6 +261,7 @@ private fun estimateWrappedRightWingDp(content: CapsuleContent): Float {
             val label = content.pillText.ifBlank { "Custom" }
             label.length * charWidthDp + paddingHorizontalDp
         }
+        is CapsuleContent.AppUpdateAvailable -> "Update".length * charWidthDp + paddingHorizontalDp
         is CapsuleContent.NowBrief, CapsuleContent.Idle -> MIN_RIGHT_WING_DP
     }.coerceIn(MIN_RIGHT_WING_DP, MAX_RIGHT_WING_DP)
 }
@@ -664,9 +666,11 @@ private fun PrimaryLeftIcon(
                 }
             }
             is CapsuleContent.NotificationAlert -> {
-                val appBitmap = rememberDecodedBytes(active.iconBytes)
                 CircleImageOrIcon(
-                    bitmap = appBitmap,
+                    bitmap = null,
+                    packageName = active.packageName,
+                    iconBytes = active.iconBytes,
+                    isAppIcon = true,
                     fallbackIcon = Icons.Rounded.Notifications,
                     desc = active.appName,
                     tint = primaryColor,
@@ -710,9 +714,11 @@ private fun PrimaryLeftIcon(
                 )
             }
             is CapsuleContent.LiveActivity -> {
-                val appBitmap = rememberDecodedBytes(active.iconBytes)
                 CircleImageOrIcon(
-                    bitmap = appBitmap,
+                    bitmap = null,
+                    packageName = active.packageName,
+                    iconBytes = active.iconBytes,
+                    isAppIcon = true,
                     fallbackIcon = Icons.Rounded.Timer,
                     desc = active.title,
                     tint = primaryColor,
@@ -740,9 +746,11 @@ private fun PrimaryLeftIcon(
                 modifier = sharedMod.size(18.dp),
             )
             is CapsuleContent.CallAlert -> {
-                val appBitmap = rememberDecodedBytes(active.appIconBytes)
                 CircleImageOrIcon(
-                    bitmap = appBitmap,
+                    bitmap = null,
+                    packageName = active.packageName,
+                    iconBytes = active.appIconBytes,
+                    isAppIcon = true,
                     fallbackIcon = Icons.Rounded.Call,
                     desc = active.callerName,
                     tint = Color(0xFF2E9E5B),
@@ -807,6 +815,12 @@ private fun PrimaryLeftIcon(
             is CapsuleContent.CustomView -> Icon(
                 imageVector = customViewIconVector(active.pillIcon),
                 contentDescription = active.pillText.ifBlank { stringResource(R.string.title_custom_view) },
+                tint = primaryColor,
+                modifier = sharedMod.size(18.dp),
+            )
+            is CapsuleContent.AppUpdateAvailable -> Icon(
+                imageVector = Icons.Rounded.SystemUpdate,
+                contentDescription = stringResource(R.string.label_update_available_short),
                 tint = primaryColor,
                 modifier = sharedMod.size(18.dp),
             )
@@ -991,6 +1005,13 @@ private fun RightWingContent(
                 useMarquee = true,
                 modifier = modifier,
             )
+            is CapsuleContent.AppUpdateAvailable -> MarqueeValueText(
+                text = stringResource(R.string.label_update_available_short),
+                color = primaryColor,
+                fontWeight = FontWeight.Bold,
+                useMarquee = true,
+                modifier = modifier,
+            )
             is CapsuleContent.NowBrief, CapsuleContent.Idle -> Spacer(modifier = modifier.width(1.dp))
         }
     }
@@ -1000,6 +1021,9 @@ private fun RightWingContent(
 private fun CircleImageOrIcon(
     modifier: Modifier = Modifier,
     bitmap: ImageBitmap?,
+    packageName: String? = null,
+    iconBytes: ByteArray? = null,
+    isAppIcon: Boolean = false,
     fallbackIcon: ImageVector,
     desc: String,
     tint: Color,
@@ -1013,20 +1037,35 @@ private fun CircleImageOrIcon(
             .clip(CircleShape)
             .let { base -> if (bgTint != null) base.background(bgTint) else base },
     ) {
-        if (bitmap != null) {
-            Image(
-                bitmap = bitmap,
-                contentDescription = desc,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxSize(),
-            )
-        } else {
-            Icon(
-                imageVector = fallbackIcon,
-                contentDescription = desc,
-                tint = tint,
-                modifier = Modifier.size((sizeDp - 6).coerceAtLeast(12).dp),
-            )
+        when {
+            isAppIcon && (!packageName.isNullOrBlank() || iconBytes != null) -> {
+                com.raf.capsuleos.presentation.common.CapsuleAppIconImage(
+                    packageName = packageName,
+                    iconBytes = iconBytes,
+                    contentDescription = desc,
+                    size = sizeDp.dp,
+                    clipShape = CircleShape,
+                    fallbackVector = fallbackIcon,
+                    fallbackTint = tint,
+                    contentScale = ContentScale.Crop,
+                )
+            }
+            bitmap != null -> {
+                Image(
+                    bitmap = bitmap,
+                    contentDescription = desc,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
+            else -> {
+                Icon(
+                    imageVector = fallbackIcon,
+                    contentDescription = desc,
+                    tint = tint,
+                    modifier = Modifier.size((sizeDp - 6).coerceAtLeast(12).dp),
+                )
+            }
         }
     }
 }
@@ -1321,6 +1360,21 @@ fun LeftSatelliteBubbleIcon(
         modifier = modifier,
     ) { (active, _) ->
         when (active.source) {
+            SatelliteSource.APP_UPDATE -> Box(contentAlignment = Alignment.Center) {
+                Icon(
+                    imageVector = Icons.Rounded.SystemUpdate,
+                    contentDescription = stringResource(R.string.label_update_available_short),
+                    tint = primaryColor,
+                    modifier = Modifier.size(18.dp),
+                )
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .size(6.dp)
+                        .clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.tertiary),
+                )
+            }
             SatelliteSource.TORCH -> Icon(
                 imageVector = Icons.Rounded.FlashlightOn,
                 contentDescription = stringResource(R.string.desc_torch_icon),
@@ -1335,9 +1389,11 @@ fun LeftSatelliteBubbleIcon(
             )
             SatelliteSource.LIVE_ACTIVITY -> {
                 val live = active.content as? CapsuleContent.LiveActivity
-                val iconBitmap = rememberDecodedBytes(live?.iconBytes)
                 CircleImageOrIcon(
-                    bitmap = iconBitmap,
+                    bitmap = null,
+                    packageName = live?.packageName,
+                    iconBytes = live?.iconBytes,
+                    isAppIcon = true,
                     fallbackIcon = Icons.Rounded.Timer,
                     desc = live?.title ?: stringResource(R.string.desc_battery_icon),
                     tint = primaryColor,
@@ -1424,6 +1480,7 @@ private fun contentCarouselKey(content: CapsuleContent): String = when (content)
     is CapsuleContent.MarketTicker -> "market:${content.activeSymbol}"
     is CapsuleContent.AppShortcuts -> "shortcuts"
     is CapsuleContent.CustomView -> "custom_view"
+    is CapsuleContent.AppUpdateAvailable -> "app_update:${content.info.versionCode}"
     is CapsuleContent.NowBrief -> "brief"
     CapsuleContent.Idle -> "idle"
 }

@@ -549,4 +549,12 @@
     <string name="title_restricted_settings_guide">制限付き設定を許可</string>
     <string name="title_shortcut_delete_category">カテゴリを削除</string>
     <string name="title_shortcut_rename_category">カテゴリ名を変更</string>
+    <string name="action_download_update">アップデートを取得</string>
+    <string name="action_update_later">あとで</string>
+    <string name="desc_clear_text">テキストを消去</string>
+    <string name="label_satellite_update">アプリ更新</string>
+    <string name="label_update_available_short">更新</string>
+    <string name="label_use_themed_app_icons">テーマアイコン</string>
+    <string name="msg_themed_app_icons_desc">カプセルとショートカットのアイコンをMaterial Youの色に合わせます</string>
+    <string name="title_update_available_bubble">アップデート v%1$s が利用可能です</string>
 </resources>

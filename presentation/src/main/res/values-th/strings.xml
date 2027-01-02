@@ -549,4 +549,12 @@
     <string name="title_restricted_settings_guide">อนุญาตการตั้งค่าที่จำกัด</string>
     <string name="title_shortcut_delete_category">ลบหมวดหมู่</string>
     <string name="title_shortcut_rename_category">เปลี่ยนชื่อหมวดหมู่</string>
+    <string name="action_download_update">ดาวน์โหลดอัปเดต</string>
+    <string name="action_update_later">ภายหลัง</string>
+    <string name="desc_clear_text">ล้างข้อความ</string>
+    <string name="label_satellite_update">อัปเดตแอป</string>
+    <string name="label_update_available_short">อัปเดต</string>
+    <string name="label_use_themed_app_icons">ไอคอนแอปตามธีม</string>
+    <string name="msg_themed_app_icons_desc">ปรับสีไอคอนแอปในแคปซูลและทางลัดด้วยสี Material You</string>
+    <string name="title_update_available_bubble">มีอัปเดต v%1$s พร้อมใช้งาน</string>
 </resources>
