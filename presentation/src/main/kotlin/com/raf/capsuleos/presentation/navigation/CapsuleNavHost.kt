@@ -23,6 +23,8 @@ import com.raf.capsuleos.presentation.customization.AnimationCustomizationScreen
 import com.raf.capsuleos.presentation.customization.CustomizationScreen
 import com.raf.capsuleos.presentation.permissions.PermissionsScreen
 import com.raf.capsuleos.presentation.profeatures.AppShortcutsSettingsScreen
+import com.raf.capsuleos.presentation.profeatures.CustomViewSettingsScreen
+import com.raf.capsuleos.presentation.profeatures.NotificationHistoryScreen
 import com.raf.capsuleos.presentation.profeatures.MarketTickerSettingsScreen
 import com.raf.capsuleos.presentation.profeatures.NotificationRulesScreen
 import com.raf.capsuleos.presentation.setup.SetupScreen
@@ -149,6 +151,16 @@ fun CapsuleNavHost(
                             }
                         },
                         onOpenAnimationStudio = openAnimationStudio,
+                        onOpenNotificationHistory = {
+                            if (backStack.lastOrNull() != CapsuleRoute.NotificationHistory) {
+                                backStack.add(CapsuleRoute.NotificationHistory)
+                            }
+                        },
+                        onOpenCustomViewSettings = {
+                            if (backStack.lastOrNull() != CapsuleRoute.CustomViewSettings) {
+                                backStack.add(CapsuleRoute.CustomViewSettings)
+                            }
+                        },
                     )
                 }
                 entry<CapsuleRoute.CameraPosition> {
@@ -231,6 +243,20 @@ fun CapsuleNavHost(
                 }
                 entry<CapsuleRoute.AppShortcutsSettings> {
                     AppShortcutsSettingsScreen(
+                        sharedTransitionScope = this@SharedTransitionLayout,
+                        animatedVisibilityScope = LocalNavAnimatedContentScope.current,
+                        onBack = popBack,
+                    )
+                }
+                entry<CapsuleRoute.NotificationHistory> {
+                    NotificationHistoryScreen(
+                        sharedTransitionScope = this@SharedTransitionLayout,
+                        animatedVisibilityScope = LocalNavAnimatedContentScope.current,
+                        onBack = popBack,
+                    )
+                }
+                entry<CapsuleRoute.CustomViewSettings> {
+                    CustomViewSettingsScreen(
                         sharedTransitionScope = this@SharedTransitionLayout,
                         animatedVisibilityScope = LocalNavAnimatedContentScope.current,
                         onBack = popBack,

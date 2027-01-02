@@ -79,6 +79,7 @@ import com.raf.capsuleos.domain.model.ExpandedMediaGlowEffect
 import com.raf.capsuleos.domain.model.HorizontalMediaGlowStyle
 import com.raf.capsuleos.domain.model.MediaAnimationColorMode
 import com.raf.capsuleos.presentation.common.CapsuleHapticSwitch
+import com.raf.capsuleos.presentation.common.CapsuleLoadingContent
 import com.raf.capsuleos.presentation.common.CapsuleTactileTextButton
 import com.raf.capsuleos.presentation.common.CapsuleTactileTonalButton
 import com.raf.capsuleos.domain.model.SatellitePosition
@@ -133,9 +134,6 @@ fun IndicatorsAndMediaCard(
                     label = stringResource(R.string.label_enable_neuron_glow),
                     checked = preferences.enableNeuronGlow,
                     onCheckedChange = { checked ->
-                        haptics.performHapticFeedback(
-                            if (checked) HapticFeedbackType.ToggleOn else HapticFeedbackType.ToggleOff,
-                        )
                         onUpdatePreferences { it.copy(enableNeuronGlow = checked) }
                     },
                     modifier = itemMod,
@@ -144,9 +142,6 @@ fun IndicatorsAndMediaCard(
                     label = stringResource(R.string.label_enable_outer_neuron_glow),
                     checked = preferences.enableOuterNeuronGlow,
                     onCheckedChange = { checked ->
-                        haptics.performHapticFeedback(
-                            if (checked) HapticFeedbackType.ToggleOn else HapticFeedbackType.ToggleOff,
-                        )
                         onUpdatePreferences { it.copy(enableOuterNeuronGlow = checked) }
                     },
                     modifier = itemMod,
@@ -155,9 +150,6 @@ fun IndicatorsAndMediaCard(
                     label = stringResource(R.string.label_show_battery_on_ring),
                     checked = preferences.showBatteryOnCameraRing,
                     onCheckedChange = { checked ->
-                        haptics.performHapticFeedback(
-                            if (checked) HapticFeedbackType.ToggleOn else HapticFeedbackType.ToggleOff,
-                        )
                         onUpdatePreferences { it.copy(showBatteryOnCameraRing = checked) }
                     },
                     modifier = itemMod,
@@ -165,10 +157,7 @@ fun IndicatorsAndMediaCard(
             }
             if (onOpenAnimationStudio != null) {
                 CapsuleTactileTonalButton(
-                    onClick = {
-                        haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
-                        onOpenAnimationStudio()
-                    },
+                    onClick = onOpenAnimationStudio,
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(top = 6.dp),
@@ -197,9 +186,6 @@ fun IndicatorsAndMediaCard(
                     label = stringResource(R.string.label_enable_bluetooth_alerts),
                     checked = preferences.enableBluetoothAlerts,
                     onCheckedChange = { checked ->
-                        haptics.performHapticFeedback(
-                            if (checked) HapticFeedbackType.ToggleOn else HapticFeedbackType.ToggleOff,
-                        )
                         onUpdatePreferences { it.copy(enableBluetoothAlerts = checked) }
                     },
                     modifier = itemMod,
@@ -208,9 +194,6 @@ fun IndicatorsAndMediaCard(
                     label = stringResource(R.string.label_enable_call_auto_expand),
                     checked = preferences.enableCallAutoExpand,
                     onCheckedChange = { checked ->
-                        haptics.performHapticFeedback(
-                            if (checked) HapticFeedbackType.ToggleOn else HapticFeedbackType.ToggleOff,
-                        )
                         onUpdatePreferences { it.copy(enableCallAutoExpand = checked) }
                     },
                     modifier = itemMod,
@@ -283,9 +266,6 @@ fun IndicatorsAndMediaCard(
                 label = stringResource(R.string.label_enable_left_satellite),
                 checked = preferences.enableLeftSatelliteBubble,
                 onCheckedChange = { checked ->
-                    haptics.performHapticFeedback(
-                        if (checked) HapticFeedbackType.ToggleOn else HapticFeedbackType.ToggleOff,
-                    )
                     onUpdatePreferences { it.copy(enableLeftSatelliteBubble = checked) }
                 },
             )
@@ -340,9 +320,6 @@ fun IndicatorsAndMediaCard(
                             leadingIcon = Icons.Rounded.FlashlightOn,
                             checked = preferences.showTorchInSatellite,
                             onCheckedChange = { checked ->
-                                haptics.performHapticFeedback(
-                                    if (checked) HapticFeedbackType.ToggleOn else HapticFeedbackType.ToggleOff,
-                                )
                                 onUpdatePreferences { it.copy(showTorchInSatellite = checked) }
                             },
                             modifier = itemMod,
@@ -352,9 +329,6 @@ fun IndicatorsAndMediaCard(
                             leadingIcon = Icons.Rounded.WifiTethering,
                             checked = preferences.showHotspotInSatellite,
                             onCheckedChange = { checked ->
-                                haptics.performHapticFeedback(
-                                    if (checked) HapticFeedbackType.ToggleOn else HapticFeedbackType.ToggleOff,
-                                )
                                 onUpdatePreferences { it.copy(showHotspotInSatellite = checked) }
                             },
                             modifier = itemMod,
@@ -364,9 +338,6 @@ fun IndicatorsAndMediaCard(
                             leadingIcon = Icons.Rounded.Timer,
                             checked = preferences.showLiveActivityInSatellite,
                             onCheckedChange = { checked ->
-                                haptics.performHapticFeedback(
-                                    if (checked) HapticFeedbackType.ToggleOn else HapticFeedbackType.ToggleOff,
-                                )
                                 onUpdatePreferences { it.copy(showLiveActivityInSatellite = checked) }
                             },
                             modifier = itemMod,
@@ -376,9 +347,6 @@ fun IndicatorsAndMediaCard(
                             leadingIcon = Icons.Rounded.AirplanemodeActive,
                             checked = preferences.showAirplaneInSatellite,
                             onCheckedChange = { checked ->
-                                haptics.performHapticFeedback(
-                                    if (checked) HapticFeedbackType.ToggleOn else HapticFeedbackType.ToggleOff,
-                                )
                                 onUpdatePreferences { it.copy(showAirplaneInSatellite = checked) }
                             },
                             modifier = itemMod,
@@ -388,9 +356,6 @@ fun IndicatorsAndMediaCard(
                             leadingIcon = Icons.Rounded.DoNotDisturbOn,
                             checked = preferences.showDndInSatellite,
                             onCheckedChange = { checked ->
-                                haptics.performHapticFeedback(
-                                    if (checked) HapticFeedbackType.ToggleOn else HapticFeedbackType.ToggleOff,
-                                )
                                 onUpdatePreferences { it.copy(showDndInSatellite = checked) }
                             },
                             modifier = itemMod,
@@ -400,9 +365,6 @@ fun IndicatorsAndMediaCard(
                             leadingIcon = Icons.Rounded.BatterySaver,
                             checked = preferences.showBatterySaverInSatellite,
                             onCheckedChange = { checked ->
-                                haptics.performHapticFeedback(
-                                    if (checked) HapticFeedbackType.ToggleOn else HapticFeedbackType.ToggleOff,
-                                )
                                 onUpdatePreferences { it.copy(showBatterySaverInSatellite = checked) }
                             },
                             modifier = itemMod,
@@ -412,9 +374,6 @@ fun IndicatorsAndMediaCard(
                             leadingIcon = Icons.Rounded.VpnKey,
                             checked = preferences.showVpnInSatellite,
                             onCheckedChange = { checked ->
-                                haptics.performHapticFeedback(
-                                    if (checked) HapticFeedbackType.ToggleOn else HapticFeedbackType.ToggleOff,
-                                )
                                 onUpdatePreferences { it.copy(showVpnInSatellite = checked) }
                             },
                             modifier = itemMod,
@@ -424,9 +383,6 @@ fun IndicatorsAndMediaCard(
                             leadingIcon = Icons.Rounded.NotificationsOff,
                             checked = preferences.showRingerMutedInSatellite,
                             onCheckedChange = { checked ->
-                                haptics.performHapticFeedback(
-                                    if (checked) HapticFeedbackType.ToggleOn else HapticFeedbackType.ToggleOff,
-                                )
                                 onUpdatePreferences { it.copy(showRingerMutedInSatellite = checked) }
                             },
                             modifier = itemMod,
@@ -436,9 +392,6 @@ fun IndicatorsAndMediaCard(
                             leadingIcon = Icons.Rounded.DataSaverOn,
                             checked = preferences.showDataSaverInSatellite,
                             onCheckedChange = { checked ->
-                                haptics.performHapticFeedback(
-                                    if (checked) HapticFeedbackType.ToggleOn else HapticFeedbackType.ToggleOff,
-                                )
                                 onUpdatePreferences { it.copy(showDataSaverInSatellite = checked) }
                             },
                             modifier = itemMod,
@@ -550,9 +503,6 @@ fun IndicatorsAndMediaCard(
                         label = stringResource(R.string.label_keep_expanded_media_glow),
                         checked = preferences.keepExpandedMediaGlowAlways,
                         onCheckedChange = { checked ->
-                            haptics.performHapticFeedback(
-                                if (checked) HapticFeedbackType.ToggleOn else HapticFeedbackType.ToggleOff,
-                            )
                             onUpdatePreferences { it.copy(keepExpandedMediaGlowAlways = checked) }
                         },
                         modifier = itemMod,
@@ -561,9 +511,6 @@ fun IndicatorsAndMediaCard(
                         label = stringResource(R.string.label_keep_outer_media_glow),
                         checked = preferences.keepOuterMediaGlowAlways,
                         onCheckedChange = { checked ->
-                            haptics.performHapticFeedback(
-                                if (checked) HapticFeedbackType.ToggleOn else HapticFeedbackType.ToggleOff,
-                            )
                             onUpdatePreferences { it.copy(keepOuterMediaGlowAlways = checked) }
                         },
                         modifier = itemMod,
@@ -572,9 +519,6 @@ fun IndicatorsAndMediaCard(
                         label = stringResource(R.string.label_enable_wavy_media_seekbar),
                         checked = preferences.enableWavyMediaSeekbar,
                         onCheckedChange = { checked ->
-                            haptics.performHapticFeedback(
-                                if (checked) HapticFeedbackType.ToggleOn else HapticFeedbackType.ToggleOff,
-                            )
                             onUpdatePreferences { it.copy(enableWavyMediaSeekbar = checked) }
                         },
                         modifier = itemMod,
@@ -722,9 +666,11 @@ private fun MutedNotificationAppsDialog(
     val context = LocalContext.current
     var query by remember { mutableStateOf("") }
     var apps by remember { mutableStateOf<List<MutedAppEntry>>(emptyList()) }
+    var isLoadingApps by remember { mutableStateOf(true) }
 
     LaunchedEffect(context) {
-        apps = withContext(Dispatchers.IO) {
+        try {
+            apps = withContext(Dispatchers.IO) {
             val pm = context.packageManager
             val launcherIntent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
             pm.queryIntentActivities(launcherIntent, 0)
@@ -740,6 +686,9 @@ private fun MutedNotificationAppsDialog(
                     MutedAppEntry(packageName = pkg, label = label, icon = bmp)
                 }
                 .sortedBy { it.label.lowercase() }
+            }
+        } finally {
+            isLoadingApps = false
         }
     }
 
@@ -765,7 +714,12 @@ private fun MutedNotificationAppsDialog(
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                 )
-                LazyColumn(
+                if (isLoadingApps) {
+                    CapsuleLoadingContent(
+                        message = stringResource(R.string.msg_loading_apps),
+                        modifier = Modifier.heightIn(min = 160.dp, max = 320.dp),
+                    )
+                } else LazyColumn(
                     modifier = Modifier
                         .fillMaxWidth()
                         .heightIn(max = 320.dp),

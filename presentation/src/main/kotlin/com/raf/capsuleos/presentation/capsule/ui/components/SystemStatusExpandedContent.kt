@@ -46,7 +46,6 @@ import com.raf.capsuleos.domain.model.RingerModeState
 import com.raf.capsuleos.domain.model.SystemStatusKind
 import com.raf.capsuleos.presentation.R
 import com.raf.capsuleos.presentation.common.CapsuleExpressiveSurface
-import com.raf.capsuleos.presentation.common.rememberCapsuleHaptics
 
 /**
  * State 3 expanded card for active system modes surfaced from the left satellite bubble
@@ -66,7 +65,6 @@ fun SystemStatusExpandedContent(
     onOpenSystemStatusSettings: (SystemStatusKind) -> Unit,
     onSetRingerMode: (RingerModeState) -> Unit,
 ) {
-    val haptics = rememberCapsuleHaptics()
     val primary = MaterialTheme.colorScheme.primary
     val title = systemStatusTitle(status.kind)
     val icon = systemStatusIcon(status)
@@ -135,7 +133,6 @@ fun SystemStatusExpandedContent(
                         CapsuleExpressiveSurface(
                             enabled = interactionsEnabled,
                             onClick = {
-                                haptics.click()
                                 onUserInteraction()
                                 onSetRingerMode(RingerModeState.NORMAL)
                             },
@@ -171,7 +168,6 @@ fun SystemStatusExpandedContent(
                     CapsuleExpressiveSurface(
                         enabled = interactionsEnabled,
                         onClick = {
-                            haptics.click()
                             onUserInteraction()
                             onOpenSystemStatusSettings(status.kind)
                         },
@@ -273,7 +269,6 @@ fun SystemStatusExpandedContent(
                         CapsuleExpressiveSurface(
                             enabled = interactionsEnabled,
                             onClick = {
-                                haptics.click()
                                 onUserInteraction()
                                 onSetRingerMode(RingerModeState.NORMAL)
                             },
@@ -311,7 +306,6 @@ fun SystemStatusExpandedContent(
                     CapsuleExpressiveSurface(
                         enabled = interactionsEnabled,
                         onClick = {
-                            haptics.click()
                             onUserInteraction()
                             onOpenSystemStatusSettings(status.kind)
                         },

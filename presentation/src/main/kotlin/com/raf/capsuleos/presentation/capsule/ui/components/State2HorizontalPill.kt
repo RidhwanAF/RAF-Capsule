@@ -108,6 +108,7 @@ import com.raf.capsuleos.domain.model.UnlockMethod
 import com.raf.capsuleos.presentation.R
 import com.raf.capsuleos.presentation.capsule.ui.CapsuleBeatEnvelopeState
 import com.raf.capsuleos.presentation.capsule.ui.rememberCapsuleBeatEnvelope
+import com.raf.capsuleos.presentation.common.customViewIconVector
 import com.raf.capsuleos.presentation.common.rememberCachedImageBitmap
 import com.raf.capsuleos.presentation.shader.AlbumGlowRingShader
 import com.raf.capsuleos.presentation.shader.NeuralBorderShader
@@ -251,8 +252,13 @@ private fun estimateWrappedRightWingDp(content: CapsuleContent): Float {
             return (priceText.length * 7.2f + 22f).coerceIn(44f, 82f)
         }
         is CapsuleContent.AppShortcuts -> {
-            val len = if (content.apps.isEmpty()) "Apps".length else "Apps (${content.apps.size})".length
+            val count = content.totalAppCount
+            val len = if (count == 0) "Apps".length else "Apps ($count)".length
             len * charWidthDp + paddingHorizontalDp
+        }
+        is CapsuleContent.CustomView -> {
+            val label = content.pillText.ifBlank { "Custom" }
+            label.length * charWidthDp + paddingHorizontalDp
         }
         is CapsuleContent.NowBrief, CapsuleContent.Idle -> MIN_RIGHT_WING_DP
     }.coerceIn(MIN_RIGHT_WING_DP, MAX_RIGHT_WING_DP)
@@ -798,6 +804,12 @@ private fun PrimaryLeftIcon(
                 tint = primaryColor,
                 modifier = sharedMod.size(18.dp),
             )
+            is CapsuleContent.CustomView -> Icon(
+                imageVector = customViewIconVector(active.pillIcon),
+                contentDescription = active.pillText.ifBlank { stringResource(R.string.title_custom_view) },
+                tint = primaryColor,
+                modifier = sharedMod.size(18.dp),
+            )
             is CapsuleContent.NowBrief, CapsuleContent.Idle -> Spacer(modifier = modifier.size(18.dp))
         }
     }
@@ -962,11 +974,18 @@ private fun RightWingContent(
                 )
             }
             is CapsuleContent.AppShortcuts -> MarqueeValueText(
-                text = if (active.apps.isEmpty()) {
+                text = if (active.totalAppCount == 0) {
                     stringResource(R.string.label_app_shortcuts_pill_empty)
                 } else {
-                    stringResource(R.string.label_app_shortcuts_pill, active.apps.size)
+                    stringResource(R.string.label_app_shortcuts_pill, active.totalAppCount)
                 },
+                color = primaryColor,
+                fontWeight = FontWeight.Bold,
+                useMarquee = true,
+                modifier = modifier,
+            )
+            is CapsuleContent.CustomView -> MarqueeValueText(
+                text = active.pillText.ifBlank { stringResource(R.string.title_custom_view) },
                 color = primaryColor,
                 fontWeight = FontWeight.Bold,
                 useMarquee = true,
@@ -1404,6 +1423,7 @@ private fun contentCarouselKey(content: CapsuleContent): String = when (content)
     is CapsuleContent.LiveActivity -> "live:${content.key}"
     is CapsuleContent.MarketTicker -> "market:${content.activeSymbol}"
     is CapsuleContent.AppShortcuts -> "shortcuts"
+    is CapsuleContent.CustomView -> "custom_view"
     is CapsuleContent.NowBrief -> "brief"
     CapsuleContent.Idle -> "idle"
 }

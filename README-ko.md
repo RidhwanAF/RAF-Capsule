@@ -16,7 +16,7 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/Version-v1.8.0-1976D2" alt="Version v1.8.0" />
+  <img src="https://img.shields.io/badge/Version-v1.9.0-1976D2" alt="Version v1.9.0" />
   <img src="https://img.shields.io/badge/Min%20SDK-33%20(Android%2013)-3DDC84?logo=android&logoColor=white" alt="Min SDK 33" />
   <img src="https://img.shields.io/badge/Target%20SDK-37%20(Android%2017)-0078D7?logo=android&logoColor=white" alt="Target SDK 37" />
   <img src="https://img.shields.io/badge/Languages-14개%20언어-9C27B0" alt="14 Languages" />
@@ -75,7 +75,9 @@
 - **미디어 플레이어, LRC 가사 & 볼륨 믹서**: 다중 미디어 세션, 실시간 가사, 오디오 출력 전환, 탭 음소거 및 퍼센트 표시가 적용된 M3 Expressive 볼륨 믹서.
 - **전용 권한 허브 + Shizuku + Xiaomi HyperOS 호환성**: PC 없이 **Shizuku**로 원탭 `WRITE_SECURE_SETTINGS` 부여, ADB 명령어 복사, Xiaomi/Redmi/POCO 전용 백그라운드 보호.
 
-**최신 스택 (v1.8.0)**: Gradle `9.9.4` • AGP `9.5.3` • Kotlin `2.4.21` • KSP `2.3.16` • Compose BOM `2026.12.00` • Material 3 `1.5.0` • Hilt `2.61` • Navigation 3 `1.2.2` • OkHttp `5.5.1` • `kotlinx-serialization-json:1.13.0`
+- **v1.9.0 업데이트 — 단일 햅틱·다중 카테고리 바로가기·24시간 알림 기록·사용자 지정 보기·HyperOS/중국 OEM 호환**: 버튼/스위치 이중 진동 해결 및 재생 쿠키 회전 잘림 수정; 최대 **8개 카테고리×10개 앱** 드래그 앤 드롭 정렬 및 YouTube 스타일 리퀴드 칩 탭(`HorizontalPager`); 검색 가능한 기기 내 **24시간 알림 기록**; 아이콘·문구·배너·최대 3개 작업 버튼의 **사용자 지정 보기**; 중국 ROM 직접 `WindowManager.addView` 호스트 및 실시간 호환성 점검; 대기 중 WebSocket을 끊는 **시세 티커 가로 표시 주기**(`항상`/`10초`/`15초`/`30초`/`1분`); 로딩 표시, 프리뷰/시뮬레이션 높이 확대, Pro 기능 가로 2열 레이아웃, 상단 스크롤 그림자 통일, 홈 설정 카드 화살표 전용 이동 적용.
+
+**최신 스택 (v1.9.0)**: Gradle `9.9.4` • AGP `9.5.3` • Kotlin `2.4.21` • KSP `2.3.16` • Compose BOM `2026.12.00` • Material 3 `1.5.0` • Hilt `2.61` • Navigation 3 `1.2.2` • OkHttp `5.5.1` • `kotlinx-serialization-json:1.13.0`
 
 ---
 

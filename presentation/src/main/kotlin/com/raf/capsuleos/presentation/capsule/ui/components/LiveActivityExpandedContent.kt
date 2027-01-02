@@ -49,7 +49,6 @@ import androidx.compose.ui.unit.sp
 import com.raf.capsuleos.domain.model.CapsuleContent
 import com.raf.capsuleos.presentation.R
 import com.raf.capsuleos.presentation.common.CapsuleExpressiveSurface
-import com.raf.capsuleos.presentation.common.rememberCapsuleHaptics
 import kotlinx.coroutines.delay
 import kotlin.time.Duration.Companion.milliseconds
 
@@ -111,7 +110,6 @@ fun LiveActivityExpandedContent(
     onOpenLiveActivityApp: () -> Unit,
     onTriggerLiveActivityAction: (Int) -> Unit = {},
 ) {
-    val haptics = rememberCapsuleHaptics()
     val primary = MaterialTheme.colorScheme.primary
     val liveStatusText = rememberLiveActivityStatusText(liveActivity)
     val iconBitmap = remember(liveActivity.iconBytes) {
@@ -363,7 +361,6 @@ fun LiveActivityExpandedContent(
                         CapsuleExpressiveSurface(
                             enabled = interactionsEnabled,
                             onClick = {
-                                haptics.click()
                                 onUserInteraction()
                                 onTriggerLiveActivityAction(action.actionId)
                             },
@@ -395,7 +392,6 @@ fun LiveActivityExpandedContent(
                     CapsuleExpressiveSurface(
                         enabled = interactionsEnabled,
                         onClick = {
-                            haptics.click()
                             onUserInteraction()
                             onOpenLiveActivityApp()
                         },
@@ -421,7 +417,6 @@ fun LiveActivityExpandedContent(
                 CapsuleExpressiveSurface(
                     enabled = interactionsEnabled,
                     onClick = {
-                        haptics.click()
                         onUserInteraction()
                         onOpenLiveActivityApp()
                     },

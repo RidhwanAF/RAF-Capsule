@@ -80,7 +80,7 @@ import kotlin.math.roundToInt
 fun CapsulePhoneMockup(
     modifier: Modifier = Modifier,
     uiState: SimulationUiState,
-    viewportHeight: Dp = 364.dp,
+    viewportHeight: Dp = 428.dp,
     onMockupWidthMeasured: (Float) -> Unit,
     onResolveExpandTarget: () -> CapsuleContent,
     onResolveCollapseTarget: () -> Pair<CapsuleVisualState, CapsuleContent>,
@@ -474,6 +474,7 @@ private fun MockupAnimatedCapsuleLayer(
                 onOpenAppShortcuts = { onEvent(CapsuleEvent.ExpandAppShortcuts) },
                 onOpenAppShortcutsSettings = { onEvent(CapsuleEvent.OpenAppShortcutsSettings) },
                 onOpenVolumeMixer = { onEvent(CapsuleEvent.ExpandVolumeMixer) },
+                onExecuteCustomViewAction = { action -> onEvent(CapsuleEvent.ExecuteCustomViewAction(action)) },
                 onStartSleepTimer = { onEvent(CapsuleEvent.StartSleepTimer(it)) },
                 onCancelSleepTimer = { onEvent(CapsuleEvent.CancelSleepTimer) },
                 modifier = Modifier.fillMaxSize(),

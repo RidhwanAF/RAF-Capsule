@@ -24,6 +24,7 @@ import com.raf.capsuleos.domain.model.CapsuleEvent
 import com.raf.capsuleos.domain.model.CapsulePreferences
 import com.raf.capsuleos.domain.model.CapsuleVisualState
 import com.raf.capsuleos.presentation.R
+import com.raf.capsuleos.presentation.capsule.ui.computeCapsuleLayoutDpSpec
 import com.raf.capsuleos.presentation.navigation.CustomizationSection
 import com.raf.capsuleos.presentation.setup.SetupFeedback
 import com.raf.capsuleos.presentation.setup.SetupViewModel
@@ -86,8 +87,14 @@ fun CustomizationScreen(
 
     val isExpandedPreview =
         simUiState.capsuleUiState.visualState == CapsuleVisualState.STATE3_FULL_EXPANDED
+    val previewSpec = computeCapsuleLayoutDpSpec(simUiState.capsuleUiState)
+    val previewTargetDp = if (isExpandedPreview) {
+        (previewSpec.topYDp + previewSpec.heightDp + 46f).coerceIn(412f, 472f)
+    } else {
+        196f
+    }
     val previewHeight by animateDpAsState(
-        targetValue = if (isExpandedPreview) 340.dp else 184.dp,
+        targetValue = previewTargetDp.dp,
         animationSpec = spring(dampingRatio = 0.82f, stiffness = 410f),
         label = "customizationPreviewHeight",
     )
@@ -105,7 +112,7 @@ fun CustomizationScreen(
         livePreviewContent = {
             BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
                 val effectivePreviewHeight = if (constraints.hasBoundedHeight) {
-                    maxHeight.coerceIn(184.dp, 340.dp)
+                    maxHeight.coerceIn(196.dp, 520.dp)
                 } else {
                     previewHeight
                 }

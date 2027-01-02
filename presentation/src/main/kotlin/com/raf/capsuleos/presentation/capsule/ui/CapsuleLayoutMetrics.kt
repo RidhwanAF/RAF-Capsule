@@ -352,10 +352,22 @@ internal fun computeCapsuleLayoutDpSpec(
                     is CapsuleContent.Volume -> 276f
                     is CapsuleContent.NowBrief -> 330f
                     is CapsuleContent.MarketTicker -> 324f
-                    is CapsuleContent.AppShortcuts -> when {
-                        content.apps.size > 5 -> 232f
-                        content.apps.isEmpty() -> 192f
-                        else -> 172f
+                    is CapsuleContent.AppShortcuts -> {
+                        val cats = content.effectiveCategories
+                        val maxAppsInAnyCat = cats.maxOfOrNull { it.apps.size } ?: 0
+                        val tabStripBonusDp = if (cats.size > 1) 40f else 0f
+                        when {
+                            content.totalAppCount == 0 -> 192f
+                            maxAppsInAnyCat > 5 -> 228f + tabStripBonusDp
+                            else -> 168f + tabStripBonusDp
+                        }
+                    }
+                    is CapsuleContent.CustomView -> {
+                        val hasImage = content.imageBytes != null
+                        val hasBody = content.expandedBody.isNotBlank()
+                        val hasActions = content.actions.isNotEmpty()
+                        (150f + (if (hasImage) 104f else 0f) + (if (hasBody) 44f else 0f) + (if (hasActions) 48f else 0f))
+                            .coerceIn(168f, 356f)
                     }
                     is CapsuleContent.NotificationAlert -> computeNotificationExpandedHeightDp(content)
                     else -> 154f

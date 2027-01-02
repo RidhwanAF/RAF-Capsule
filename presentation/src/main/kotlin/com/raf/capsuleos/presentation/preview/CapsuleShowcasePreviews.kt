@@ -110,8 +110,6 @@ fun PreviewHomeSetupDashboard() {
             onOpenCustomizationSection = {},
             onOpenSimulation = {},
             onOpenAppSettings = {},
-            onAutoDetectCamera = {},
-            onUpdatePreferences = {},
             onTestVolume = {},
             onTestAlarm = {},
             onTestUnlock = {},

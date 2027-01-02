@@ -27,8 +27,8 @@ android {
         applicationId = "com.raf.capsuleos"
         minSdk = 33
         targetSdk = 37
-        versionCode = 16
-        versionName = "1.8.0"
+        versionCode = 17
+        versionName = "1.9.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }

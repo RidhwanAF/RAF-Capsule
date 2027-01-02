@@ -28,6 +28,34 @@ data class AppShortcutItem(
     }
 }
 
+/** Maximum number of launcher apps permitted inside a single shortcut category. */
+const val MAX_SHORTCUT_APPS_PER_CATEGORY = 10
+
+/** Maximum number of user-created shortcut categories. */
+const val MAX_SHORTCUT_CATEGORIES = 8
+
+/**
+ * Persisted user-configured shortcut category holding an ordered list of launcher package names.
+ *
+ * @property id Stable unique identifier for the category.
+ * @property name Display name shown on the tab strip and settings chip (editable by user).
+ * @property appPackages Ordered launcher package names (max [MAX_SHORTCUT_APPS_PER_CATEGORY]).
+ */
+data class AppShortcutCategoryConfig(
+    val id: String,
+    val name: String,
+    val appPackages: List<String> = emptyList(),
+)
+
+/**
+ * Resolved shortcut category pairing its name and ID with decoded [AppShortcutItem] icons/labels.
+ */
+data class ResolvedAppShortcutCategory(
+    val id: String,
+    val name: String,
+    val apps: List<AppShortcutItem> = emptyList(),
+)
+
 /**
  * Media sleep timer countdown state hosted by the coordinator.
  */

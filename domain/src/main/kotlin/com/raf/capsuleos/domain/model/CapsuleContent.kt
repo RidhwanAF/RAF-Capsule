@@ -460,11 +460,57 @@ sealed interface CapsuleContent {
     /**
      * User-curated app shortcuts grid shown when swiping horizontally on the idle camera pill.
      *
-     * @property apps Ordered selected launcher applications (max 10, rendered in up to 2 rows).
+     * @property apps Ordered apps in the primary category (kept for backward compatibility).
+     * @property categories Ordered shortcut categories (each holding up to 10 apps).
      */
     data class AppShortcuts(
-        val apps: List<AppShortcutItem>,
-    ) : CapsuleContent
+        val apps: List<AppShortcutItem> = emptyList(),
+        val categories: List<ResolvedAppShortcutCategory> = emptyList(),
+    ) : CapsuleContent {
+        /** Non-empty category list falling back to a single category wrapping [apps]. */
+        val effectiveCategories: List<ResolvedAppShortcutCategory>
+            get() = categories.ifEmpty {
+                listOf(ResolvedAppShortcutCategory(id = "cat_1", name = "Apps", apps = apps))
+            }
+
+        /** Total number of apps configured across every shortcut category. */
+        val totalAppCount: Int
+            get() = if (categories.isNotEmpty()) categories.sumOf { it.apps.size } else apps.size
+    }
+
+    /**
+     * User-customizable horizontal pill and full expanded card with optional image, text,
+     * and up to 3 interactive action buttons.
+     */
+    data class CustomView(
+        val pillIcon: CustomViewIconKind = CustomViewIconKind.STAR,
+        val pillText: String = "",
+        val expandedTitle: String = "",
+        val expandedBody: String = "",
+        val imageBytes: ByteArray? = null,
+        val actions: List<CustomViewActionButton> = emptyList(),
+    ) : CapsuleContent {
+        override fun equals(other: Any?): Boolean {
+            if (this === other) return true
+            if (other !is CustomView) return false
+            return pillIcon == other.pillIcon &&
+                pillText == other.pillText &&
+                expandedTitle == other.expandedTitle &&
+                expandedBody == other.expandedBody &&
+                imageBytes.contentEquals(other.imageBytes) &&
+                actions == other.actions
+        }
+
+        override fun hashCode(): Int {
+            var result = pillIcon.hashCode()
+            result = 31 * result + pillText.hashCode()
+            result = 31 * result + expandedTitle.hashCode()
+            result = 31 * result + expandedBody.hashCode()
+            result = 31 * result + (imageBytes?.contentHashCode() ?: 0)
+            result = 31 * result + actions.hashCode()
+            return result
+        }
+    }
 
     /**
      * Icon-only detached satellite indicator positioned to the left of the camera cutout.

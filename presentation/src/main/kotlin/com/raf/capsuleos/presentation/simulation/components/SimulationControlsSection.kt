@@ -130,26 +130,17 @@ fun SimulationControlsSection(
                 ) {
                     SandboxTriggerButton(
                         label = stringResource(R.string.action_test_notification),
-                        onClick = {
-                            haptics.performHapticFeedback(HapticFeedbackType.Confirm)
-                            onPostNotification()
-                        },
+                        onClick = onPostNotification,
                         modifier = Modifier.weight(1f),
                     )
                     SandboxTriggerButton(
                         label = stringResource(R.string.label_sim_media_toggle),
-                        onClick = {
-                            haptics.performHapticFeedback(HapticFeedbackType.Confirm)
-                            onToggleMedia()
-                        },
+                        onClick = onToggleMedia,
                         modifier = Modifier.weight(1f),
                     )
                     SandboxTriggerButton(
                         label = stringResource(R.string.label_sim_torch),
-                        onClick = {
-                            haptics.performHapticFeedback(HapticFeedbackType.Confirm)
-                            onToggleTorch()
-                        },
+                        onClick = onToggleTorch,
                         modifier = Modifier.weight(1f),
                     )
                 }
@@ -160,26 +151,17 @@ fun SimulationControlsSection(
                 ) {
                     SandboxTriggerButton(
                         label = "${stringResource(R.string.action_test_volume)} -",
-                        onClick = {
-                            haptics.performHapticFeedback(HapticFeedbackType.SegmentFrequentTick)
-                            onVolumeDown()
-                        },
+                        onClick = onVolumeDown,
                         modifier = Modifier.weight(1f),
                     )
                     SandboxTriggerButton(
                         label = "${stringResource(R.string.action_test_volume)} +",
-                        onClick = {
-                            haptics.performHapticFeedback(HapticFeedbackType.SegmentFrequentTick)
-                            onVolumeUp()
-                        },
+                        onClick = onVolumeUp,
                         modifier = Modifier.weight(1f),
                     )
                     SandboxTriggerButton(
                         label = stringResource(R.string.action_test_alarm),
-                        onClick = {
-                            haptics.performHapticFeedback(HapticFeedbackType.Confirm)
-                            onTriggerAlarm()
-                        },
+                        onClick = onTriggerAlarm,
                         modifier = Modifier.weight(1f),
                     )
                 }
@@ -190,26 +172,17 @@ fun SimulationControlsSection(
                 ) {
                     SandboxTriggerButton(
                         label = stringResource(R.string.label_sim_battery),
-                        onClick = {
-                            haptics.performHapticFeedback(HapticFeedbackType.Confirm)
-                            onToggleCharging()
-                        },
+                        onClick = onToggleCharging,
                         modifier = Modifier.weight(1f),
                     )
                     SandboxTriggerButton(
                         label = stringResource(R.string.label_unlocked),
-                        onClick = {
-                            haptics.performHapticFeedback(HapticFeedbackType.Confirm)
-                            onTriggerUnlock()
-                        },
+                        onClick = onTriggerUnlock,
                         modifier = Modifier.weight(1f),
                     )
                     SandboxTriggerButton(
                         label = stringResource(R.string.label_sim_reset),
-                        onClick = {
-                            haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
-                            onResetRing()
-                        },
+                        onClick = onResetRing,
                         modifier = Modifier.weight(1f),
                     )
                 }
@@ -220,26 +193,17 @@ fun SimulationControlsSection(
                 ) {
                     SandboxTriggerButton(
                         label = stringResource(R.string.label_sim_bluetooth),
-                        onClick = {
-                            haptics.performHapticFeedback(HapticFeedbackType.Confirm)
-                            onTriggerBluetooth()
-                        },
+                        onClick = onTriggerBluetooth,
                         modifier = Modifier.weight(1f),
                     )
                     SandboxTriggerButton(
                         label = stringResource(R.string.label_sim_hotspot),
-                        onClick = {
-                            haptics.performHapticFeedback(HapticFeedbackType.Confirm)
-                            onToggleHotspot()
-                        },
+                        onClick = onToggleHotspot,
                         modifier = Modifier.weight(1f),
                     )
                     SandboxTriggerButton(
                         label = stringResource(R.string.label_sim_live_activity),
-                        onClick = {
-                            haptics.performHapticFeedback(HapticFeedbackType.Confirm)
-                            onToggleLiveActivity()
-                        },
+                        onClick = onToggleLiveActivity,
                         modifier = Modifier.weight(1f),
                     )
                 }
@@ -250,18 +214,12 @@ fun SimulationControlsSection(
                 ) {
                     SandboxTriggerButton(
                         label = stringResource(R.string.label_sim_multi_media),
-                        onClick = {
-                            haptics.performHapticFeedback(HapticFeedbackType.Confirm)
-                            onToggleMultiMedia()
-                        },
+                        onClick = onToggleMultiMedia,
                         modifier = Modifier.weight(1f),
                     )
                     SandboxTriggerButton(
                         label = stringResource(R.string.label_sim_call),
-                        onClick = {
-                            haptics.performHapticFeedback(HapticFeedbackType.Confirm)
-                            onTriggerCall()
-                        },
+                        onClick = onTriggerCall,
                         modifier = Modifier.weight(1f),
                     )
                 }
@@ -298,13 +256,13 @@ fun SimulationControlsSection(
                         )
                         CapsuleExpressiveSurface(
                             onClick = {
-                                haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
                                 onSelectPreviewPosition(anchor)
                             },
                             restCornerDp = 16f,
                             pressedCornerDp = 8f,
                             pressedScale = 0.95f,
                             backgroundColor = bgColor,
+                            releaseConfirmHaptic = HapticFeedbackType.SegmentTick,
                             border = if (selected) {
                                 BorderStroke(1.dp, MaterialTheme.colorScheme.primary)
                             } else {

@@ -6,7 +6,11 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.drawable.Drawable
 import androidx.core.graphics.createBitmap
+import com.raf.capsuleos.domain.model.AppShortcutCategoryConfig
 import com.raf.capsuleos.domain.model.AppShortcutItem
+import com.raf.capsuleos.domain.model.MAX_SHORTCUT_APPS_PER_CATEGORY
+import com.raf.capsuleos.domain.model.MAX_SHORTCUT_CATEGORIES
+import com.raf.capsuleos.domain.model.ResolvedAppShortcutCategory
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.ByteArrayOutputStream
@@ -85,6 +89,47 @@ suspend fun resolveAppShortcuts(
             packageName = pkg,
             label = label,
             iconBytes = iconBytes,
+        )
+    }
+}
+
+/**
+ * Resolves multiple ordered [AppShortcutCategoryConfig] entries on [Dispatchers.IO] using a
+ * shared per-call icon cache so apps appearing in multiple categories are only decoded once.
+ */
+suspend fun resolveAppShortcutCategories(
+    context: Context,
+    categories: List<AppShortcutCategoryConfig>,
+): List<ResolvedAppShortcutCategory> = withContext(Dispatchers.IO) {
+    if (categories.isEmpty()) return@withContext emptyList()
+    val pm = context.packageManager
+    val cache = HashMap<String, AppShortcutItem?>()
+    categories.take(MAX_SHORTCUT_CATEGORIES).map { category ->
+        val resolvedApps = category.appPackages
+            .map(String::trim)
+            .filter(String::isNotEmpty)
+            .distinct()
+            .take(MAX_SHORTCUT_APPS_PER_CATEGORY)
+            .mapNotNull { pkg ->
+                cache.getOrPut(pkg) {
+                    val appInfo = runCatching { pm.getApplicationInfo(pkg, 0) }.getOrNull() ?: return@getOrPut null
+                    val label = runCatching { pm.getApplicationLabel(appInfo).toString() }
+                        .getOrNull()
+                        ?.takeIf { it.isNotBlank() } ?: pkg
+                    val iconBytes = runCatching {
+                        pm.getApplicationIcon(appInfo).toScaledBitmap(96).compressPngBytes()
+                    }.getOrNull()
+                    AppShortcutItem(
+                        packageName = pkg,
+                        label = label,
+                        iconBytes = iconBytes,
+                    )
+                }
+            }
+        ResolvedAppShortcutCategory(
+            id = category.id,
+            name = category.name,
+            apps = resolvedApps,
         )
     }
 }

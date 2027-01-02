@@ -1,5 +1,6 @@
 package com.raf.capsuleos.presentation.common
 
+import android.os.SystemClock
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.BorderStroke
@@ -7,6 +8,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.PressInteraction
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -21,8 +23,9 @@ import androidx.compose.material3.toPath
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -43,6 +46,8 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.graphics.shapes.Morph
 import com.raf.capsuleos.presentation.shader.rememberGeminiSparkleRipple
+
+private const val EXPRESSIVE_RELEASE_HAPTIC_DEDUP_MS = 60L
 
 /**
  * Convenience Material 3 Expressive press-morphing [ButtonShapes] factory transitioning smoothly
@@ -72,8 +77,8 @@ fun capsuleExpressiveIconButtonShapes(
 
 /**
  * Lightweight M3 Expressive clickable surface for compact capsule tiles and pills that spring-morphs
- * corner geometry ([restCornerDp] -> [pressedCornerDp]), scales slightly on press, and blooms an
- * AGSL Gemini sparkle touch ripple from the finger contact point.
+ * corner geometry ([restCornerDp] -> [pressedCornerDp]), scales slightly on press, fires single-source
+ * press/release haptics via [PressInteraction], and blooms an AGSL Gemini sparkle touch ripple.
  */
 @Composable
 fun CapsuleExpressiveSurface(
@@ -86,6 +91,9 @@ fun CapsuleExpressiveSurface(
     backgroundColor: Color = Color.Transparent,
     border: BorderStroke? = null,
     rippleColor: Color = Color.White,
+    pressHaptic: HapticFeedbackType? = HapticFeedbackType.VirtualKey,
+    releaseConfirmHaptic: HapticFeedbackType? = HapticFeedbackType.GestureEnd,
+    releaseCancelHaptic: HapticFeedbackType? = HapticFeedbackType.GestureEnd,
     contentAlignment: Alignment = Alignment.Center,
     content: @Composable BoxScope.() -> Unit,
 ) {
@@ -93,19 +101,37 @@ fun CapsuleExpressiveSurface(
     val haptics = LocalHapticFeedback.current
     val sparkleRipple = rememberGeminiSparkleRipple(color = rippleColor, bounded = true)
     val isPressed by interactionSource.collectIsPressedAsState()
-    var wasPressed by remember { mutableStateOf(false) }
+    val latestEnabled by rememberUpdatedState(enabled)
+    val latestPressHaptic by rememberUpdatedState(pressHaptic)
+    val latestReleaseConfirmHaptic by rememberUpdatedState(releaseConfirmHaptic)
+    val latestReleaseCancelHaptic by rememberUpdatedState(releaseCancelHaptic)
+    var lastPressHapticMs by remember { mutableLongStateOf(0L) }
+    var lastReleaseHapticMs by remember { mutableLongStateOf(0L) }
 
-    LaunchedEffect(isPressed, enabled) {
-        if (!enabled) {
-            wasPressed = false
-            return@LaunchedEffect
+    LaunchedEffect(interactionSource) {
+        interactionSource.interactions.collect { interaction ->
+            if (!latestEnabled) return@collect
+            when (interaction) {
+                is PressInteraction.Press -> {
+                    lastPressHapticMs = SystemClock.uptimeMillis()
+                    latestPressHaptic?.let { haptics.performHapticFeedback(it) }
+                }
+                is PressInteraction.Release -> {
+                    val now = SystemClock.uptimeMillis()
+                    if (now - lastReleaseHapticMs >= EXPRESSIVE_RELEASE_HAPTIC_DEDUP_MS && now - lastPressHapticMs >= 35L) {
+                        lastReleaseHapticMs = now
+                        latestReleaseConfirmHaptic?.let { haptics.performHapticFeedback(it) }
+                    }
+                }
+                is PressInteraction.Cancel -> {
+                    val now = SystemClock.uptimeMillis()
+                    if (now - lastReleaseHapticMs >= EXPRESSIVE_RELEASE_HAPTIC_DEDUP_MS && now - lastPressHapticMs >= 35L) {
+                        lastReleaseHapticMs = now
+                        latestReleaseCancelHaptic?.let { haptics.performHapticFeedback(it) }
+                    }
+                }
+            }
         }
-        if (isPressed && !wasPressed) {
-            haptics.performHapticFeedback(HapticFeedbackType.VirtualKey)
-        } else if (!isPressed && wasPressed) {
-            haptics.performHapticFeedback(HapticFeedbackType.GestureEnd)
-        }
-        wasPressed = isPressed
     }
 
     val pressProgress by animateFloatAsState(
@@ -146,19 +172,17 @@ class MorphingCookieShape(
     private val morph: Morph,
     private val progress: Float,
 ) : Shape {
-    private val workPath = Path()
-
     override fun createOutline(
         size: Size,
         layoutDirection: LayoutDirection,
         density: Density,
     ): Outline {
-        workPath.rewind()
-        morph.toPath(progress = progress.coerceIn(0f, 1f), path = workPath)
+        val path = Path()
+        morph.toPath(progress = progress.coerceIn(0f, 1f), path = path)
         val matrix = Matrix().apply { scale(x = size.width, y = size.height) }
-        workPath.transform(matrix)
-        workPath.translate(size.center - workPath.getBounds().center)
-        return Outline.Generic(workPath)
+        path.transform(matrix)
+        path.translate(size.center - path.getBounds().center)
+        return Outline.Generic(path)
     }
 }
 

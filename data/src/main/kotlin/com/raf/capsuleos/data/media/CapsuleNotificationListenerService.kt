@@ -5,8 +5,12 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Person
 import android.app.RemoteInput
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import androidx.core.app.NotificationManagerCompat
+import dagger.hilt.android.AndroidEntryPoint
+import javax.inject.Inject
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.drawable.Icon
@@ -18,6 +22,9 @@ import androidx.core.graphics.drawable.toBitmap
 import androidx.core.graphics.scale
 import com.raf.capsuleos.domain.model.CapsuleContent
 import com.raf.capsuleos.domain.model.CapsuleEvent
+import com.raf.capsuleos.domain.model.NotificationHistoryEntry
+import com.raf.capsuleos.domain.repository.CapsuleSettingsRepository
+import com.raf.capsuleos.domain.repository.NotificationHistoryRepository
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -28,6 +35,9 @@ import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import java.io.ByteArrayOutputStream
 import java.util.Locale
@@ -37,13 +47,21 @@ import java.util.concurrent.ConcurrentHashMap
  * [NotificationListenerService] bridging:
  * - Active [android.media.session.MediaSessionManager] playback sessions,
  * - Ongoing Live Activity notifications (timers, stopwatches, calls, navigation),
- * - Incoming non-low/non-silent notifications surfaced in the capsule view stack.
+ * - Incoming non-low/non-silent notifications surfaced in the capsule view stack,
+ * - Optional local 24-hour Notification History persistence.
  */
+@AndroidEntryPoint
 class CapsuleNotificationListenerService : NotificationListenerService() {
+
+    @Inject lateinit var notificationHistoryRepository: NotificationHistoryRepository
+    @Inject lateinit var settingsRepository: CapsuleSettingsRepository
 
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.IO.limitedParallelism(1))
     private val seenSignatures = ConcurrentHashMap<String, String>()
     private val appIconBytesCache = ConcurrentHashMap<String, ByteArray>()
+
+    @Volatile
+    private var historyEnabled: Boolean = true
 
     override fun onDestroy() {
         serviceScope.cancel()
@@ -56,6 +74,16 @@ class CapsuleNotificationListenerService : NotificationListenerService() {
         _isConnected.value = true
         serviceScope.launch {
             refreshLiveActivities()
+        }
+        if (::settingsRepository.isInitialized) {
+            serviceScope.launch {
+                settingsRepository.observePreferences()
+                    .map { it.enableNotificationHistory }
+                    .distinctUntilChanged()
+                    .collectLatest { enabled ->
+                        historyEnabled = enabled
+                    }
+            }
         }
     }
 
@@ -173,9 +201,7 @@ class CapsuleNotificationListenerService : NotificationListenerService() {
         val hasRanking = rankingMap?.getRanking(sbn.key, ranking) == true
         if (hasRanking) {
             if (ranking.isAmbient) return
-            if (ranking.importance < NotificationManager.IMPORTANCE_DEFAULT) return
-            val channelImportance = ranking.channel?.importance ?: ranking.importance
-            if (channelImportance < NotificationManager.IMPORTANCE_DEFAULT) return
+            if (ranking.importance <= NotificationManager.IMPORTANCE_MIN) return
         }
 
         val extras = notif.extras ?: return
@@ -184,6 +210,9 @@ class CapsuleNotificationListenerService : NotificationListenerService() {
         val title = rawTitle.ifBlank { appName }
         val bigText = extras.getCharSequence(Notification.EXTRA_BIG_TEXT)?.toString()?.trim().orEmpty()
         val normalText = extras.getCharSequence(Notification.EXTRA_TEXT)?.toString()?.trim().orEmpty()
+        val subText = extras.getCharSequence(Notification.EXTRA_SUB_TEXT)?.toString()?.trim().orEmpty()
+        val summaryText = extras.getCharSequence(Notification.EXTRA_SUMMARY_TEXT)?.toString()?.trim().orEmpty()
+        val tickerFallback = notif.tickerText?.toString()?.trim().orEmpty()
         val textLines = extras.getCharSequenceArray(Notification.EXTRA_TEXT_LINES)
             ?.mapNotNull { it?.toString()?.trim()?.takeIf(String::isNotEmpty) }
             ?.joinToString(separator = "\n")
@@ -205,13 +234,49 @@ class CapsuleNotificationListenerService : NotificationListenerService() {
             }
             ?.joinToString(separator = "\n")
             .orEmpty()
-        val text = listOf(messagingLines, bigText, textLines, normalText)
+        val primaryText = listOf(messagingLines, bigText, textLines, normalText)
             .filter { it.isNotBlank() }
             .maxByOrNull { it.length }
             .orEmpty()
+        val text = primaryText.ifBlank {
+            listOf(subText, summaryText, tickerFallback).firstOrNull { it.isNotBlank() }.orEmpty()
+        }
 
         val (attachmentBytes, attachmentMime) = extractNotificationAttachment(extras)
         if (title.isBlank() && text.isBlank() && attachmentBytes == null) return
+
+        // Persist eligible notifications into 24h local history before the heads-up importance gate
+        // so downgraded channels on HyperOS / Chinese apps (WeChat, QQ, Alipay, etc.) are still saved.
+        if (historyEnabled && ::notificationHistoryRepository.isInitialized && (rawTitle.isNotBlank() || text.isNotBlank())) {
+            val historyId = "${sbn.key}|${sbn.postTime}|${title.hashCode()}|${text.hashCode()}"
+            val entry = NotificationHistoryEntry(
+                id = historyId,
+                packageName = pkg,
+                appName = appName,
+                title = title,
+                text = text,
+                timestampMs = if (sbn.postTime > 0L) sbn.postTime else System.currentTimeMillis(),
+            )
+            serviceScope.launch {
+                notificationHistoryRepository.recordNotification(entry)
+            }
+        }
+
+        if (hasRanking) {
+            val category = notif.category
+            val isPriorityCategory = category == Notification.CATEGORY_MESSAGE ||
+                category == Notification.CATEGORY_SOCIAL ||
+                category == Notification.CATEGORY_EMAIL ||
+                category == Notification.CATEGORY_CALL
+            val minImportance = if (isPriorityCategory) {
+                NotificationManager.IMPORTANCE_LOW
+            } else {
+                NotificationManager.IMPORTANCE_DEFAULT
+            }
+            if (ranking.importance < minImportance) return
+            val channelImportance = ranking.channel?.importance ?: ranking.importance
+            if (channelImportance < minImportance) return
+        }
 
         val rawActions = notif.actions?.toList().orEmpty()
         val actionSig = rawActions.joinToString(",") { it.title?.toString()?.trim().orEmpty() }
@@ -620,6 +685,18 @@ class CapsuleNotificationListenerService : NotificationListenerService() {
             callAnswerIntents.remove(key)
             callDeclineIntents.remove(key)
             activeInstance?.runCatching { cancelNotification(key) }
+        }
+
+        /** Requests system rebind when listener permission is enabled in Settings but OS killed the binder. */
+        fun requestRebindIfEnabled(context: Context) {
+            val enabled = runCatching {
+                NotificationManagerCompat.getEnabledListenerPackages(context).contains(context.packageName)
+            }.getOrDefault(false)
+            if (enabled && !_isConnected.value) {
+                runCatching {
+                    requestRebind(ComponentName(context, CapsuleNotificationListenerService::class.java))
+                }
+            }
         }
 
         private const val MAX_ATTACHMENT_DIM_PX = 512

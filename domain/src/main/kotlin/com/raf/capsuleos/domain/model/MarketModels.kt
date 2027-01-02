@@ -19,6 +19,18 @@ enum class MarketDataProvider {
 }
 
 /**
+ * Controls whether the Live Market Ticker stays persistently in the horizontal capsule carousel
+ * (`ALWAYS`, default) or only pops into horizontal expand periodically to conserve battery.
+ */
+enum class MarketHorizontalDisplayMode(val intervalMs: Long) {
+    ALWAYS(0L),
+    EVERY_10_SECONDS(10_000L),
+    EVERY_15_SECONDS(15_000L),
+    EVERY_30_SECONDS(30_000L),
+    EVERY_1_MINUTE(60_000L),
+}
+
+/**
  * Result of verifying a custom symbol against live Binance/Yahoo public endpoints
  * before adding it to the user's watchlist.
  */

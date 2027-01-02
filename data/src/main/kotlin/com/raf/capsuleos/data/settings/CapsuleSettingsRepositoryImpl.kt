@@ -10,6 +10,7 @@ import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.raf.capsuleos.domain.model.AppShortcutCategoryConfig
 import com.raf.capsuleos.domain.model.AppThemeMode
 import com.raf.capsuleos.domain.model.BinancePopularSymbols
 import com.raf.capsuleos.domain.model.CameraAnchorPosition
@@ -17,10 +18,17 @@ import com.raf.capsuleos.domain.model.CapsuleAnimationStyle
 import com.raf.capsuleos.domain.model.CapsuleGestureAction
 import com.raf.capsuleos.domain.model.CapsulePreferences
 import com.raf.capsuleos.domain.model.CardGestureConfig
+import com.raf.capsuleos.domain.model.CustomViewActionButton
+import com.raf.capsuleos.domain.model.CustomViewActionType
+import com.raf.capsuleos.domain.model.CustomViewConfig
+import com.raf.capsuleos.domain.model.CustomViewIconKind
+import com.raf.capsuleos.domain.model.MAX_SHORTCUT_APPS_PER_CATEGORY
+import com.raf.capsuleos.domain.model.MAX_SHORTCUT_CATEGORIES
 import com.raf.capsuleos.domain.model.ExpandedMediaGlowEffect
 import com.raf.capsuleos.domain.model.GestureActionBinding
 import com.raf.capsuleos.domain.model.GestureCardTarget
 import com.raf.capsuleos.domain.model.HorizontalMediaGlowStyle
+import com.raf.capsuleos.domain.model.MarketHorizontalDisplayMode
 import com.raf.capsuleos.domain.model.MediaAnimationColorMode
 import com.raf.capsuleos.domain.model.NotificationRuleMode
 import com.raf.capsuleos.domain.model.SatellitePosition
@@ -28,6 +36,9 @@ import com.raf.capsuleos.domain.repository.CapsuleSettingsRepository
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.builtins.ListSerializer
+import kotlinx.serialization.json.Json
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -40,6 +51,8 @@ private val Context.capsuleDataStore: DataStore<Preferences> by preferencesDataS
 class CapsuleSettingsRepositoryImpl @Inject constructor(
     @param:ApplicationContext private val context: Context,
 ) : CapsuleSettingsRepository {
+
+    private val settingsJson = Json { ignoreUnknownKeys = true; encodeDefaults = true }
 
     override fun observePreferences(): Flow<CapsulePreferences> =
         context.capsuleDataStore.data.map(::readPreferences)
@@ -104,18 +117,43 @@ class CapsuleSettingsRepositoryImpl @Inject constructor(
                 .joinToString(separator = ",")
             prefs[KEY_NOTIFICATION_APP_RULES] = encodeNotificationRules(updated.notificationAppRules)
             prefs[KEY_ENABLE_LIVE_MARKET_TICKER] = updated.enableLiveMarketTicker
+            prefs[KEY_MARKET_HORIZONTAL_DISPLAY_MODE] = updated.marketHorizontalDisplayMode.name
             prefs[KEY_SELECTED_MARKET_SYMBOLS] = updated.selectedMarketSymbols
                 .map { BinancePopularSymbols.resolveAlias(it) }
                 .filter { BinancePopularSymbols.isValidSymbol(it) }
                 .distinct()
                 .take(BinancePopularSymbols.MAX_SELECTED_SYMBOLS)
                 .joinToString(separator = ",")
-            prefs[KEY_SHORTCUT_APP_PACKAGES] = updated.shortcutAppPackages
-                .map { it.trim() }
-                .filter(String::isNotEmpty)
-                .distinct()
-                .take(10)
-                .joinToString(separator = ",")
+            val normalizedCats = updated.shortcutCategories
+                .take(MAX_SHORTCUT_CATEGORIES)
+                .mapIndexed { idx, cat ->
+                    cat.copy(
+                        id = cat.id.trim().ifEmpty { "cat_${idx + 1}" },
+                        name = cat.name.trim().ifEmpty { "Category ${idx + 1}" },
+                        appPackages = cat.appPackages
+                            .map { it.trim() }
+                            .filter(String::isNotEmpty)
+                            .distinct()
+                            .take(MAX_SHORTCUT_APPS_PER_CATEGORY),
+                    )
+                }
+            val legacySynced = if (normalizedCats.isNotEmpty()) {
+                normalizedCats.first().appPackages
+            } else {
+                updated.shortcutAppPackages
+                    .map { it.trim() }
+                    .filter(String::isNotEmpty)
+                    .distinct()
+                    .take(MAX_SHORTCUT_APPS_PER_CATEGORY)
+            }
+            prefs[KEY_SHORTCUT_APP_PACKAGES] = legacySynced.joinToString(separator = ",")
+            if (normalizedCats.isNotEmpty()) {
+                prefs[KEY_SHORTCUT_CATEGORIES] = encodeShortcutCategories(normalizedCats)
+            } else {
+                prefs.remove(KEY_SHORTCUT_CATEGORIES)
+            }
+            prefs[KEY_ENABLE_NOTIFICATION_HISTORY] = updated.enableNotificationHistory
+            prefs[KEY_CUSTOM_VIEW_JSON] = encodeCustomView(updated.customView)
             prefs[KEY_AUTO_CHECK_APP_UPDATES] = updated.autoCheckAppUpdates
             prefs[KEY_ANIMATION_STYLE] = updated.animationStyle.name
             prefs[KEY_ANIMATION_SPEED] = updated.animationSpeed.coerceIn(0.4f, 2.0f)
@@ -208,6 +246,9 @@ class CapsuleSettingsRepositoryImpl @Inject constructor(
             ?: DEFAULT_PREFS.mutedNotificationPackages,
         notificationAppRules = prefs[KEY_NOTIFICATION_APP_RULES]?.let(::decodeNotificationRules).orEmpty(),
         enableLiveMarketTicker = prefs[KEY_ENABLE_LIVE_MARKET_TICKER] ?: DEFAULT_PREFS.enableLiveMarketTicker,
+        marketHorizontalDisplayMode = prefs[KEY_MARKET_HORIZONTAL_DISPLAY_MODE]
+            ?.let { raw -> runCatching { MarketHorizontalDisplayMode.valueOf(raw) }.getOrNull() }
+            ?: DEFAULT_PREFS.marketHorizontalDisplayMode,
         selectedMarketSymbols = prefs[KEY_SELECTED_MARKET_SYMBOLS]
             ?.split(",")
             ?.mapNotNull { sym ->
@@ -220,8 +261,16 @@ class CapsuleSettingsRepositoryImpl @Inject constructor(
             ?.split(",")
             ?.mapNotNull { pkg -> pkg.trim().takeIf(String::isNotEmpty) }
             ?.distinct()
-            ?.take(10)
+            ?.take(MAX_SHORTCUT_APPS_PER_CATEGORY)
             ?: DEFAULT_PREFS.shortcutAppPackages,
+        shortcutCategories = prefs[KEY_SHORTCUT_CATEGORIES]
+            ?.let(::decodeShortcutCategories)
+            .orEmpty(),
+        enableNotificationHistory = prefs[KEY_ENABLE_NOTIFICATION_HISTORY]
+            ?: DEFAULT_PREFS.enableNotificationHistory,
+        customView = prefs[KEY_CUSTOM_VIEW_JSON]
+            ?.let(::decodeCustomView)
+            ?: DEFAULT_PREFS.customView,
         autoCheckAppUpdates = prefs[KEY_AUTO_CHECK_APP_UPDATES] ?: DEFAULT_PREFS.autoCheckAppUpdates,
         animationStyle = prefs[KEY_ANIMATION_STYLE]
             ?.let { raw -> runCatching { CapsuleAnimationStyle.valueOf(raw) }.getOrNull() }
@@ -280,6 +329,77 @@ class CapsuleSettingsRepositoryImpl @Inject constructor(
                 longHold = GestureActionBinding(action = lhAction, customAppPackage = lhPkg),
             )
         }.toMap()
+    }
+
+    private fun encodeShortcutCategories(categories: List<AppShortcutCategoryConfig>): String {
+        val dtos = categories.map { cat ->
+            ShortcutCategoryStorageDto(id = cat.id, name = cat.name, appPackages = cat.appPackages)
+        }
+        return settingsJson.encodeToString(ListSerializer(ShortcutCategoryStorageDto.serializer()), dtos)
+    }
+
+    private fun decodeShortcutCategories(raw: String): List<AppShortcutCategoryConfig> {
+        if (raw.isBlank()) return emptyList()
+        return runCatching {
+            settingsJson.decodeFromString(ListSerializer(ShortcutCategoryStorageDto.serializer()), raw)
+                .take(MAX_SHORTCUT_CATEGORIES)
+                .mapIndexed { idx, dto ->
+                    AppShortcutCategoryConfig(
+                        id = dto.id.trim().ifEmpty { "cat_${idx + 1}" },
+                        name = dto.name.trim().ifEmpty { "Category ${idx + 1}" },
+                        appPackages = dto.appPackages
+                            .map { it.trim() }
+                            .filter(String::isNotEmpty)
+                            .distinct()
+                            .take(MAX_SHORTCUT_APPS_PER_CATEGORY),
+                    )
+                }
+        }.getOrDefault(emptyList())
+    }
+
+    private fun encodeCustomView(config: CustomViewConfig): String {
+        val dto = CustomViewStorageDto(
+            enabled = config.enabled,
+            pillIcon = config.pillIcon.name,
+            pillText = config.pillText,
+            expandedTitle = config.expandedTitle,
+            expandedBody = config.expandedBody,
+            imagePath = config.imagePath,
+            actions = config.actions.take(CustomViewConfig.MAX_ACTION_BUTTONS).map { btn ->
+                CustomViewActionStorageDto(
+                    id = btn.id,
+                    label = btn.label,
+                    actionType = btn.actionType.name,
+                    targetValue = btn.targetValue,
+                )
+            },
+        )
+        return settingsJson.encodeToString(CustomViewStorageDto.serializer(), dto)
+    }
+
+    private fun decodeCustomView(raw: String): CustomViewConfig {
+        if (raw.isBlank()) return CustomViewConfig()
+        return runCatching {
+            val dto = settingsJson.decodeFromString(CustomViewStorageDto.serializer(), raw)
+            CustomViewConfig(
+                enabled = dto.enabled,
+                pillIcon = runCatching { CustomViewIconKind.valueOf(dto.pillIcon) }
+                    .getOrDefault(CustomViewIconKind.STAR),
+                pillText = dto.pillText,
+                expandedTitle = dto.expandedTitle,
+                expandedBody = dto.expandedBody,
+                imagePath = dto.imagePath?.takeIf(String::isNotBlank),
+                actions = dto.actions.take(CustomViewConfig.MAX_ACTION_BUTTONS).mapIndexed { idx, action ->
+                    CustomViewActionButton(
+                        id = action.id.ifBlank { "act_${idx + 1}" },
+                        label = action.label,
+                        actionType = runCatching { CustomViewActionType.valueOf(action.actionType) }
+                            .getOrDefault(CustomViewActionType.OPEN_LINK),
+                        targetValue = action.targetValue,
+                    )
+                },
+            )
+        }.getOrDefault(CustomViewConfig())
     }
 
     private fun decodeExpandedMediaEffects(raw: String): Set<ExpandedMediaGlowEffect> {
@@ -353,6 +473,7 @@ class CapsuleSettingsRepositoryImpl @Inject constructor(
         val KEY_MUTED_NOTIFICATION_PACKAGES = stringPreferencesKey("v19_muted_notification_packages")
         val KEY_NOTIFICATION_APP_RULES = stringPreferencesKey("v20_notification_app_rules")
         val KEY_ENABLE_LIVE_MARKET_TICKER = booleanPreferencesKey("v20_enable_live_market_ticker")
+        val KEY_MARKET_HORIZONTAL_DISPLAY_MODE = stringPreferencesKey("v22_market_horizontal_display_mode")
         val KEY_SELECTED_MARKET_SYMBOLS = stringPreferencesKey("v20_selected_market_symbols")
         val KEY_SHORTCUT_APP_PACKAGES = stringPreferencesKey("v20_shortcut_app_packages")
         val KEY_AUTO_CHECK_APP_UPDATES = booleanPreferencesKey("v20_auto_check_app_updates")
@@ -364,5 +485,34 @@ class CapsuleSettingsRepositoryImpl @Inject constructor(
         val KEY_DOT_NEURON_DENSITY = floatPreferencesKey("v21_dot_neuron_density")
         val KEY_ENTER_ANIM_DURATION_MS = longPreferencesKey("v21_enter_anim_duration_ms")
         val KEY_DISMISS_ANIM_DURATION_MS = longPreferencesKey("v21_dismiss_anim_duration_ms")
+        val KEY_SHORTCUT_CATEGORIES = stringPreferencesKey("v22_shortcut_categories_json")
+        val KEY_ENABLE_NOTIFICATION_HISTORY = booleanPreferencesKey("v22_enable_notification_history")
+        val KEY_CUSTOM_VIEW_JSON = stringPreferencesKey("v22_custom_view_json")
     }
 }
+
+@Serializable
+private data class ShortcutCategoryStorageDto(
+    val id: String = "",
+    val name: String = "",
+    val appPackages: List<String> = emptyList(),
+)
+
+@Serializable
+private data class CustomViewActionStorageDto(
+    val id: String = "",
+    val label: String = "",
+    val actionType: String = CustomViewActionType.OPEN_LINK.name,
+    val targetValue: String = "",
+)
+
+@Serializable
+private data class CustomViewStorageDto(
+    val enabled: Boolean = false,
+    val pillIcon: String = CustomViewIconKind.STAR.name,
+    val pillText: String = "",
+    val expandedTitle: String = "",
+    val expandedBody: String = "",
+    val imagePath: String? = null,
+    val actions: List<CustomViewActionStorageDto> = emptyList(),
+)

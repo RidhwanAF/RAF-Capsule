@@ -1,10 +1,12 @@
 package com.raf.capsuleos.presentation.common
 
+import android.os.SystemClock
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.PressInteraction
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.RowScope
@@ -14,6 +16,7 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ButtonElevation
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonColors
 import androidx.compose.material3.IconButtonDefaults
@@ -25,8 +28,9 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
@@ -34,36 +38,62 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+
+private const val RELEASE_HAPTIC_DEDUP_MS = 60L
 
 /**
  * Tactile press/release feedback modifier driven by [interactionSource].
  *
  * Keeps pure Material 3 Expressive visuals (no custom rim border, raised shadow override, or
- * vertical drop) while providing tactile feel: Compose `LocalHapticFeedback` (`VirtualKey` on
- * press down, `GestureEnd` on release) and a subtle bouncy spring scale compression.
+ * vertical drop) while providing single-source tactile feel: Compose `LocalHapticFeedback`
+ * (`pressHaptic` on press down, `releaseConfirmHaptic` on confirm release, and
+ * `releaseCancelHaptic` on drag-out cancel) plus a subtle bouncy spring scale compression.
  */
 fun Modifier.tactilePress(
     interactionSource: MutableInteractionSource,
     enabled: Boolean = true,
     pressedScale: Float = 0.97f,
     enableHaptics: Boolean = true,
+    pressHaptic: HapticFeedbackType? = HapticFeedbackType.VirtualKey,
+    releaseConfirmHaptic: HapticFeedbackType? = HapticFeedbackType.GestureEnd,
+    releaseCancelHaptic: HapticFeedbackType? = HapticFeedbackType.GestureEnd,
 ): Modifier = composed {
     val haptics = LocalHapticFeedback.current
     val isPressed by interactionSource.collectIsPressedAsState()
-    var wasPressed by remember { mutableStateOf(false) }
+    val latestEnabled by rememberUpdatedState(enabled)
+    val latestEnableHaptics by rememberUpdatedState(enableHaptics)
+    val latestPressHaptic by rememberUpdatedState(pressHaptic)
+    val latestReleaseConfirmHaptic by rememberUpdatedState(releaseConfirmHaptic)
+    val latestReleaseCancelHaptic by rememberUpdatedState(releaseCancelHaptic)
+    var lastPressHapticMs by remember { mutableLongStateOf(0L) }
+    var lastReleaseHapticMs by remember { mutableLongStateOf(0L) }
 
-    LaunchedEffect(isPressed, enabled, enableHaptics) {
-        if (!enabled || !enableHaptics) {
-            wasPressed = false
-            return@LaunchedEffect
+    LaunchedEffect(interactionSource) {
+        interactionSource.interactions.collect { interaction ->
+            if (!latestEnabled || !latestEnableHaptics) return@collect
+            when (interaction) {
+                is PressInteraction.Press -> {
+                    lastPressHapticMs = SystemClock.uptimeMillis()
+                    latestPressHaptic?.let { haptics.performHapticFeedback(it) }
+                }
+                is PressInteraction.Release -> {
+                    val now = SystemClock.uptimeMillis()
+                    if (now - lastReleaseHapticMs >= RELEASE_HAPTIC_DEDUP_MS && now - lastPressHapticMs >= 35L) {
+                        lastReleaseHapticMs = now
+                        latestReleaseConfirmHaptic?.let { haptics.performHapticFeedback(it) }
+                    }
+                }
+                is PressInteraction.Cancel -> {
+                    val now = SystemClock.uptimeMillis()
+                    if (now - lastReleaseHapticMs >= RELEASE_HAPTIC_DEDUP_MS && now - lastPressHapticMs >= 35L) {
+                        lastReleaseHapticMs = now
+                        latestReleaseCancelHaptic?.let { haptics.performHapticFeedback(it) }
+                    }
+                }
+            }
         }
-        if (isPressed && !wasPressed) {
-            haptics.performHapticFeedback(HapticFeedbackType.VirtualKey)
-        } else if (!isPressed && wasPressed) {
-            haptics.performHapticFeedback(HapticFeedbackType.GestureEnd)
-        }
-        wasPressed = isPressed
     }
 
     val pressProgress by animateFloatAsState(
@@ -330,6 +360,37 @@ fun CapsuleTactileIconButton(
             interactionSource = interactionSource,
             enabled = enabled,
             pressedScale = 0.93f,
+        ),
+        content = content,
+    )
+}
+
+/**
+ * Native Material 3 [FilledTonalIconButton] with Expressive press-morphing shape and single-source
+ * tactile press/release haptics.
+ */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+fun CapsuleTactileFilledTonalIconButton(
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit,
+    enabled: Boolean = true,
+    restRadius: Dp = 22.dp,
+    pressedRadius: Dp = 10.dp,
+    colors: IconButtonColors = IconButtonDefaults.filledTonalIconButtonColors(),
+    content: @Composable () -> Unit,
+) {
+    val interactionSource = remember { MutableInteractionSource() }
+    FilledTonalIconButton(
+        onClick = onClick,
+        enabled = enabled,
+        colors = colors,
+        shapes = capsuleExpressiveIconButtonShapes(restRadius = restRadius, pressedRadius = pressedRadius),
+        interactionSource = interactionSource,
+        modifier = modifier.tactilePress(
+            interactionSource = interactionSource,
+            enabled = enabled,
+            pressedScale = 0.92f,
         ),
         content = content,
     )

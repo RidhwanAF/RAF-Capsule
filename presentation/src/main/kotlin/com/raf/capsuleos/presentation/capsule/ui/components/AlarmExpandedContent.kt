@@ -40,7 +40,6 @@ import com.raf.capsuleos.domain.model.CapsuleContent
 import com.raf.capsuleos.domain.model.UnlockMethod
 import com.raf.capsuleos.presentation.R
 import com.raf.capsuleos.presentation.common.CapsuleExpressiveSurface
-import com.raf.capsuleos.presentation.common.rememberCapsuleHaptics
 
 /**
  * State 3 expanded alarm card displaying next alarm schedule and quick Clock shortcut.
@@ -58,7 +57,6 @@ fun AlarmExpandedContent(
     contentPaddingDp: Float = 18f,
     onOpenClock: () -> Unit,
 ) {
-    val haptics = rememberCapsuleHaptics()
     val coral = MaterialTheme.colorScheme.primary
     val timeValue = if (alarm.isSet) alarm.formattedTime else stringResource(R.string.label_no_alarm)
 
@@ -107,10 +105,7 @@ fun AlarmExpandedContent(
             )
             Spacer(modifier = Modifier.height(24.dp))
             CapsuleExpressiveSurface(
-                onClick = {
-                    haptics.click()
-                    onOpenClock()
-                },
+                onClick = onOpenClock,
                 restCornerDp = 22f,
                 pressedCornerDp = 10f,
                 backgroundColor = coral,
@@ -171,10 +166,7 @@ fun AlarmExpandedContent(
             }
 
             CapsuleExpressiveSurface(
-                onClick = {
-                    haptics.click()
-                    onOpenClock()
-                },
+                onClick = onOpenClock,
                 restCornerDp = 22f,
                 pressedCornerDp = 10f,
                 backgroundColor = coral,

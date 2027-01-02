@@ -67,6 +67,14 @@ sealed interface CapsuleRoute : NavKey {
     /** Dedicated Animation Studio screen for entering/dismissing neuron & outer aura customization. */
     @Serializable
     data object AnimationStudio : CapsuleRoute
+
+    /** Dedicated 24-hour searchable local Notification History screen. */
+    @Serializable
+    data object NotificationHistory : CapsuleRoute
+
+    /** Dedicated single-slot Custom View customization screen (pill icon/text, banner, body, actions). */
+    @Serializable
+    data object CustomViewSettings : CapsuleRoute
 }
 
 /** Intent extra key carrying a deep-link destination key for [CapsuleNavHost]. */

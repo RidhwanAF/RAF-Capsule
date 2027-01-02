@@ -90,6 +90,7 @@ import com.raf.capsuleos.domain.model.MediaAnimationColorMode
 import com.raf.capsuleos.domain.model.SystemStatusKind
 import com.raf.capsuleos.presentation.capsule.ui.CapsuleBeatEnvelopeState
 import com.raf.capsuleos.presentation.capsule.ui.rememberCapsuleBeatEnvelope
+import com.raf.capsuleos.presentation.common.customViewIconVector
 import com.raf.capsuleos.presentation.common.rememberCachedImageBitmap
 import com.raf.capsuleos.presentation.shader.AlbumGlowRingShader
 import kotlin.math.PI
@@ -759,6 +760,12 @@ private fun LandscapeTopWingIcon(
             tint = primaryColor,
             modifier = Modifier.size(20.dp),
         )
+        is CapsuleContent.CustomView -> Icon(
+            imageVector = customViewIconVector(content.pillIcon),
+            contentDescription = null,
+            tint = primaryColor,
+            modifier = Modifier.size(20.dp),
+        )
         is CapsuleContent.Alarm -> Icon(
             imageVector = Icons.Rounded.Alarm,
             contentDescription = null,
@@ -870,7 +877,11 @@ private fun LandscapeBottomWingTelemetry(
             )
         }
         is CapsuleContent.AppShortcuts -> CompactVerticalBadgeText(
-            text = if (content.apps.isEmpty()) "+" else "${content.apps.size}",
+            text = if (content.totalAppCount == 0) "+" else "${content.totalAppCount}",
+            color = primaryColor,
+        )
+        is CapsuleContent.CustomView -> CompactVerticalBadgeText(
+            text = content.pillText.ifBlank { "★" }.take(5),
             color = primaryColor,
         )
         else -> Box(

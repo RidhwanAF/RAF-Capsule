@@ -153,4 +153,101 @@ class CapsulePreferencesJsonCodecTest {
         val decoded = CapsulePreferencesJsonCodec.decode(encoded).getOrThrow()
         assertEquals(listOf("GC=F", "SI=F", "AAPL", "^GSPC", "BTCUSDT"), decoded.selectedMarketSymbols)
     }
+
+    @Test
+    fun encodeAndDecode_roundTripsV19Fields() {
+        val original = CapsulePreferences(
+            marketHorizontalDisplayMode = com.raf.capsuleos.domain.model.MarketHorizontalDisplayMode.EVERY_30_SECONDS,
+            shortcutCategories = listOf(
+                com.raf.capsuleos.domain.model.AppShortcutCategoryConfig(
+                    id = "cat_work",
+                    name = "Work",
+                    appPackages = listOf("com.slack", "com.notion"),
+                ),
+                com.raf.capsuleos.domain.model.AppShortcutCategoryConfig(
+                    id = "cat_social",
+                    name = "Social",
+                    appPackages = listOf("com.tencent.mm"),
+                ),
+            ),
+            enableNotificationHistory = false,
+            customView = com.raf.capsuleos.domain.model.CustomViewConfig(
+                enabled = true,
+                pillIcon = com.raf.capsuleos.domain.model.CustomViewIconKind.BOLT,
+                pillText = "Dash",
+                expandedTitle = "Workspace",
+                expandedBody = "Quick shortcuts & links",
+                imagePath = "/data/user/0/com.raf.capsuleos/files/custom_banner.jpg",
+                actions = listOf(
+                    com.raf.capsuleos.domain.model.CustomViewActionButton(
+                        id = "a1",
+                        label = "Site",
+                        actionType = com.raf.capsuleos.domain.model.CustomViewActionType.OPEN_LINK,
+                        targetValue = "https://example.com",
+                    ),
+                    com.raf.capsuleos.domain.model.CustomViewActionButton(
+                        id = "a2",
+                        label = "Copy",
+                        actionType = com.raf.capsuleos.domain.model.CustomViewActionType.COPY_TEXT,
+                        targetValue = "hello",
+                    ),
+                ),
+            ),
+        )
+
+        val encoded = CapsulePreferencesJsonCodec.encode(original, exportedAtEpochMs = 1_700_000_000_000L)
+        val decoded = CapsulePreferencesJsonCodec.decode(encoded).getOrThrow()
+
+        assertEquals(original.marketHorizontalDisplayMode, decoded.marketHorizontalDisplayMode)
+        assertEquals(original.shortcutCategories, decoded.shortcutCategories)
+        assertEquals(original.enableNotificationHistory, decoded.enableNotificationHistory)
+        assertEquals(original.customView, decoded.customView)
+    }
+
+    @Test
+    fun decode_clampsV19CategoriesAndActionsAndDefaultsLegacyPayloads() {
+        val raw = """
+            {
+              "schemaVersion": 1,
+              "preferences": {
+                "shortcutCategories": [
+                  {"id":"c1","name":"One","appPackages":["a","b","c","d","e","f","g","h","i","j","k","l"]},
+                  {"id":"c2","name":"Two","appPackages":[]},
+                  {"id":"c3","name":"Three","appPackages":[]},
+                  {"id":"c4","name":"Four","appPackages":[]},
+                  {"id":"c5","name":"Five","appPackages":[]},
+                  {"id":"c6","name":"Six","appPackages":[]},
+                  {"id":"c7","name":"Seven","appPackages":[]},
+                  {"id":"c8","name":"Eight","appPackages":[]},
+                  {"id":"c9","name":"Nine","appPackages":[]}
+                ],
+                "customView": {
+                  "enabled": true,
+                  "pillIcon": "INVALID_ICON",
+                  "actions": [
+                    {"id":"1","label":"A","actionType":"OPEN_LINK","targetValue":"https://a.example"},
+                    {"id":"2","label":"B","actionType":"OPEN_APP","targetValue":"com.b"},
+                    {"id":"3","label":"C","actionType":"COPY_TEXT","targetValue":"txt"},
+                    {"id":"4","label":"D","actionType":"SHARE_TEXT","targetValue":"extra"}
+                  ]
+                }
+              }
+            }
+        """.trimIndent()
+
+        val decoded = CapsulePreferencesJsonCodec.decode(raw).getOrThrow()
+        assertEquals(8, decoded.shortcutCategories.size)
+        assertEquals(10, decoded.shortcutCategories.first().appPackages.size)
+        assertEquals(com.raf.capsuleos.domain.model.CustomViewIconKind.STAR, decoded.customView.pillIcon)
+        assertEquals(3, decoded.customView.actions.size)
+
+        val legacy = CapsulePreferencesJsonCodec.decode("""{"schemaVersion": 1, "preferences": {}}""").getOrThrow()
+        assertEquals(
+            com.raf.capsuleos.domain.model.MarketHorizontalDisplayMode.ALWAYS,
+            legacy.marketHorizontalDisplayMode,
+        )
+        assertTrue(legacy.enableNotificationHistory)
+        assertTrue(legacy.shortcutCategories.isEmpty())
+        assertFalse(legacy.customView.enabled)
+    }
 }
