@@ -74,6 +74,7 @@ fun CustomizationContent(
     animatedVisibilityScope: AnimatedVisibilityScope? = null,
     onBack: () -> Unit,
     onAutoDetectCamera: () -> Unit,
+    onOpenAnimationStudio: () -> Unit = {},
     onUpdatePreferences: ((CapsulePreferences) -> CapsulePreferences) -> Unit,
     livePreviewContent: @Composable () -> Unit = {},
 ) {
@@ -196,6 +197,7 @@ fun CustomizationContent(
                             section = section,
                             uiState = uiState,
                             onAutoDetectCamera = onAutoDetectCamera,
+                            onOpenAnimationStudio = onOpenAnimationStudio,
                             onUpdatePreferences = onUpdatePreferences,
                         )
                     }
@@ -246,6 +248,7 @@ fun CustomizationContent(
                                 section = section,
                                 uiState = uiState,
                                 onAutoDetectCamera = onAutoDetectCamera,
+                                onOpenAnimationStudio = onOpenAnimationStudio,
                                 onUpdatePreferences = onUpdatePreferences,
                                 modifier = Modifier.fillMaxWidth(),
                             )
@@ -278,6 +281,7 @@ private fun CustomizationSectionCard(
     section: CustomizationSection,
     uiState: SetupUiState,
     onAutoDetectCamera: () -> Unit,
+    onOpenAnimationStudio: () -> Unit,
     onUpdatePreferences: ((CapsulePreferences) -> CapsulePreferences) -> Unit,
 ) {
     when (section) {
@@ -300,6 +304,7 @@ private fun CustomizationSectionCard(
         CustomizationSection.INDICATORS_MEDIA -> IndicatorsAndMediaCard(
             preferences = uiState.preferences,
             collapsible = false,
+            onOpenAnimationStudio = onOpenAnimationStudio,
             onUpdatePreferences = onUpdatePreferences,
             modifier = modifier,
         )

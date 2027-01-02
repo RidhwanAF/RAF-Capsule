@@ -251,7 +251,7 @@ private fun estimateWrappedRightWingDp(content: CapsuleContent): Float {
             return (priceText.length * 7.2f + 22f).coerceIn(44f, 82f)
         }
         is CapsuleContent.AppShortcuts -> {
-            val len = "Apps (${content.apps.size})".length
+            val len = if (content.apps.isEmpty()) "Apps".length else "Apps (${content.apps.size})".length
             len * charWidthDp + paddingHorizontalDp
         }
         is CapsuleContent.NowBrief, CapsuleContent.Idle -> MIN_RIGHT_WING_DP
@@ -626,14 +626,15 @@ private fun PrimaryLeftIcon(
                                     shader = ringShader,
                                     widthPx = size.width,
                                     heightPx = size.height,
-                                    cornerRadiusPx = size.minDimension * 0.5f,
-                                    strokeWidthPx = (1.45f + drive * 0.75f) * density,
+                                    cornerRadiusPx = 11f * density,
+                                    strokeWidthPx = (1.45f + drive * 0.70f) * density,
                                     angleRad = (beatEnvelope.albumGlowAngleDeg * (PI / 180.0)).toFloat(),
                                     drive = drive,
                                     beatPulse = if (live) beatEnvelope.beatPulse else 0f,
                                     alpha = 1f,
                                     colorA = artA,
                                     colorB = artB,
+                                    ringInsetPx = 3f * density,
                                 )
                                 drawRect(brush = brush)
                             }
@@ -961,7 +962,11 @@ private fun RightWingContent(
                 )
             }
             is CapsuleContent.AppShortcuts -> MarqueeValueText(
-                text = stringResource(R.string.label_app_shortcuts_pill, active.apps.size),
+                text = if (active.apps.isEmpty()) {
+                    stringResource(R.string.label_app_shortcuts_pill_empty)
+                } else {
+                    stringResource(R.string.label_app_shortcuts_pill, active.apps.size)
+                },
                 color = primaryColor,
                 fontWeight = FontWeight.Bold,
                 useMarquee = true,
@@ -1261,7 +1266,6 @@ internal fun CameraCutoutMediaGlowRing(
                         colorA = artA,
                         colorB = artB,
                         beatPulse = smoothBeat,
-                        beatRipple = if (live) beatEnvelope.beatRippleProgress else 0f,
                         density = density,
                     )
                     drawRect(brush = brush)

@@ -97,6 +97,8 @@ import com.raf.capsuleos.presentation.capsule.ui.IslandCapsule
 import com.raf.capsuleos.presentation.capsule.ui.computeCapsuleLayoutDpSpec
 import com.raf.capsuleos.presentation.capsule.ui.lerpCapsuleFloat
 import com.raf.capsuleos.presentation.common.resolveAppShortcuts
+import com.raf.capsuleos.presentation.navigation.CAPSULE_EXTRA_START_ROUTE
+import com.raf.capsuleos.presentation.navigation.CAPSULE_ROUTE_APP_SHORTCUTS
 import com.raf.capsuleos.presentation.shader.OuterScreenExpansionAura
 import com.raf.capsuleos.presentation.shader.resolveOuterExpansionAuraColors
 import com.raf.capsuleos.presentation.shader.shouldShowOuterExpansionAura
@@ -770,6 +772,9 @@ class CapsuleOverlayController @Inject constructor(
                         onOpenAppShortcuts = {
                             coordinator.onEvent(CapsuleEvent.ExpandAppShortcuts)
                         },
+                        onOpenAppShortcutsSettings = {
+                            coordinator.onEvent(CapsuleEvent.OpenAppShortcutsSettings)
+                        },
                         onOpenVolumeMixer = {
                             coordinator.onEvent(CapsuleEvent.ExpandVolumeMixer)
                         },
@@ -883,7 +888,11 @@ class CapsuleOverlayController @Inject constructor(
                                     colorA = auraColorA,
                                     colorB = auraColorB,
                                     screenCornerRadiusDp = auraState.cutout.screenTopCornerRadiusDp.coerceIn(28f, 52f),
-                                    spreadDp = 72f,
+                                    spreadDp = auraState.preferences.outerGlowSpreadDp.coerceIn(40f, 110f),
+                                    animationStyle = auraState.preferences.animationStyle,
+                                    animationSpeed = auraState.preferences.animationSpeed,
+                                    intensityScale = auraState.preferences.outerGlowIntensity,
+                                    dotIntensityScale = auraState.preferences.dotNeuronDensity,
                                     edgeMode = edgeMode,
                                     cutoutOriginNormalized = cutoutOriginNormalized,
                                     audioBeatState = audioBeat,
@@ -905,7 +914,11 @@ class CapsuleOverlayController @Inject constructor(
                                     colorA = auraColorA,
                                     colorB = auraColorB,
                                     screenCornerRadiusDp = auraState.cutout.screenTopCornerRadiusDp.coerceIn(28f, 52f),
-                                    spreadDp = 72f,
+                                    spreadDp = auraState.preferences.outerGlowSpreadDp.coerceIn(40f, 110f),
+                                    animationStyle = auraState.preferences.animationStyle,
+                                    animationSpeed = auraState.preferences.animationSpeed,
+                                    intensityScale = auraState.preferences.outerGlowIntensity,
+                                    dotIntensityScale = auraState.preferences.dotNeuronDensity,
                                     edgeMode = 0,
                                     cutoutOriginNormalized = cutoutOriginNormalized,
                                     audioBeatState = audioBeat,
@@ -1228,9 +1241,22 @@ class CapsuleOverlayController @Inject constructor(
                     is CapsuleEffect.SwitchMediaSession -> {
                         mediaSessionRepository.selectMediaSession(effect.sessionTokenKey)
                     }
+                    CapsuleEffect.OpenAppShortcutsSettings -> openAppShortcutsSettingsScreen()
                 }
             }
         }
+    }
+
+    private fun openAppShortcutsSettingsScreen() {
+        val launchIntent = appContext.packageManager.getLaunchIntentForPackage(appContext.packageName)
+            ?: return
+        launchIntent.putExtra(CAPSULE_EXTRA_START_ROUTE, CAPSULE_ROUTE_APP_SHORTCUTS)
+        launchIntent.addFlags(
+            Intent.FLAG_ACTIVITY_NEW_TASK or
+                Intent.FLAG_ACTIVITY_SINGLE_TOP or
+                Intent.FLAG_ACTIVITY_CLEAR_TOP,
+        )
+        runCatching { appContext.startActivity(launchIntent) }
     }
 
     private fun startObservingWindowState() {

@@ -48,6 +48,7 @@ fun SetupScreen(
     onOpenNotificationRules: () -> Unit = {},
     onOpenMarketTickerSettings: () -> Unit = {},
     onOpenAppShortcutsSettings: () -> Unit = {},
+    onOpenAnimationStudio: () -> Unit = {},
     viewModel: SetupViewModel = hiltViewModel(),
 ) {
     val context = LocalContext.current
@@ -155,6 +156,7 @@ fun SetupScreen(
         onOpenNotificationRules = onOpenNotificationRules,
         onOpenMarketTickerSettings = onOpenMarketTickerSettings,
         onOpenAppShortcutsSettings = onOpenAppShortcutsSettings,
+        onOpenAnimationStudio = onOpenAnimationStudio,
         onStartUpdateDownload = viewModel::startUpdateDownload,
         onInstallUpdate = viewModel::installUpdate,
         onDismissUpdate = viewModel::dismissUpdatePrompt,

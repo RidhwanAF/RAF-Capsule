@@ -99,6 +99,7 @@ fun State3ExpandedCard(
     onSelectMarketSymbol: (String) -> Unit = {},
     onLaunchAppShortcut: (String) -> Unit = {},
     onOpenAppShortcuts: () -> Unit = {},
+    onOpenAppShortcutsSettings: () -> Unit = {},
     onOpenVolumeMixer: () -> Unit = {},
     sleepTimer: com.raf.capsuleos.domain.model.SleepTimerState = com.raf.capsuleos.domain.model.SleepTimerState(),
     stopwatch: com.raf.capsuleos.domain.model.StopwatchState = com.raf.capsuleos.domain.model.StopwatchState(),
@@ -323,6 +324,7 @@ fun State3ExpandedCard(
                 is CapsuleContent.AppShortcuts -> AppShortcutsExpandedContent(
                     shortcuts = active.apps,
                     onLaunchApp = onLaunchAppShortcut,
+                    onOpenAppShortcutsSettings = { if (interactionsEnabled) onOpenAppShortcutsSettings() },
                     modifier = sideInsetModifier.padding(top = effectiveTopClearanceDp.dp),
                 )
                 is CapsuleContent.LiveActivity -> LiveActivityExpandedContent(

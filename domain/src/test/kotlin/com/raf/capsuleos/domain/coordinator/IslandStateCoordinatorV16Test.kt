@@ -142,8 +142,9 @@ class IslandStateCoordinatorV16Test {
     }
 
     @Test
-    fun appShortcuts_appearsInCarouselAndExpandsFromHorizontalPill() = runTest {
+    fun appShortcuts_appearsSecondAfterBatteryOnIdleSwipeAndExpands() = runTest {
         val coordinator = IslandStateCoordinator(scope = backgroundScope)
+        coordinator.onEvent(CapsuleEvent.BatteryUpdated(percent = 80, isCharging = false))
         val shortcuts = listOf(
             AppShortcutItem("com.maps", "Maps"),
             AppShortcutItem("com.spotify", "Spotify"),
@@ -154,12 +155,122 @@ class IslandStateCoordinatorV16Test {
         coordinator.onEvent(CapsuleEvent.CycleContent(1))
         runCurrent()
         assertEquals(CapsuleVisualState.STATE2_HORIZONTAL_PILL, coordinator.uiState.value.visualState)
+        assertEquals(CapsuleContent.BatteryPeek(80), coordinator.uiState.value.content)
+
+        coordinator.onEvent(CapsuleEvent.CycleContent(1))
+        runCurrent()
+        assertEquals(CapsuleVisualState.STATE2_HORIZONTAL_PILL, coordinator.uiState.value.visualState)
         assertTrue(coordinator.uiState.value.content is CapsuleContent.AppShortcuts)
 
         coordinator.onEvent(CapsuleEvent.TapCapsule)
         runCurrent()
         assertEquals(CapsuleVisualState.STATE3_FULL_EXPANDED, coordinator.uiState.value.visualState)
         assertEquals(shortcuts, (coordinator.uiState.value.content as CapsuleContent.AppShortcuts).apps)
+    }
+
+    @Test
+    fun idleState1_tapOpensNowBriefWhileHoldAndSwipeEnterHorizontalCarouselAndAutoDismiss() = runTest {
+        var nowMs = 1_000L
+        val coordinator = IslandStateCoordinator(scope = backgroundScope, clockMillis = { nowMs })
+        coordinator.updatePreferences(CapsulePreferences(horizontalAutoCollapseDelayMs = 3_500L))
+        coordinator.onEvent(CapsuleEvent.BatteryUpdated(percent = 72, isCharging = false))
+        runCurrent()
+
+        // Tap on idle State 1 opens Now Brief directly
+        coordinator.onEvent(CapsuleEvent.TapCapsule)
+        runCurrent()
+        assertEquals(CapsuleVisualState.STATE3_FULL_EXPANDED, coordinator.uiState.value.visualState)
+        assertTrue(coordinator.uiState.value.content is CapsuleContent.NowBrief)
+
+        // Collapse back to idle State 1
+        coordinator.onEvent(CapsuleEvent.CollapseCapsule)
+        runCurrent()
+        assertEquals(CapsuleVisualState.STATE1_CUTOUT_ANCHOR, coordinator.uiState.value.visualState)
+
+        // Short hold peeks Battery horizontally and auto-dismisses after user horizontalAutoCollapseDelayMs
+        coordinator.onEvent(CapsuleEvent.HoldPeekStarted)
+        runCurrent()
+        coordinator.onEvent(CapsuleEvent.HoldPeekReleased)
+        runCurrent()
+        assertEquals(CapsuleVisualState.STATE2_HORIZONTAL_PILL, coordinator.uiState.value.visualState)
+        assertEquals(CapsuleContent.BatteryPeek(72), coordinator.uiState.value.content)
+
+        nowMs += 3_400L
+        advanceTimeBy(3_400L)
+        runCurrent()
+        assertEquals(CapsuleVisualState.STATE2_HORIZONTAL_PILL, coordinator.uiState.value.visualState)
+
+        nowMs += 200L
+        advanceTimeBy(200L)
+        runCurrent()
+        assertEquals(CapsuleVisualState.STATE1_CUTOUT_ANCHOR, coordinator.uiState.value.visualState)
+
+        // Swipe from idle State 1 enters Battery first -> empty AppShortcuts second -> auto-dismisses
+        coordinator.onEvent(CapsuleEvent.CycleContent(-1))
+        runCurrent()
+        assertEquals(CapsuleVisualState.STATE2_HORIZONTAL_PILL, coordinator.uiState.value.visualState)
+        assertEquals(CapsuleContent.BatteryPeek(72), coordinator.uiState.value.content)
+
+        coordinator.onEvent(CapsuleEvent.CycleContent(1))
+        runCurrent()
+        assertTrue(coordinator.uiState.value.content is CapsuleContent.AppShortcuts)
+        assertTrue((coordinator.uiState.value.content as CapsuleContent.AppShortcuts).apps.isEmpty())
+
+        nowMs += 3_600L
+        advanceTimeBy(3_600L)
+        runCurrent()
+        assertEquals(CapsuleVisualState.STATE1_CUTOUT_ANCHOR, coordinator.uiState.value.visualState)
+    }
+
+    @Test
+    fun openAppShortcutsSettings_collapsesCapsuleAndEmitsEffect() = runTest {
+        val coordinator = IslandStateCoordinator(scope = backgroundScope)
+        coordinator.effects.test {
+            coordinator.onEvent(CapsuleEvent.ExpandAppShortcuts)
+            runCurrent()
+            assertEquals(CapsuleVisualState.STATE3_FULL_EXPANDED, coordinator.uiState.value.visualState)
+            assertTrue(coordinator.uiState.value.content is CapsuleContent.AppShortcuts)
+
+            coordinator.onEvent(CapsuleEvent.OpenAppShortcutsSettings)
+            runCurrent()
+            assertEquals(CapsuleVisualState.STATE1_CUTOUT_ANCHOR, coordinator.uiState.value.visualState)
+            assertEquals(CapsuleEffect.OpenAppShortcutsSettings, awaitItem())
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun customAnimationDurations_controlEnterAndDismissPulseWindows() = runTest {
+        val coordinator = IslandStateCoordinator(scope = backgroundScope)
+        coordinator.updatePreferences(
+            CapsulePreferences(
+                enterAnimationDurationMs = 3_000L,
+                dismissAnimationDurationMs = 1_500L,
+            ),
+        )
+        coordinator.onEvent(CapsuleEvent.ExpandNowBrief)
+        runCurrent()
+        assertTrue(coordinator.uiState.value.isNeuralPulseActive)
+
+        advanceTimeBy(2_500L)
+        runCurrent()
+        assertTrue(coordinator.uiState.value.isNeuralPulseActive)
+
+        advanceTimeBy(600L)
+        runCurrent()
+        assertFalse(coordinator.uiState.value.isNeuralPulseActive)
+
+        coordinator.onEvent(CapsuleEvent.CollapseCapsule)
+        runCurrent()
+        assertTrue(coordinator.uiState.value.isCollapseWaveActive)
+
+        advanceTimeBy(1_200L)
+        runCurrent()
+        assertTrue(coordinator.uiState.value.isCollapseWaveActive)
+
+        advanceTimeBy(400L)
+        runCurrent()
+        assertFalse(coordinator.uiState.value.isCollapseWaveActive)
     }
 
     @Test

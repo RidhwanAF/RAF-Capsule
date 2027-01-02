@@ -13,6 +13,7 @@ import androidx.datastore.preferences.preferencesDataStore
 import com.raf.capsuleos.domain.model.AppThemeMode
 import com.raf.capsuleos.domain.model.BinancePopularSymbols
 import com.raf.capsuleos.domain.model.CameraAnchorPosition
+import com.raf.capsuleos.domain.model.CapsuleAnimationStyle
 import com.raf.capsuleos.domain.model.CapsuleGestureAction
 import com.raf.capsuleos.domain.model.CapsulePreferences
 import com.raf.capsuleos.domain.model.CardGestureConfig
@@ -116,6 +117,14 @@ class CapsuleSettingsRepositoryImpl @Inject constructor(
                 .take(10)
                 .joinToString(separator = ",")
             prefs[KEY_AUTO_CHECK_APP_UPDATES] = updated.autoCheckAppUpdates
+            prefs[KEY_ANIMATION_STYLE] = updated.animationStyle.name
+            prefs[KEY_ANIMATION_SPEED] = updated.animationSpeed.coerceIn(0.4f, 2.0f)
+            prefs[KEY_INNER_GLOW_INTENSITY] = updated.innerGlowIntensity.coerceIn(0.3f, 1.5f)
+            prefs[KEY_OUTER_GLOW_INTENSITY] = updated.outerGlowIntensity.coerceIn(0.3f, 1.5f)
+            prefs[KEY_OUTER_GLOW_SPREAD_DP] = updated.outerGlowSpreadDp.coerceIn(40f, 110f)
+            prefs[KEY_DOT_NEURON_DENSITY] = updated.dotNeuronDensity.coerceIn(0f, 1.5f)
+            prefs[KEY_ENTER_ANIM_DURATION_MS] = updated.enterAnimationDurationMs.coerceIn(1_000L, 4_000L)
+            prefs[KEY_DISMISS_ANIM_DURATION_MS] = updated.dismissAnimationDurationMs.coerceIn(500L, 2_000L)
         }
     }
 
@@ -214,6 +223,18 @@ class CapsuleSettingsRepositoryImpl @Inject constructor(
             ?.take(10)
             ?: DEFAULT_PREFS.shortcutAppPackages,
         autoCheckAppUpdates = prefs[KEY_AUTO_CHECK_APP_UPDATES] ?: DEFAULT_PREFS.autoCheckAppUpdates,
+        animationStyle = prefs[KEY_ANIMATION_STYLE]
+            ?.let { raw -> runCatching { CapsuleAnimationStyle.valueOf(raw) }.getOrNull() }
+            ?: DEFAULT_PREFS.animationStyle,
+        animationSpeed = (prefs[KEY_ANIMATION_SPEED] ?: DEFAULT_PREFS.animationSpeed).coerceIn(0.4f, 2.0f),
+        innerGlowIntensity = (prefs[KEY_INNER_GLOW_INTENSITY] ?: DEFAULT_PREFS.innerGlowIntensity).coerceIn(0.3f, 1.5f),
+        outerGlowIntensity = (prefs[KEY_OUTER_GLOW_INTENSITY] ?: DEFAULT_PREFS.outerGlowIntensity).coerceIn(0.3f, 1.5f),
+        outerGlowSpreadDp = (prefs[KEY_OUTER_GLOW_SPREAD_DP] ?: DEFAULT_PREFS.outerGlowSpreadDp).coerceIn(40f, 110f),
+        dotNeuronDensity = (prefs[KEY_DOT_NEURON_DENSITY] ?: DEFAULT_PREFS.dotNeuronDensity).coerceIn(0f, 1.5f),
+        enterAnimationDurationMs = (prefs[KEY_ENTER_ANIM_DURATION_MS] ?: DEFAULT_PREFS.enterAnimationDurationMs)
+            .coerceIn(1_000L, 4_000L),
+        dismissAnimationDurationMs = (prefs[KEY_DISMISS_ANIM_DURATION_MS] ?: DEFAULT_PREFS.dismissAnimationDurationMs)
+            .coerceIn(500L, 2_000L),
     )
 
     private fun encodeNotificationRules(map: Map<String, NotificationRuleMode>): String =
@@ -335,5 +356,13 @@ class CapsuleSettingsRepositoryImpl @Inject constructor(
         val KEY_SELECTED_MARKET_SYMBOLS = stringPreferencesKey("v20_selected_market_symbols")
         val KEY_SHORTCUT_APP_PACKAGES = stringPreferencesKey("v20_shortcut_app_packages")
         val KEY_AUTO_CHECK_APP_UPDATES = booleanPreferencesKey("v20_auto_check_app_updates")
+        val KEY_ANIMATION_STYLE = stringPreferencesKey("v21_animation_style")
+        val KEY_ANIMATION_SPEED = floatPreferencesKey("v21_animation_speed")
+        val KEY_INNER_GLOW_INTENSITY = floatPreferencesKey("v21_inner_glow_intensity")
+        val KEY_OUTER_GLOW_INTENSITY = floatPreferencesKey("v21_outer_glow_intensity")
+        val KEY_OUTER_GLOW_SPREAD_DP = floatPreferencesKey("v21_outer_glow_spread_dp")
+        val KEY_DOT_NEURON_DENSITY = floatPreferencesKey("v21_dot_neuron_density")
+        val KEY_ENTER_ANIM_DURATION_MS = longPreferencesKey("v21_enter_anim_duration_ms")
+        val KEY_DISMISS_ANIM_DURATION_MS = longPreferencesKey("v21_dismiss_anim_duration_ms")
     }
 }

@@ -67,13 +67,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithCache
-import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ShaderBrush
-import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -328,14 +325,10 @@ private fun MediaPlayerPage(
     val playPauseInteraction = remember { MutableInteractionSource() }
     val cookieSparkleRipple = rememberGeminiSparkleRipple(color = Color.White.copy(alpha = 0.82f), bounded = true)
     val isPlayPausePressed by playPauseInteraction.collectIsPressedAsState()
-    val targetMorphProgress = when {
-        !media.isPlaying -> 1f
-        isPlayPausePressed -> 0.56f
-        else -> 0f
-    }
+    val targetMorphProgress = if (media.isPlaying) 0f else 1f
     val cookieStateMorph by animateFloatAsState(
         targetValue = targetMorphProgress,
-        animationSpec = spring(dampingRatio = 0.62f, stiffness = 560f),
+        animationSpec = spring(dampingRatio = 0.68f, stiffness = 460f),
         label = "cookieStateMorph",
     )
     val cookiePressScale by animateFloatAsState(
@@ -386,14 +379,7 @@ private fun MediaPlayerPage(
             Modifier
         }
 
-        val artFrameInsetDp by animateDpAsState(
-            targetValue = if (showAlbumGlow) 3.dp else 0.dp,
-            animationSpec = tween(durationMillis = 260),
-            label = "albumFrameInset",
-        )
-        val innerArtCornerDp = (artCornerDp - artFrameInsetDp).coerceAtLeast(10.dp)
-
-        // Zero-allocation AGSL rotating album glow frame
+        // Zero-allocation AGSL album glow tightly hugging the exact rounded-square silhouette
         val albumArtworkBox: @Composable () -> Unit = {
             Box(
                 contentAlignment = Alignment.Center,
@@ -401,7 +387,7 @@ private fun MediaPlayerPage(
                     .size(artSizeDp)
                     .graphicsLayer {
                         val live = isActivePage && beatEnvelope.isAudioLive && media.isPlaying
-                        val pulseScale = if (live) 1f + beatEnvelope.beatPulse * 0.032f else 1f
+                        val pulseScale = if (live) 1f + beatEnvelope.beatPulse * 0.016f else 1f
                         scaleX = pulseScale
                         scaleY = pulseScale
                     }
@@ -415,76 +401,46 @@ private fun MediaPlayerPage(
                             val bass = if (live) beatEnvelope.bass else 0f
                             val energy = if (live) beatEnvelope.energy else 0f
                             val drive = if (live) {
-                                (pulse * 0.56f + bass * 0.30f + energy * 0.18f).coerceIn(0f, 1f)
+                                (pulse * 0.50f + bass * 0.28f + energy * 0.22f).coerceIn(0f, 1f)
                             } else {
-                                val breath = 0.5f + 0.5f * sin(beatEnvelope.moodFlowTime * 1.9f)
-                                0.25f + 0.24f * breath
+                                val breath = 0.5f + 0.5f * sin(beatEnvelope.moodFlowTime * 1.4f)
+                                0.24f + 0.20f * breath
                             }
+                            val haloPadPx = 8.dp.toPx()
+                            val paddedW = size.width + haloPadPx * 2f
+                            val paddedH = size.height + haloPadPx * 2f
                             AlbumGlowRingShader.updateUniforms(
                                 shader = albumGlowShader,
-                                widthPx = size.width,
-                                heightPx = size.height,
+                                widthPx = paddedW,
+                                heightPx = paddedH,
                                 cornerRadiusPx = artCornerDp.value * density,
-                                strokeWidthPx = (1.65f + drive * 1.15f) * density,
+                                strokeWidthPx = (1.8f + drive * 0.95f) * density,
                                 angleRad = beatEnvelope.albumGlowAngleDeg * (PI.toFloat() / 180f),
                                 drive = drive,
                                 beatPulse = pulse,
                                 alpha = glowAlpha,
                                 colorA = primaryColor,
                                 colorB = secondaryColor,
+                                ringInsetPx = haloPadPx,
                             )
-                            drawRect(brush = ringBrush)
+                            translate(left = -haloPadPx, top = -haloPadPx) {
+                                drawRect(
+                                    brush = ringBrush,
+                                    size = Size(paddedW, paddedH),
+                                )
+                            }
                         }
-                    }
-                    .clip(RoundedCornerShape(artCornerDp))
-                    .clickable(enabled = interactionsEnabled) {
-                        haptics.click()
-                        onOpenMediaApp()
                     },
             ) {
                 Box(
                     contentAlignment = Alignment.Center,
                     modifier = artBaseMod
                         .fillMaxSize()
-                        .padding(artFrameInsetDp)
-                        .graphicsLayer {
-                            val innerScale = if (showAlbumGlow) {
-                                val live = isActivePage && beatEnvelope.isAudioLive && media.isPlaying
-                                val innerDrive = if (live) {
-                                    (beatEnvelope.beatPulse * 0.58f + beatEnvelope.bass * 0.34f).coerceIn(0f, 1f)
-                                } else {
-                                    0.25f
-                                }
-                                (0.972f + innerDrive * 0.028f).coerceIn(0.968f, 1f)
-                            } else {
-                                1f
-                            }
-                            scaleX = innerScale
-                            scaleY = innerScale
-                        }
-                        .clip(RoundedCornerShape(innerArtCornerDp))
+                        .clip(RoundedCornerShape(artCornerDp))
                         .background(primaryColor.copy(alpha = 0.22f))
-                        .drawWithContent {
-                            drawContent()
-                            val glowAlpha = albumGlowAlphaState.value
-                            if (glowAlpha > 0.02f) {
-                                val live = isActivePage && beatEnvelope.isAudioLive && media.isPlaying
-                                val innerDrive = if (live) beatEnvelope.beatPulse * 0.65f + beatEnvelope.bass * 0.35f else 0.25f
-                                val sheenAlpha = ((0.10f + innerDrive * 0.22f) * glowAlpha).coerceIn(0f, 0.34f)
-                                val sheenStroke = 1.dp.toPx()
-                                val halfSheen = sheenStroke * 0.5f
-                                val sheenCorner = (innerArtCornerDp.toPx() - halfSheen).coerceAtLeast(1f)
-                                drawRoundRect(
-                                    color = Color.White.copy(alpha = sheenAlpha),
-                                    topLeft = Offset(halfSheen, halfSheen),
-                                    size = Size(
-                                        (size.width - sheenStroke).coerceAtLeast(1f),
-                                        (size.height - sheenStroke).coerceAtLeast(1f),
-                                    ),
-                                    cornerRadius = CornerRadius(sheenCorner, sheenCorner),
-                                    style = Stroke(width = sheenStroke),
-                                )
-                            }
+                        .clickable(enabled = interactionsEnabled) {
+                            haptics.click()
+                            onOpenMediaApp()
                         },
                 ) {
                     if (artworkBitmap != null) {
@@ -607,22 +563,15 @@ private fun MediaPlayerPage(
                     )
                 }
 
-                // M3 Expressive rotating 7-sided cookie morphing into Circle with Gemini sparkle ripple
+                // M3 Expressive rotating 7-sided cookie morphing into Circle on play/pause only (beat drives rotation speed only)
                 val liveCookieShape = MorphingCookieShape(morph = cookieMorph, progress = cookieStateMorph)
                 Box(
                     contentAlignment = Alignment.Center,
                     modifier = Modifier
                         .size(54.dp)
                         .graphicsLayer {
-                            val live = isActivePage && beatEnvelope.isAudioLive && media.isPlaying
-                            val beatScale = if (live) {
-                                1f + beatEnvelope.beatPulse * 0.032f + beatEnvelope.bass * 0.015f
-                            } else {
-                                1f
-                            }
-                            val combined = cookiePressScale * beatScale
-                            scaleX = combined
-                            scaleY = combined
+                            scaleX = cookiePressScale
+                            scaleY = cookiePressScale
                         }
                         .clip(liveCookieShape)
                         .clickable(

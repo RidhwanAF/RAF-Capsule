@@ -89,6 +89,7 @@ import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.hypot
+import kotlin.math.roundToInt
 import kotlin.math.sin
 import kotlin.time.Duration.Companion.milliseconds
 
@@ -196,6 +197,7 @@ fun IslandCapsule(
     onSelectMarketSymbol: (String) -> Unit = {},
     onLaunchAppShortcut: (String) -> Unit = {},
     onOpenAppShortcuts: () -> Unit = {},
+    onOpenAppShortcutsSettings: () -> Unit = {},
     onOpenVolumeMixer: () -> Unit = {},
     onStartSleepTimer: (Int) -> Unit = {},
     onCancelSleepTimer: () -> Unit = {},
@@ -407,25 +409,38 @@ fun IslandCapsule(
             cameraRingMediaGlow -> 1.0f
             else -> 0f
         }
+        val safeAnimSpeed = prefs.animationSpeed.coerceIn(0.4f, 2.0f)
         val animatedIntensity by animateFloatAsState(
             targetValue = targetGlowIntensity,
-            animationSpec = tween(durationMillis = if (isCollapseWave) 160 else 280),
+            animationSpec = tween(
+                durationMillis = if (isCollapseWave) {
+                    (260f / safeAnimSpeed).roundToInt().coerceIn(140, 560)
+                } else {
+                    (420f / safeAnimSpeed).roundToInt().coerceIn(220, 880)
+                },
+            ),
             label = "neuralIntensity",
         )
         val animatedDotIntensity by animateFloatAsState(
             targetValue = targetDotIntensity,
             animationSpec = tween(
                 durationMillis = when {
-                    targetDotIntensity > 0f -> 160
-                    uiState.isCollapseWaveActive || !isExpandedCard -> 260
-                    else -> 550
+                    targetDotIntensity > 0f -> (260f / safeAnimSpeed).roundToInt().coerceIn(140, 560)
+                    uiState.isCollapseWaveActive || !isExpandedCard -> (440f / safeAnimSpeed).roundToInt().coerceIn(220, 920)
+                    else -> (680f / safeAnimSpeed).roundToInt().coerceIn(340, 1400)
                 },
             ),
             label = "neuralDotIntensity",
         )
         val animatedNeuralMode by animateFloatAsState(
             targetValue = targetNeuralMode,
-            animationSpec = tween(durationMillis = if (isCollapseWave) 160 else 260),
+            animationSpec = tween(
+                durationMillis = if (isCollapseWave) {
+                    (240f / safeAnimSpeed).roundToInt().coerceIn(120, 520)
+                } else {
+                    (360f / safeAnimSpeed).roundToInt().coerceIn(180, 760)
+                },
+            ),
             label = "neuralMode",
         )
         val animatedRingMix by animateFloatAsState(
@@ -435,7 +450,7 @@ fun IslandCapsule(
         )
         val animatedRingGlow by animateFloatAsState(
             targetValue = targetRingGlow,
-            animationSpec = tween(durationMillis = if (targetRingGlow > 0f) 160 else 280),
+            animationSpec = tween(durationMillis = if (targetRingGlow > 0f) 220 else 420),
             label = "unifiedRingGlow",
         )
         val effectiveRingMix = if (isScrubbing) rawRingMix else animatedRingMix
@@ -485,6 +500,7 @@ fun IslandCapsule(
             isMediaPlaying = isMediaPlaying,
             audioBeatState = audioBeatState,
             isBatterySaverThrottled = isBatterySaverThrottled,
+            speedMultiplier = safeAnimSpeed,
         )
         val neuralShader = remember { NeuralBorderShader.create() }
 
@@ -495,15 +511,16 @@ fun IslandCapsule(
             )
         val revealProgress = remember { Animatable(1f) }
         val emphasizedDecelerate = remember { CubicBezierEasing(0.05f, 0.7f, 0.1f, 1.0f) }
-        LaunchedEffect(isExpandedCard, isBatterySaverThrottled) {
+        LaunchedEffect(isExpandedCard, isBatterySaverThrottled, safeAnimSpeed) {
             if (isExpandedCard) {
                 if (isBatterySaverThrottled) {
                     revealProgress.snapTo(1f)
                 } else {
+                    val revealMs = (620f / safeAnimSpeed).roundToInt().coerceIn(300, 1300)
                     revealProgress.snapTo(0f)
                     revealProgress.animateTo(
                         targetValue = 1f,
-                        animationSpec = tween(durationMillis = 440, easing = emphasizedDecelerate),
+                        animationSpec = tween(durationMillis = revealMs, easing = emphasizedDecelerate),
                     )
                 }
             } else {
@@ -685,20 +702,22 @@ fun IslandCapsule(
                                 } else {
                                     baseStrokePx
                                 }
+                                val baseInt = (animatedIntensity * prefs.innerGlowIntensity.coerceIn(0.3f, 1.5f)).coerceIn(0f, 1.5f)
                                 val effectiveIntensity = if (live && animatedIntensity > 0.005f) {
-                                    val beatMod = (0.28f + smoothEnergy * 0.34f + smoothBeat * 0.50f).coerceIn(0.26f, 1.15f)
-                                    (animatedIntensity * beatMod).coerceIn(0f, 1f)
+                                    val beatMod = (0.32f + smoothEnergy * 0.32f + smoothBeat * 0.44f).coerceIn(0.28f, 1.15f)
+                                    (baseInt * beatMod).coerceIn(0f, 1.5f)
                                 } else {
-                                    animatedIntensity.coerceIn(0f, 1f)
+                                    baseInt
                                 }
+                                val baseDotInt = (animatedDotIntensity * prefs.dotNeuronDensity.coerceIn(0f, 1.5f)).coerceIn(0f, 1.5f)
                                 val effectiveDotIntensity = if (live && animatedDotIntensity > 0.005f) {
-                                    val beatMod = (0.26f + smoothEnergy * 0.34f + smoothBeat * 0.56f).coerceIn(0.24f, 1.15f)
-                                    (animatedDotIntensity * beatMod).coerceIn(0f, 1f)
+                                    val beatMod = (0.30f + smoothEnergy * 0.32f + smoothBeat * 0.48f).coerceIn(0.26f, 1.15f)
+                                    (baseDotInt * beatMod).coerceIn(0f, 1.5f)
                                 } else {
-                                    animatedDotIntensity.coerceIn(0f, 1f)
+                                    baseDotInt
                                 }
                                 val effectiveRingGlow = if (cameraRingMediaGlow && beatEnvelope.isAudioLive && animatedRingGlow > 0.005f) {
-                                    val beatMod = (0.28f + smoothEnergy * 0.34f + smoothBeat * 0.50f).coerceIn(0.26f, 1.15f)
+                                    val beatMod = (0.32f + smoothEnergy * 0.32f + smoothBeat * 0.44f).coerceIn(0.28f, 1.15f)
                                     (animatedRingGlow * beatMod).coerceIn(0f, 1f)
                                 } else {
                                     animatedRingGlow.coerceIn(0f, 1f)
@@ -721,7 +740,7 @@ fun IslandCapsule(
                                     colorB = baseColorB,
                                     revealProgress = revealProgress.value,
                                     beatPulse = smoothBeat,
-                                    beatRipple = if (live) beatEnvelope.beatRippleProgress else 0f,
+                                    styleMode = prefs.animationStyle.ordinal,
                                     density = density.density,
                                 )
                                 drawRect(brush = neuralBrush)
@@ -933,7 +952,12 @@ fun IslandCapsule(
                                         onHoldingStateChanged(true)
                                         onHoldPeekStart()
                                         haptics.startSoftCircleToSearchWave()
-                                        delay(360.milliseconds)
+                                        val longHoldDelayMs = if (downVisualState == CapsuleVisualState.STATE1_CUTOUT_ANCHOR) {
+                                            520L
+                                        } else {
+                                            360L
+                                        }
+                                        delay(longHoldDelayMs.milliseconds)
                                         if (!movedTooFar) {
                                             longHoldTriggered = true
                                             isHolding = false
@@ -1388,6 +1412,7 @@ fun IslandCapsule(
                                         onSelectMarketSymbol = onSelectMarketSymbol,
                                         onLaunchAppShortcut = onLaunchAppShortcut,
                                         onOpenAppShortcuts = onOpenAppShortcuts,
+                                        onOpenAppShortcutsSettings = onOpenAppShortcutsSettings,
                                         onOpenVolumeMixer = onOpenVolumeMixer,
                                         sleepTimer = uiState.sleepTimer,
                                         stopwatch = uiState.stopwatch,
@@ -1556,6 +1581,7 @@ fun IslandCapsule(
                                     onSelectMarketSymbol = onSelectMarketSymbol,
                                     onLaunchAppShortcut = onLaunchAppShortcut,
                                     onOpenAppShortcuts = onOpenAppShortcuts,
+                                    onOpenAppShortcutsSettings = onOpenAppShortcutsSettings,
                                     onOpenVolumeMixer = onOpenVolumeMixer,
                                     sleepTimer = uiState.sleepTimer,
                                     stopwatch = uiState.stopwatch,

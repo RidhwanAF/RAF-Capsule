@@ -80,6 +80,7 @@ import com.raf.capsuleos.domain.model.HorizontalMediaGlowStyle
 import com.raf.capsuleos.domain.model.MediaAnimationColorMode
 import com.raf.capsuleos.presentation.common.CapsuleHapticSwitch
 import com.raf.capsuleos.presentation.common.CapsuleTactileTextButton
+import com.raf.capsuleos.presentation.common.CapsuleTactileTonalButton
 import com.raf.capsuleos.domain.model.SatellitePosition
 import com.raf.capsuleos.presentation.R
 import kotlinx.coroutines.Dispatchers
@@ -98,6 +99,7 @@ fun IndicatorsAndMediaCard(
     collapsible: Boolean = true,
     initiallyExpanded: Boolean = true,
     onOpenDedicatedScreen: (() -> Unit)? = null,
+    onOpenAnimationStudio: (() -> Unit)? = null,
     onUpdatePreferences: ((CapsulePreferences) -> CapsulePreferences) -> Unit,
 ) {
     val haptics = LocalHapticFeedback.current
@@ -160,6 +162,29 @@ fun IndicatorsAndMediaCard(
                     },
                     modifier = itemMod,
                 )
+            }
+            if (onOpenAnimationStudio != null) {
+                CapsuleTactileTonalButton(
+                    onClick = {
+                        haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                        onOpenAnimationStudio()
+                    },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 6.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.AutoAwesome,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp),
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = stringResource(R.string.action_open_animation_studio),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
             }
         }
 

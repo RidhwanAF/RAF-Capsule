@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Apps
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -35,6 +36,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.raf.capsuleos.domain.model.AppShortcutItem
 import com.raf.capsuleos.presentation.R
+import com.raf.capsuleos.presentation.common.CapsuleTactileTonalButton
 import com.raf.capsuleos.presentation.common.rememberCachedImageBitmap
 
 private const val MAX_SHORTCUTS_PER_ROW = 5
@@ -43,19 +45,21 @@ private const val MAX_SHORTCUT_ROWS = 2
 /**
  * State 3 expanded App Shortcuts card rendering up to 10 user-selected apps in at most 2 rows.
  * Tapping any tile emits [onLaunchApp] with haptic feedback so the app opens and capsule collapses.
+ * When empty, shows a button that opens the App Shortcuts customization screen directly.
  */
 @Composable
 fun AppShortcutsExpandedContent(
     modifier: Modifier = Modifier,
     shortcuts: List<AppShortcutItem>,
     onLaunchApp: (String) -> Unit,
+    onOpenAppShortcutsSettings: () -> Unit = {},
 ) {
     val rows = shortcuts.take(MAX_SHORTCUTS_PER_ROW * MAX_SHORTCUT_ROWS).chunked(MAX_SHORTCUTS_PER_ROW)
     val haptics = LocalHapticFeedback.current
 
     if (shortcuts.isEmpty()) {
         Column(
-            verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically),
+            verticalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterVertically),
             horizontalAlignment = Alignment.CenterHorizontally,
             modifier = modifier
                 .fillMaxSize()
@@ -73,6 +77,24 @@ fun AppShortcutsExpandedContent(
                 color = Color.White.copy(alpha = 0.78f),
                 textAlign = TextAlign.Center,
             )
+            CapsuleTactileTonalButton(
+                onClick = {
+                    haptics.performHapticFeedback(HapticFeedbackType.Confirm)
+                    onOpenAppShortcutsSettings()
+                },
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Add,
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp),
+                )
+                Spacer(modifier = Modifier.size(6.dp))
+                Text(
+                    text = stringResource(R.string.action_add_app_shortcuts),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
         }
         return
     }

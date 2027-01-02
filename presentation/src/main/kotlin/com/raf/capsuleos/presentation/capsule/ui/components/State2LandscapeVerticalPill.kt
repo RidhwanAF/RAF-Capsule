@@ -618,14 +618,15 @@ private fun LandscapeTopWingIcon(
                                         shader = ringShader,
                                         widthPx = size.width,
                                         heightPx = size.height,
-                                        cornerRadiusPx = size.minDimension * 0.5f,
-                                        strokeWidthPx = (1.45f + drive * 0.75f) * density,
+                                        cornerRadiusPx = 13f * density,
+                                        strokeWidthPx = (1.45f + drive * 0.70f) * density,
                                         angleRad = (beatEnvelope.albumGlowAngleDeg * (PI / 180.0)).toFloat(),
                                         drive = drive,
                                         beatPulse = if (live) beatEnvelope.beatPulse else 0f,
                                         alpha = 1f,
                                         colorA = accent,
                                         colorB = secondaryAccent,
+                                        ringInsetPx = 3f * density,
                                     )
                                     drawRect(brush = brush)
                                 }
@@ -869,7 +870,7 @@ private fun LandscapeBottomWingTelemetry(
             )
         }
         is CapsuleContent.AppShortcuts -> CompactVerticalBadgeText(
-            text = "${content.apps.size}",
+            text = if (content.apps.isEmpty()) "+" else "${content.apps.size}",
             color = primaryColor,
         )
         else -> Box(

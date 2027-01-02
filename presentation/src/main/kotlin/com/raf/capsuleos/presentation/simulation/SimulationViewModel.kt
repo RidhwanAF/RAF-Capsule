@@ -206,6 +206,9 @@ class SimulationViewModel @Inject constructor(
                         recordSandboxAction("Sandbox Sleep Timer Paused Media")
                     }
                     is CapsuleEffect.LoadMarketKlines -> Unit
+                    CapsuleEffect.OpenAppShortcutsSettings -> {
+                        recordSandboxAction("Sandbox Open App Shortcuts customization")
+                    }
                 }
             }
         }
@@ -972,6 +975,48 @@ class SimulationViewModel @Inject constructor(
                     sandboxCoordinator.onEvent(CapsuleEvent.CollapseCapsule)
                 }
             }
+        }
+    }
+
+    private var animationPreviewJob: Job? = null
+
+    /**
+     * Synchronizes the live sandbox with [preferences] inside the Animation Studio screen and
+     * plays an entering glow preview on initial load.
+     */
+    fun syncAnimationStudioPreview(
+        preferences: CapsulePreferences,
+        isInitial: Boolean,
+    ) {
+        sandboxCoordinator.updatePreferences(preferences)
+        if (isInitial) {
+            triggerEnterAnimationPreview()
+        }
+    }
+
+    /** Replays the full entering neuron border and outer aura reveal sweep inside the sandbox. */
+    fun triggerEnterAnimationPreview() {
+        animationPreviewJob?.cancel()
+        animationPreviewJob = viewModelScope.launch {
+            if (sandboxCoordinator.uiState.value.visualState != CapsuleVisualState.STATE1_CUTOUT_ANCHOR) {
+                sandboxCoordinator.onEvent(CapsuleEvent.CollapseCapsule)
+                delay(180.milliseconds)
+            }
+            sandboxCoordinator.onEvent(CapsuleEvent.ExpandNowBrief)
+            recordSandboxAction("Sandbox Enter Animation preview triggered")
+        }
+    }
+
+    /** Replays the full dismissing wave and camera ring settle animation inside the sandbox. */
+    fun triggerDismissAnimationPreview() {
+        animationPreviewJob?.cancel()
+        animationPreviewJob = viewModelScope.launch {
+            if (sandboxCoordinator.uiState.value.visualState != CapsuleVisualState.STATE3_FULL_EXPANDED) {
+                sandboxCoordinator.onEvent(CapsuleEvent.ExpandNowBrief)
+                delay(280.milliseconds)
+            }
+            sandboxCoordinator.onEvent(CapsuleEvent.CollapseCapsule)
+            recordSandboxAction("Sandbox Dismiss Animation preview triggered")
         }
     }
 

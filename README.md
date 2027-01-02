@@ -16,7 +16,7 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/Version-v1.7.1-1976D2" alt="Version v1.7.1" />
+  <img src="https://img.shields.io/badge/Version-v1.8.0-1976D2" alt="Version v1.8.0" />
   <img src="https://img.shields.io/badge/Min%20SDK-33%20(Android%2013)-3DDC84?logo=android&logoColor=white" alt="Min SDK 33" />
   <img src="https://img.shields.io/badge/Target%20SDK-37%20(Android%2017)-0078D7?logo=android&logoColor=white" alt="Target SDK 37" />
   <img src="https://img.shields.io/badge/UI-Jetpack%20Compose%20M3%20Expressive-4285F4?logo=jetpackcompose&logoColor=white" alt="Jetpack Compose" />
@@ -160,6 +160,13 @@
 - **Live Market Categories & Validation**: Added category filter tabs (`All`, `Metals`, `Crypto`, `US Stocks`, `Indices & FX`), pre-populated **Gold (`GC=F`)** and **Silver (`SI=F`)** defaults (while staying **OFF** by default), and added live symbol verification that rejects unavailable tickers with an on-screen explanation instead of blank rows.
 - **Contextual `"?"` Help Guides**: Every screen menu now includes a TopAppBar `"?"` button opening a concise visual guide.
 
+### Idle Gestures, App Shortcuts Deep-Link, Media Glow & Animation Studio (v1.8.0)
+
+- **Tap-to-Now Brief & Horizontal Carousel**: Tapping the idle camera-hole ring now opens **Now Brief** immediately. Short-holding or swiping horizontally enters the State 2 carousel starting on **Battery** first, then **App Shortcuts** (even when empty), followed by active items — auto-dismissing cleanly after your configured horizontal auto-collapse delay.
+- **App Shortcuts Empty-State Deep-Link**: Expanding an empty App Shortcuts card displays an **Add Apps** button that collapses the overlay and opens RAF Capsule directly to the App Shortcuts customization screen via `singleTop` deep-link routing.
+- **Shape-Conforming Media Glow & Beat-Driven Cookie**: `AlbumGlowRingShader` now uses a padded contour SDF that hugs rounded-square and circular artwork with zero hard clipping or competing scale jitter. The radial beat ripple from album art to card is removed, and the Material 3 play/pause cookie button only morphs shape on play/pause state while beat energy drives its rotation speed.
+- **Calmer Shaders & Animation Studio**: Default entering/dismissing neuron border and outer aura speeds are tuned ~55% calmer for a silky Gemini pace. A new **Animation Studio** screen (accessible from the home dashboard with shared-bounds transitions and from Indicators & Media) lets you choose between 4 styles (**Gemini Flow**, **Soft Aurora**, **Starlight Dots**, **Minimal Edge**), tune speed, dot neuron density, inner/outer intensity, outer aura spread, enter/dismiss durations, and replay **Test Enter** / **Test Dismiss** live inside the mockup.
+
 ### AGSL Beat Sync Fix, Simplification, Pure M3 Tactile Feel & Live Market Polish (v1.7.1)
 - **Fixed AGSL Shaders & Beat Sync**: Removed double time-dilation, continuously advected & twinkled dot neurons and chromatic ribbons from frame 0, restored beat-reactive silk waves & radial shockwave in the expanded media player, fixed outer/inner intensity fade clamps, and tuned `FftBeatAnalyzer` + `CapsuleBeatClock` for reliable kick detection over continuous basslines.
 - **Simplified Settings**: Removed Tap-Sync Beat Calibrator, Smart Driving Mode, Per-Bluetooth-Device profiles, Glow Visual Presets, and Beat Sensitivity (legacy v1.6/v1.7 JSON backups remain import-compatible).
@@ -292,7 +299,7 @@ CapsuleOS/
     └── preview/      # Jetpack Compose @Preview showcase definitions
 ```
 
-### Toolchain & Libraries (v1.7.1)
+### Toolchain & Libraries (v1.8.0)
 - **Gradle `9.9.4`** • **AGP `9.5.3`** • **Kotlin `2.4.21`** • **KSP `2.3.16`**
 - **Compose BOM `2026.12.00`** • **Material 3 `1.5.0`** • **Navigation 3 `1.2.2`**
 - **Dagger Hilt `2.61`** • **OkHttp `5.5.1`** • **`kotlinx-serialization-json:1.13.0`**

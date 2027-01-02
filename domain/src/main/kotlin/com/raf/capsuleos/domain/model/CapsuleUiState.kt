@@ -51,6 +51,14 @@ enum class MediaAnimationColorMode {
     PRIMARY_COLOR,
 }
 
+/** Visual style preset for entering, dismissing, inner border neuron, and outer aura animations. */
+enum class CapsuleAnimationStyle {
+    GEMINI_FLOW,
+    AURORA_SOFT,
+    STARLIGHT_DOTS,
+    MINIMAL_EDGE,
+}
+
 /** Per-app notification handling rule evaluated by [com.raf.capsuleos.domain.coordinator.IslandStateCoordinator]. */
 enum class NotificationRuleMode {
     DEFAULT,
@@ -198,6 +206,14 @@ data class CapsulePreferences(
     val selectedMarketSymbols: List<String> = BinancePopularSymbols.DEFAULT_SELECTED_SYMBOLS,
     val shortcutAppPackages: List<String> = emptyList(),
     val autoCheckAppUpdates: Boolean = true,
+    val animationStyle: CapsuleAnimationStyle = CapsuleAnimationStyle.GEMINI_FLOW,
+    val animationSpeed: Float = 1.0f,
+    val innerGlowIntensity: Float = 1.0f,
+    val outerGlowIntensity: Float = 1.0f,
+    val outerGlowSpreadDp: Float = 72f,
+    val dotNeuronDensity: Float = 1.0f,
+    val enterAnimationDurationMs: Long = 2_200L,
+    val dismissAnimationDurationMs: Long = 1_050L,
 ) {
     /**
      * Resolves the effective notification rule for [packageName], checking explicit

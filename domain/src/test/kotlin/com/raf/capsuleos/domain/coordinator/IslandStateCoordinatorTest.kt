@@ -754,16 +754,24 @@ class IslandStateCoordinatorTest {
         }
 
     @Test
-    fun `given single item in state2 pill, when swiped horizontally, then increments jiggle without switching or locking override`() =
+    fun `given single item in fullscreen state2 pill, when swiped horizontally, then increments jiggle without switching or locking override`() =
         testScope.runTest {
             val coordinator = createCoordinator()
-            coordinator.onEvent(CapsuleEvent.BatteryUpdated(percent = 70, isCharging = false))
-            coordinator.onEvent(CapsuleEvent.HoldPeekStarted)
+            coordinator.onEvent(CapsuleEvent.FullscreenChanged(isFullscreen = true))
+            val notif = CapsuleContent.NotificationAlert(
+                key = "jiggle_single_1",
+                packageName = "com.whatsapp",
+                appName = "WhatsApp",
+                title = "Alice",
+                text = "Ping",
+                iconBytes = null,
+                timestampMs = 1_000L,
+            )
+            coordinator.onEvent(CapsuleEvent.NotificationPosted(notif))
             runCurrent()
 
             assertEquals(CapsuleVisualState.STATE2_HORIZONTAL_PILL, coordinator.uiState.value.visualState)
-            val batteryContent = coordinator.uiState.value.content
-            assertTrue(batteryContent is CapsuleContent.BatteryPeek)
+            assertEquals(notif, coordinator.uiState.value.content)
             val prevSwipeSeq = coordinator.uiState.value.manualSwipeSeq
             val prevJiggleSeq = coordinator.uiState.value.swipeJiggleSeq
 
@@ -773,7 +781,7 @@ class IslandStateCoordinatorTest {
             assertEquals(prevJiggleSeq + 1, coordinator.uiState.value.swipeJiggleSeq)
             assertEquals(prevSwipeSeq, coordinator.uiState.value.manualSwipeSeq)
             assertEquals(1, coordinator.uiState.value.swipeDirection)
-            assertEquals(batteryContent, coordinator.uiState.value.content)
+            assertEquals(notif, coordinator.uiState.value.content)
         }
 
     @Test
@@ -840,7 +848,7 @@ class IslandStateCoordinatorTest {
         }
 
     @Test
-    fun `given state3 expanded card, when collapsing to state1 ring, then triggers 1s collapse wave and 1s ring glow`() =
+    fun `given state3 expanded card, when collapsing to state1 ring, then triggers collapse wave and ring glow per configured duration`() =
         testScope.runTest {
             val coordinator = createCoordinator()
             coordinator.updatePreferences(CapsulePreferences(autoCollapseDelayMs = 15_000L))
@@ -861,6 +869,11 @@ class IslandStateCoordinatorTest {
             assertTrue(collapsedNow.isRingGlowActive)
 
             advanceTimeBy(800L.milliseconds)
+            runCurrent()
+            assertTrue(coordinator.uiState.value.isCollapseWaveActive)
+            assertTrue(coordinator.uiState.value.isRingGlowActive)
+
+            advanceTimeBy(300L.milliseconds)
             runCurrent()
             val settled = coordinator.uiState.value
             assertFalse(settled.isCollapseWaveActive)
@@ -1349,6 +1362,10 @@ class IslandStateCoordinatorTest {
 
             advanceTimeBy(900L.milliseconds)
             runCurrent()
+            assertTrue(coordinator.uiState.value.isSatelliteGlowActive)
+
+            advanceTimeBy(200L.milliseconds)
+            runCurrent()
             assertFalse(coordinator.uiState.value.isSatelliteGlowActive)
 
             coordinator.onEvent(CapsuleEvent.CollapseCapsule)
@@ -1358,6 +1375,10 @@ class IslandStateCoordinatorTest {
             assertTrue(coordinator.uiState.value.isSatelliteGlowActive)
 
             advanceTimeBy(900L.milliseconds)
+            runCurrent()
+            assertTrue(coordinator.uiState.value.isSatelliteGlowActive)
+
+            advanceTimeBy(200L.milliseconds)
             runCurrent()
             assertFalse(coordinator.uiState.value.isSatelliteGlowActive)
         }
