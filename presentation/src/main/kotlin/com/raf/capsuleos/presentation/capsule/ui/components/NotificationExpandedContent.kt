@@ -78,7 +78,6 @@ import com.raf.capsuleos.domain.model.CapsuleContent
 import com.raf.capsuleos.presentation.R
 import com.raf.capsuleos.presentation.common.CapsuleExpressiveSurface
 import com.raf.capsuleos.presentation.common.rememberCachedImageBitmap
-import com.raf.capsuleos.presentation.common.rememberCapsuleHaptics
 import kotlinx.coroutines.flow.drop
 import java.nio.ByteBuffer
 
@@ -103,7 +102,6 @@ fun NotificationExpandedContent(
     onDismissNotification: () -> Unit,
     onReplyFocusChanged: (Boolean) -> Unit,
 ) {
-    val haptics = rememberCapsuleHaptics()
     val primary = MaterialTheme.colorScheme.primary
     val iconBitmap = rememberCachedImageBitmap(notification.iconBytes)
 
@@ -137,7 +135,6 @@ fun NotificationExpandedContent(
         val target = replyingAction
         val clean = replyDraftState.text.toString().trim()
         if (target != null && clean.isNotEmpty()) {
-            haptics.click()
             onTriggerAction(target.actionId, clean)
             replyDraftState.clearText()
             replyingAction = null
@@ -234,7 +231,6 @@ fun NotificationExpandedContent(
                         val badgeBitmap = rememberCachedImageBitmap(item.iconBytes)
                         CapsuleExpressiveSurface(
                             onClick = {
-                                haptics.tick()
                                 onUserInteraction()
                                 onSelectNotification(index)
                             },
@@ -396,7 +392,6 @@ fun NotificationExpandedContent(
 
                     CapsuleExpressiveSurface(
                         onClick = {
-                            haptics.click()
                             onUserInteraction()
                             replyingAction = null
                         },
@@ -435,7 +430,6 @@ fun NotificationExpandedContent(
                     actions = notification.actions,
                     primaryColor = primary,
                     onActionClick = { action ->
-                        haptics.click()
                         onUserInteraction()
                         if (action.supportsInlineReply) {
                             replyingAction = action
@@ -443,14 +437,8 @@ fun NotificationExpandedContent(
                             onTriggerAction(action.actionId, null)
                         }
                     },
-                    onOpenNotification = {
-                        haptics.click()
-                        onOpenNotification()
-                    },
-                    onDismissNotification = {
-                        haptics.click()
-                        onDismissNotification()
-                    },
+                    onOpenNotification = onOpenNotification,
+                    onDismissNotification = onDismissNotification,
                     modifier = Modifier.capsuleEnterReveal(tier = 2),
                 )
             }

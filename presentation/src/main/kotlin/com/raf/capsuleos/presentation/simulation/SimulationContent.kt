@@ -2,7 +2,10 @@ package com.raf.capsuleos.presentation.simulation
 
 import androidx.compose.animation.AnimatedVisibilityScope
 import androidx.compose.animation.SharedTransitionScope
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.runtime.getValue
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -42,7 +45,10 @@ import com.raf.capsuleos.domain.model.SystemStatusKind
 import com.raf.capsuleos.presentation.R
 import com.raf.capsuleos.presentation.common.CapsuleTactileIconButton
 import com.raf.capsuleos.presentation.common.HelpGuideItem
+import com.raf.capsuleos.presentation.capsule.ui.computeCapsuleLayoutDpSpec
 import com.raf.capsuleos.presentation.common.MenuHelpActionButton
+import com.raf.capsuleos.presentation.common.ScrollShadowViewport
+import com.raf.capsuleos.presentation.common.rememberIsScrolled
 import com.raf.capsuleos.presentation.simulation.components.CapsulePhoneMockup
 import com.raf.capsuleos.presentation.simulation.components.SimulationControlsSection
 
@@ -174,10 +180,18 @@ fun SimulationContent(
 
         BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
             val isLandscapeSplit = maxWidth >= 640.dp
+            val layoutSpec = computeCapsuleLayoutDpSpec(uiState.capsuleUiState)
+            val portraitTargetDp = (layoutSpec.topYDp + layoutSpec.heightDp + 46f).coerceIn(420f, 476f)
+            val maxPortraitMockupHeight = ((maxHeight - topPad - bottomPad) * 0.62f).coerceAtLeast(360.dp)
+            val animatedPortraitHeight by animateDpAsState(
+                targetValue = portraitTargetDp.dp.coerceAtMost(maxPortraitMockupHeight),
+                animationSpec = spring(dampingRatio = 0.84f, stiffness = 400f),
+                label = "simPortraitMockupHeight",
+            )
             val mockupHeight = if (isLandscapeSplit) {
-                (maxHeight - topPad - bottomPad).coerceIn(220.dp, 368.dp)
+                (maxHeight - topPad - bottomPad).coerceIn(260.dp, 540.dp)
             } else {
-                364.dp
+                animatedPortraitHeight
             }
 
             if (isLandscapeSplit) {
@@ -226,12 +240,20 @@ fun SimulationContent(
                             .padding(start = startPad, top = topPad, bottom = bottomPad),
                     )
 
-                    Column(
+                    val simLandscapeScroll = rememberScrollState()
+                    ScrollShadowViewport(
+                        isScrolled = rememberIsScrolled(simLandscapeScroll),
+                        clipShape = RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp),
                         modifier = Modifier
                             .weight(0.52f)
                             .fillMaxHeight()
-                            .verticalScroll(rememberScrollState())
-                            .padding(top = topPad, end = endPad, bottom = bottomPad),
+                            .padding(top = topPad, end = endPad),
+                    ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .verticalScroll(simLandscapeScroll)
+                            .padding(bottom = bottomPad),
                     ) {
                         SimulationControlsSection(
                             uiState = uiState,
@@ -252,6 +274,7 @@ fun SimulationContent(
                             onSelectPreviewPosition = onSelectPreviewPosition,
                             onSelectAudioMood = onSelectAudioMood,
                         )
+                    }
                     }
                 }
             } else {
@@ -301,13 +324,21 @@ fun SimulationContent(
                             .padding(start = startPad, end = endPad, top = topPad),
                     )
 
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
+                    val simPortraitScroll = rememberScrollState()
+                    ScrollShadowViewport(
+                        isScrolled = rememberIsScrolled(simPortraitScroll),
+                        clipShape = RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp),
                         modifier = Modifier
                             .weight(1f)
                             .fillMaxWidth()
-                            .verticalScroll(rememberScrollState())
-                            .padding(start = startPad, end = endPad, top = 12.dp, bottom = bottomPad),
+                            .padding(start = startPad, end = endPad, top = 12.dp),
+                    ) {
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .verticalScroll(simPortraitScroll)
+                            .padding(bottom = bottomPad),
                     ) {
                         SimulationControlsSection(
                             uiState = uiState,
@@ -331,6 +362,7 @@ fun SimulationContent(
                                 .widthIn(max = 1040.dp)
                                 .fillMaxWidth(),
                         )
+                    }
                     }
                 }
             }

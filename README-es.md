@@ -16,7 +16,7 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/Version-v1.8.0-1976D2" alt="Versión v1.8.0" />
+  <img src="https://img.shields.io/badge/Version-v1.9.0-1976D2" alt="Versión v1.9.0" />
   <img src="https://img.shields.io/badge/Min%20SDK-33%20(Android%2013)-3DDC84?logo=android&logoColor=white" alt="Min SDK 33" />
   <img src="https://img.shields.io/badge/Target%20SDK-37%20(Android%2017)-0078D7?logo=android&logoColor=white" alt="Target SDK 37" />
   <img src="https://img.shields.io/badge/Languages-14%20Idiomas-9C27B0" alt="14 Idiomas" />
@@ -75,7 +75,9 @@
 - **Multimedia, Letras LRC y Nuevo Mezclador de Volumen**: Carrusel multisesión, letras sincronizadas, selector de salida de audio y tarjetas de volumen con silencio al tocar, porcentaje en vivo y barra segmentada Sonido/Vibración/Silencio.
 - **Centro de Permisos + Shizuku + Compatibilidad Xiaomi HyperOS**: Concesión de `WRITE_SECURE_SETTINGS` en un toque con **Shizuku** (sin PC), guía **ADB** copiable y protecciones exclusivas para **Xiaomi / Redmi / POCO**.
 
-**Stack Actualizado (v1.8.0)**: Gradle `9.9.4` • AGP `9.5.3` • Kotlin `2.4.21` • KSP `2.3.16` • Compose BOM `2026.12.00` • Material 3 `1.5.0` • Hilt `2.61` • Navigation 3 `1.2.2` • OkHttp `5.5.1` • `kotlinx-serialization-json:1.13.0`
+- **Novedades v1.9.0 — Háptica Única, Accesos Multicategoría, Historial 24 h, Vista Personalizada y Compatibilidad HyperOS/OEM**: Corrige la doble vibración táctil y el recorte del botón giratorio de reproducción; añade hasta **8 categorías × 10 apps** con reordenación *arrastrar y soltar* y barra de pestañas líquida estilo YouTube (`HorizontalPager`); **Historial de notificaciones de 24 h** local con búsqueda y filtro por app; **Vista personalizada** (píldora, banner, texto y hasta 3 botones de acción); host directo `WindowManager.addView` y validación en tiempo real para HyperOS/OEM chinos; **Frecuencia en píldora** del Mercado en Vivo (`Siempre`, `10s`, `15s`, `30s`, `1m`) desconectando el WebSocket al ocultarse; indicadores de carga, vistas previas más altas, diseño horizontal de 2 columnas en Pro, sombra superior al desplazar y tarjetas de inicio con flecha simple.
+
+**Stack Actualizado (v1.9.0)**: Gradle `9.9.4` • AGP `9.5.3` • Kotlin `2.4.21` • KSP `2.3.16` • Compose BOM `2026.12.00` • Material 3 `1.5.0` • Hilt `2.61` • Navigation 3 `1.2.2` • OkHttp `5.5.1` • `kotlinx-serialization-json:1.13.0`
 
 ---
 

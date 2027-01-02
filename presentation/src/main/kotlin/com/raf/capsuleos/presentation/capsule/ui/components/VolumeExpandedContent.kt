@@ -380,7 +380,6 @@ private fun RingerModeOptionButton(
     enabled: Boolean = true,
     onClick: () -> Unit,
 ) {
-    val haptics = LocalHapticFeedback.current
     val bgColor by animateColorAsState(
         targetValue = if (selected) accent.copy(alpha = 0.28f) else Color.Transparent,
         animationSpec = tween(durationMillis = 200),
@@ -394,15 +393,13 @@ private fun RingerModeOptionButton(
 
     CapsuleExpressiveSurface(
         enabled = enabled,
-        onClick = {
-            haptics.performHapticFeedback(HapticFeedbackType.ToggleOn)
-            onClick()
-        },
+        onClick = onClick,
         restCornerDp = 16f,
         pressedCornerDp = 8f,
         pressedScale = 0.95f,
         backgroundColor = bgColor,
         border = if (selected) BorderStroke(1.dp, accent.copy(alpha = 0.68f)) else null,
+        releaseConfirmHaptic = HapticFeedbackType.ToggleOn,
         modifier = modifier.height(if (isLandscape) 38.dp else 34.dp),
     ) {
         Row(

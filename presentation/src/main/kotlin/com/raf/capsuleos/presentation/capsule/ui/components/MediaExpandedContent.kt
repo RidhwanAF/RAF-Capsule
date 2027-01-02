@@ -19,8 +19,8 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.indication
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -48,7 +48,6 @@ import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material.icons.rounded.SkipPrevious
 import androidx.compose.material.icons.rounded.Speaker
-import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
@@ -76,7 +75,6 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -92,11 +90,12 @@ import com.raf.capsuleos.presentation.R
 import com.raf.capsuleos.presentation.capsule.ui.CapsuleBeatEnvelopeState
 import com.raf.capsuleos.presentation.common.CapsuleExpressiveSurface
 import com.raf.capsuleos.presentation.common.CapsuleSlider
+import com.raf.capsuleos.presentation.common.CapsuleTactileFilledTonalIconButton
 import com.raf.capsuleos.presentation.common.MorphingCookieShape
-import com.raf.capsuleos.presentation.common.capsuleExpressiveIconButtonShapes
 import com.raf.capsuleos.presentation.common.rememberCachedImageBitmap
 import com.raf.capsuleos.presentation.common.rememberCapsuleHaptics
 import com.raf.capsuleos.presentation.common.rememberCookieToCircleMorph
+import com.raf.capsuleos.presentation.common.tactilePress
 import com.raf.capsuleos.presentation.shader.AlbumGlowRingShader
 import com.raf.capsuleos.presentation.shader.rememberGeminiSparkleRipple
 import kotlinx.coroutines.delay
@@ -324,17 +323,11 @@ private fun MediaPlayerPage(
     val cookieMorph = rememberCookieToCircleMorph()
     val playPauseInteraction = remember { MutableInteractionSource() }
     val cookieSparkleRipple = rememberGeminiSparkleRipple(color = Color.White.copy(alpha = 0.82f), bounded = true)
-    val isPlayPausePressed by playPauseInteraction.collectIsPressedAsState()
     val targetMorphProgress = if (media.isPlaying) 0f else 1f
     val cookieStateMorph by animateFloatAsState(
         targetValue = targetMorphProgress,
         animationSpec = spring(dampingRatio = 0.68f, stiffness = 460f),
         label = "cookieStateMorph",
-    )
-    val cookiePressScale by animateFloatAsState(
-        targetValue = if (isPlayPausePressed && interactionsEnabled) 0.92f else 1f,
-        animationSpec = spring(dampingRatio = 0.55f, stiffness = 880f),
-        label = "cookiePressScale",
     )
 
     val showAlbumGlow = (ExpandedMediaGlowEffect.ALBUM_ART_RING in expandedMediaGlowEffects) &&
@@ -536,23 +529,19 @@ private fun MediaPlayerPage(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier.fillMaxWidth(),
             ) {
-                val expressiveTransportShapes = capsuleExpressiveIconButtonShapes(
-                    restRadius = 22.dp,
-                    pressedRadius = 10.dp,
-                )
                 val transportColors = IconButtonDefaults.filledTonalIconButtonColors(
                     containerColor = Color.White.copy(alpha = 0.12f),
                     contentColor = Color.White,
                 )
 
-                FilledTonalIconButton(
+                CapsuleTactileFilledTonalIconButton(
                     enabled = interactionsEnabled,
                     onClick = {
-                        haptics.click()
                         onUserInteraction()
                         onSkipPrevious()
                     },
-                    shapes = expressiveTransportShapes,
+                    restRadius = 22.dp,
+                    pressedRadius = 10.dp,
                     colors = transportColors,
                     modifier = Modifier.size(44.dp),
                 ) {
@@ -563,23 +552,25 @@ private fun MediaPlayerPage(
                     )
                 }
 
-                // M3 Expressive rotating 7-sided cookie morphing into Circle on play/pause only (beat drives rotation speed only)
-                val liveCookieShape = MorphingCookieShape(morph = cookieMorph, progress = cookieStateMorph)
+                // M3 Expressive rotating 7-sided cookie morphing into Circle on play/pause ONLY.
+                // Outer Box stays unclipped so rotating inner Box never intersects a stationary mask.
+                val liveCookieShape = remember(cookieMorph, cookieStateMorph) {
+                    MorphingCookieShape(morph = cookieMorph, progress = cookieStateMorph)
+                }
                 Box(
                     contentAlignment = Alignment.Center,
                     modifier = Modifier
                         .size(54.dp)
-                        .graphicsLayer {
-                            scaleX = cookiePressScale
-                            scaleY = cookiePressScale
-                        }
-                        .clip(liveCookieShape)
+                        .tactilePress(
+                            interactionSource = playPauseInteraction,
+                            enabled = interactionsEnabled,
+                            pressedScale = 0.92f,
+                        )
                         .clickable(
                             enabled = interactionsEnabled,
                             interactionSource = playPauseInteraction,
-                            indication = cookieSparkleRipple,
+                            indication = null,
                             onClick = {
-                                haptics.click()
                                 onUserInteraction()
                                 onTogglePlayPause()
                             },
@@ -592,7 +583,11 @@ private fun MediaPlayerPage(
                                 rotationZ = beatEnvelope.cookieAngleDeg
                             }
                             .clip(liveCookieShape)
-                            .background(Color.White),
+                            .background(Color.White)
+                            .indication(
+                                interactionSource = playPauseInteraction,
+                                indication = cookieSparkleRipple,
+                            ),
                     )
                     AnimatedContent(
                         targetState = media.isPlaying,
@@ -611,14 +606,14 @@ private fun MediaPlayerPage(
                     }
                 }
 
-                FilledTonalIconButton(
+                CapsuleTactileFilledTonalIconButton(
                     enabled = interactionsEnabled,
                     onClick = {
-                        haptics.click()
                         onUserInteraction()
                         onSkipNext()
                     },
-                    shapes = expressiveTransportShapes,
+                    restRadius = 22.dp,
+                    pressedRadius = 10.dp,
                     colors = transportColors,
                     modifier = Modifier.size(44.dp),
                 ) {
@@ -688,7 +683,6 @@ private fun MediaPlayerPage(
                         CapsuleExpressiveSurface(
                             enabled = interactionsEnabled,
                             onClick = {
-                                haptics.click()
                                 onUserInteraction()
                                 onTogglePlayPause()
                             },
@@ -812,7 +806,6 @@ private fun MediaPlayerPage(
                         CapsuleExpressiveSurface(
                             enabled = interactionsEnabled,
                             onClick = {
-                                haptics.click()
                                 onUserInteraction()
                                 showLyrics = !showLyrics
                             },
@@ -839,7 +832,6 @@ private fun MediaPlayerPage(
                         CapsuleExpressiveSurface(
                             enabled = interactionsEnabled,
                             onClick = {
-                                haptics.click()
                                 onUserInteraction()
                                 onOpenAudioOutput()
                             },
@@ -930,7 +922,6 @@ private fun MediaPlayerPage(
                         CapsuleExpressiveSurface(
                             enabled = interactionsEnabled,
                             onClick = {
-                                haptics.click()
                                 onUserInteraction()
                                 showLyrics = !showLyrics
                             },
@@ -953,7 +944,6 @@ private fun MediaPlayerPage(
                         CapsuleExpressiveSurface(
                             enabled = interactionsEnabled,
                             onClick = {
-                                haptics.click()
                                 onUserInteraction()
                                 onOpenAudioOutput()
                             },
@@ -1043,7 +1033,6 @@ private fun MediaSleepTimerChip(
     onStartSleepTimer: (Int) -> Unit,
     onCancelSleepTimer: () -> Unit,
 ) {
-    val localHaptics = LocalHapticFeedback.current
     var nowMs by remember { mutableLongStateOf(System.currentTimeMillis()) }
     var justTurnedOff by remember { mutableStateOf(false) }
 
@@ -1068,6 +1057,11 @@ private fun MediaSleepTimerChip(
     } else {
         sleepTimer.totalDurationMinutes
     }
+    val nextReleaseHaptic = when {
+        !sleepTimer.isActive -> HapticFeedbackType.ToggleOn
+        sleepTimer.totalDurationMinutes == 15 || sleepTimer.totalDurationMinutes == 30 -> HapticFeedbackType.SegmentTick
+        else -> HapticFeedbackType.ToggleOff
+    }
 
     CapsuleExpressiveSurface(
         enabled = interactionsEnabled,
@@ -1075,20 +1069,16 @@ private fun MediaSleepTimerChip(
             onUserInteraction()
             when {
                 !sleepTimer.isActive -> {
-                    localHaptics.performHapticFeedback(HapticFeedbackType.ToggleOn)
                     justTurnedOff = false
                     onStartSleepTimer(15)
                 }
                 sleepTimer.totalDurationMinutes == 15 -> {
-                    localHaptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
                     onStartSleepTimer(30)
                 }
                 sleepTimer.totalDurationMinutes == 30 -> {
-                    localHaptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
                     onStartSleepTimer(60)
                 }
                 else -> {
-                    localHaptics.performHapticFeedback(HapticFeedbackType.ToggleOff)
                     justTurnedOff = true
                     onCancelSleepTimer()
                 }
@@ -1097,6 +1087,7 @@ private fun MediaSleepTimerChip(
         restCornerDp = 14f,
         pressedCornerDp = 7f,
         backgroundColor = if (sleepTimer.isActive) primaryColor else Color.White.copy(alpha = 0.14f),
+        releaseConfirmHaptic = nextReleaseHaptic,
         modifier = modifier.height(28.dp),
     ) {
         Row(

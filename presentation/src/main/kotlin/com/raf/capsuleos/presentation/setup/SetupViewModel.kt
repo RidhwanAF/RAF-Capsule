@@ -10,18 +10,23 @@ import com.raf.capsuleos.domain.model.AppUpdateState
 import com.raf.capsuleos.domain.model.CameraAnchorPosition
 import com.raf.capsuleos.domain.model.CapsulePreferences
 import com.raf.capsuleos.domain.model.MarketSymbolValidationResult
+import com.raf.capsuleos.domain.model.NotificationHistoryLogic
 import com.raf.capsuleos.domain.repository.AppUpdateRepository
 import com.raf.capsuleos.domain.repository.AudioVisualizerRepository
 import com.raf.capsuleos.domain.repository.BluetoothRepository
 import com.raf.capsuleos.domain.repository.BrightnessRepository
 import com.raf.capsuleos.domain.repository.CapsuleSettingsRepository
 import com.raf.capsuleos.domain.repository.MarketTickerRepository
+import com.raf.capsuleos.domain.repository.NotificationHistoryRepository
+import com.raf.capsuleos.domain.repository.NotificationRepository
 import com.raf.capsuleos.domain.repository.StatusBarIconController
 import com.raf.capsuleos.domain.repository.SystemEventsRepository
 import com.raf.capsuleos.domain.repository.VolumeRepository
 import com.raf.capsuleos.presentation.capsule.service.CapsuleOverlayController
 import com.raf.capsuleos.presentation.capsule.service.CapsuleTestAction
 import com.raf.capsuleos.presentation.capsule.service.CutoutGeometryResolver
+import com.raf.capsuleos.presentation.common.OemCompatibilityHelper
+import com.raf.capsuleos.presentation.common.OemValidationReport
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.channels.Channel
@@ -62,6 +67,8 @@ class SetupViewModel @Inject constructor(
     private val systemEventsRepository: SystemEventsRepository,
     private val audioVisualizerRepository: AudioVisualizerRepository,
     private val marketTickerRepository: MarketTickerRepository,
+    private val notificationRepository: NotificationRepository,
+    private val notificationHistoryRepository: NotificationHistoryRepository,
     private val appUpdateRepository: AppUpdateRepository,
     private val overlayController: CapsuleOverlayController,
 ) : ViewModel() {
@@ -75,6 +82,39 @@ class SetupViewModel @Inject constructor(
 
     /** Reactive GitHub Releases in-app update lifecycle shared with the overlay host. */
     val updateState: StateFlow<AppUpdateState> = appUpdateRepository.updateState
+
+    /** Live runtime validation checklist covering Settings toggles, active binders, overlay host, and Xiaomi AppOps. */
+    val oemValidationReport: StateFlow<OemValidationReport> = combine(
+        permissionRefreshTrigger,
+        overlayController.isAccessibilityActive,
+        overlayController.overlayHealthStatus,
+        notificationRepository.observeListenerConnected(),
+    ) { _, a11yActive, health, nlsConnected ->
+        OemCompatibilityHelper.validate(
+            context = context,
+            isAccessibilityServiceBound = a11yActive,
+            isOverlayWindowAttached = health.isWindowAttached,
+            overlayHostModeLabel = health.mode.name,
+            overlayLastError = health.lastError,
+            isNotificationListenerConnected = nlsConnected,
+        )
+    }.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5_000),
+        initialValue = OemValidationReport(
+            oemFamily = OemCompatibilityHelper.oemFamily,
+            oemDisplayName = OemCompatibilityHelper.oemDisplayName,
+        ),
+    )
+
+    /** Count of non-expired 24-hour local Notification History entries for the Pro Feature badge. */
+    val notificationHistoryCount: StateFlow<Int> = notificationHistoryRepository.observeHistory()
+        .map { entries -> NotificationHistoryLogic.pruneExpired(entries, System.currentTimeMillis()).size }
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5_000),
+            initialValue = 0,
+        )
 
     init {
         viewModelScope.launch {
@@ -121,9 +161,20 @@ class SetupViewModel @Inject constructor(
     /** Re-evaluates all system permission checks after returning from Settings. */
     fun refreshPermissions() {
         permissionRefreshTrigger.value += 1
+        if (OemCompatibilityHelper.isNotificationListenerEnabledInSettings(context) &&
+            !notificationRepository.isListenerConnected()
+        ) {
+            notificationRepository.requestListenerRebind()
+        }
         if (systemEventsRepository.hasLocationPermission()) {
             systemEventsRepository.refreshWeatherNow()
         }
+    }
+
+    /** Requests Android to rebind the Notification Listener Service after an OEM kill. */
+    fun requestNotificationListenerRebind() {
+        notificationRepository.requestListenerRebind()
+        permissionRefreshTrigger.value += 1
     }
 
     /** Updates persisted cutout tuning and marks manual calibration active so initial detect stays overridden. */

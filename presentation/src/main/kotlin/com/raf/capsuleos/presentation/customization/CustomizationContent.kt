@@ -2,10 +2,7 @@ package com.raf.capsuleos.presentation.customization
 
 import androidx.compose.animation.AnimatedVisibilityScope
 import androidx.compose.animation.SharedTransitionScope
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -35,14 +32,8 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.derivedStateOf
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -52,6 +43,8 @@ import com.raf.capsuleos.presentation.R
 import com.raf.capsuleos.presentation.common.CapsuleTactileIconButton
 import com.raf.capsuleos.presentation.common.HelpGuideItem
 import com.raf.capsuleos.presentation.common.MenuHelpActionButton
+import com.raf.capsuleos.presentation.common.ScrollShadowViewport
+import com.raf.capsuleos.presentation.common.rememberIsScrolled
 import com.raf.capsuleos.presentation.navigation.CustomizationSection
 import com.raf.capsuleos.presentation.setup.SetupUiState
 import com.raf.capsuleos.presentation.setup.components.CameraPositionCard
@@ -185,35 +178,35 @@ fun CustomizationContent(
                     ) {
                         livePreviewContent()
                     }
-                    Column(
-                        verticalArrangement = Arrangement.spacedBy(14.dp),
+                    val landscapeScrollState = rememberScrollState()
+                    ScrollShadowViewport(
+                        isScrolled = rememberIsScrolled(landscapeScrollState),
+                        clipShape = RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp),
                         modifier = Modifier
                             .weight(0.55f)
                             .fillMaxHeight()
-                            .verticalScroll(rememberScrollState())
-                            .padding(top = topPad, end = endPad, bottom = bottomPad),
+                            .padding(top = topPad, end = endPad),
                     ) {
-                        CustomizationSectionCard(
-                            section = section,
-                            uiState = uiState,
-                            onAutoDetectCamera = onAutoDetectCamera,
-                            onOpenAnimationStudio = onOpenAnimationStudio,
-                            onUpdatePreferences = onUpdatePreferences,
-                        )
+                        Column(
+                            verticalArrangement = Arrangement.spacedBy(14.dp),
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .verticalScroll(landscapeScrollState)
+                                .padding(bottom = bottomPad),
+                        ) {
+                            CustomizationSectionCard(
+                                section = section,
+                                uiState = uiState,
+                                onAutoDetectCamera = onAutoDetectCamera,
+                                onOpenAnimationStudio = onOpenAnimationStudio,
+                                onUpdatePreferences = onUpdatePreferences,
+                            )
+                        }
                     }
                 }
             } else {
                 val portraitScrollState = rememberScrollState()
-                val isPortraitScrolled by remember {
-                    derivedStateOf { portraitScrollState.value > 0 }
-                }
-                val topScrollShadowAlpha by animateFloatAsState(
-                    targetValue = if (isPortraitScrolled) 1f else 0f,
-                    animationSpec = tween(durationMillis = 180),
-                    label = "customizationTopScrollShadow",
-                )
                 val scrollViewportShape = RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp)
-                val scrimColor = MaterialTheme.colorScheme.scrim
 
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
@@ -228,13 +221,14 @@ fun CustomizationContent(
                         livePreviewContent()
                     }
                     Spacer(modifier = Modifier.height(12.dp))
-                    Box(
+                    ScrollShadowViewport(
+                        isScrolled = rememberIsScrolled(portraitScrollState),
+                        clipShape = scrollViewportShape,
                         modifier = Modifier
                             .weight(1f)
                             .widthIn(max = 1040.dp)
                             .fillMaxWidth()
-                            .padding(start = startPad, end = endPad)
-                            .clip(scrollViewportShape),
+                            .padding(start = startPad, end = endPad),
                     ) {
                         Column(
                             verticalArrangement = Arrangement.spacedBy(14.dp),
@@ -251,21 +245,6 @@ fun CustomizationContent(
                                 onOpenAnimationStudio = onOpenAnimationStudio,
                                 onUpdatePreferences = onUpdatePreferences,
                                 modifier = Modifier.fillMaxWidth(),
-                            )
-                        }
-                        if (topScrollShadowAlpha > 0.01f) {
-                            Box(
-                                modifier = Modifier
-                                    .align(Alignment.TopCenter)
-                                    .fillMaxWidth()
-                                    .height(22.dp)
-                                    .background(
-                                        Brush.verticalGradient(
-                                            0.0f to scrimColor.copy(alpha = 0.14f * topScrollShadowAlpha),
-                                            0.45f to scrimColor.copy(alpha = 0.05f * topScrollShadowAlpha),
-                                            1.0f to Color.Transparent,
-                                        ),
-                                    ),
                             )
                         }
                     }

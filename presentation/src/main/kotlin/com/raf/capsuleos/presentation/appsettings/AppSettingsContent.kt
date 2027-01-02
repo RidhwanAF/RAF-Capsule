@@ -78,6 +78,8 @@ import com.raf.capsuleos.presentation.common.CapsuleTactileTextButton
 import com.raf.capsuleos.presentation.common.CapsuleTactileTonalButton
 import com.raf.capsuleos.presentation.common.HelpGuideItem
 import com.raf.capsuleos.presentation.common.MenuHelpActionButton
+import com.raf.capsuleos.presentation.common.ScrollShadowViewport
+import com.raf.capsuleos.presentation.common.rememberIsScrolled
 import com.raf.capsuleos.presentation.setup.components.AdaptiveSubItemFlowRow
 
 private val SETTINGS_MAIN_CARD_MAX_WIDTH = 1040.dp
@@ -299,16 +301,23 @@ fun AppSettingsContent(
             .widthIn(max = SETTINGS_MAIN_CARD_MAX_WIDTH)
             .fillMaxWidth()
 
+        val settingsScroll = rememberScrollState()
+        ScrollShadowViewport(
+            isScrolled = rememberIsScrolled(settingsScroll),
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(top = innerPadding.calculateTopPadding()),
+        ) {
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(14.dp),
             modifier = Modifier
                 .fillMaxSize()
-                .verticalScroll(rememberScrollState())
+                .verticalScroll(settingsScroll)
                 .padding(
                     start = innerPadding.calculateStartPadding(layoutDirection) + 20.dp,
                     end = innerPadding.calculateEndPadding(layoutDirection) + 20.dp,
-                    top = innerPadding.calculateTopPadding() + 12.dp,
+                    top = 12.dp,
                     bottom = innerPadding.calculateBottomPadding() + 20.dp,
                 ),
         ) {
@@ -866,6 +875,7 @@ fun AppSettingsContent(
                     }
                 }
             }
+        }
         }
     }
 }

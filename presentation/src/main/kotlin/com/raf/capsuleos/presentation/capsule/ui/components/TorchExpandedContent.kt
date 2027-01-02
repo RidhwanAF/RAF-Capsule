@@ -37,7 +37,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -74,7 +73,6 @@ fun TorchExpandedContent(
     onToggleTorch: (Boolean) -> Unit,
     onSetTorchStrength: (Int) -> Unit,
 ) {
-    val localHapticFeedback = LocalHapticFeedback.current
     val primary = MaterialTheme.colorScheme.primary
     val iconBoxBg by animateColorAsState(
         targetValue = if (torch.isEnabled) primary.copy(alpha = 0.22f) else Color.White.copy(alpha = 0.12f),
@@ -223,15 +221,17 @@ fun TorchExpandedContent(
             CapsuleExpressiveSurface(
                 enabled = interactionsEnabled,
                 onClick = {
-                    localHapticFeedback.performHapticFeedback(
-                        if (torch.isEnabled) HapticFeedbackType.ToggleOff else HapticFeedbackType.ToggleOn,
-                    )
                     onUserInteraction()
                     onToggleTorch(!torch.isEnabled)
                 },
                 restCornerDp = 24f,
                 pressedCornerDp = 10f,
                 backgroundColor = actionBtnBg,
+                releaseConfirmHaptic = if (torch.isEnabled) {
+                    HapticFeedbackType.ToggleOff
+                } else {
+                    HapticFeedbackType.ToggleOn
+                },
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(top = 2.dp)

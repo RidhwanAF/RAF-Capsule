@@ -19,7 +19,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -56,7 +55,6 @@ fun PrecisionTuningSliderRow(
     showStepButtons: Boolean = true,
     enabled: Boolean = true,
 ) {
-    val haptics = LocalHapticFeedback.current
     val labelAlpha = if (enabled) 1f else 0.45f
 
     Column(modifier = modifier.fillMaxWidth()) {
@@ -101,7 +99,6 @@ fun PrecisionTuningSliderRow(
                     enabled = enabled && value > valueRange.start + 0.001f,
                     onClick = {
                         val snapped = snapValueToStep(value - stepSize, valueRange, stepSize)
-                        haptics.performHapticFeedback(HapticFeedbackType.SegmentFrequentTick)
                         onValueChange(snapped)
                     },
                 )
@@ -124,7 +121,6 @@ fun PrecisionTuningSliderRow(
                     enabled = enabled && value < valueRange.endInclusive - 0.001f,
                     onClick = {
                         val snapped = snapValueToStep(value + stepSize, valueRange, stepSize)
-                        haptics.performHapticFeedback(HapticFeedbackType.SegmentFrequentTick)
                         onValueChange(snapped)
                     },
                 )
@@ -159,6 +155,7 @@ private fun StepIconButton(
         pressedCornerDp = 8f,
         pressedScale = 0.90f,
         backgroundColor = bgColor,
+        releaseConfirmHaptic = HapticFeedbackType.SegmentFrequentTick,
         modifier = modifier.size(32.dp),
     ) {
         Icon(

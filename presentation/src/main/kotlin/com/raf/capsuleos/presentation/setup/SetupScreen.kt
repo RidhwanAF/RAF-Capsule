@@ -49,6 +49,8 @@ fun SetupScreen(
     onOpenMarketTickerSettings: () -> Unit = {},
     onOpenAppShortcutsSettings: () -> Unit = {},
     onOpenAnimationStudio: () -> Unit = {},
+    onOpenNotificationHistory: () -> Unit = {},
+    onOpenCustomViewSettings: () -> Unit = {},
     viewModel: SetupViewModel = hiltViewModel(),
 ) {
     val context = LocalContext.current
@@ -56,6 +58,7 @@ fun SetupScreen(
     val lifecycleOwner = LocalLifecycleOwner.current
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val updateState by viewModel.updateState.collectAsStateWithLifecycle()
+    val notificationHistoryCount by viewModel.notificationHistoryCount.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
     val coroutineScope = rememberCoroutineScope()
     val bluetoothPermissionLauncher = rememberLauncherForActivityResult(
@@ -116,6 +119,7 @@ fun SetupScreen(
     SetupContent(
         uiState = uiState,
         updateState = updateState,
+        notificationHistoryCount = notificationHistoryCount,
         adbCommand = adbCommand,
         snackbarHostState = snackbarHostState,
         sharedTransitionScope = sharedTransitionScope,
@@ -157,11 +161,11 @@ fun SetupScreen(
         onOpenMarketTickerSettings = onOpenMarketTickerSettings,
         onOpenAppShortcutsSettings = onOpenAppShortcutsSettings,
         onOpenAnimationStudio = onOpenAnimationStudio,
+        onOpenNotificationHistory = onOpenNotificationHistory,
+        onOpenCustomViewSettings = onOpenCustomViewSettings,
         onStartUpdateDownload = viewModel::startUpdateDownload,
         onInstallUpdate = viewModel::installUpdate,
         onDismissUpdate = viewModel::dismissUpdatePrompt,
-        onAutoDetectCamera = { viewModel.autoDetectCameraPosition(context) },
-        onUpdatePreferences = viewModel::updatePreferences,
         onTestVolume = { viewModel.triggerTestAction(CapsuleTestAction.VOLUME) },
         onTestAlarm = { viewModel.triggerTestAction(CapsuleTestAction.ALARM) },
         onTestUnlock = { viewModel.triggerTestAction(CapsuleTestAction.NOW_BRIEF) },

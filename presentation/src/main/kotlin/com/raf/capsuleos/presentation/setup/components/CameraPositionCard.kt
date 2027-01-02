@@ -24,7 +24,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -54,7 +53,6 @@ fun CameraPositionCard(
     onUpdatePreferences: ((CapsulePreferences) -> CapsulePreferences) -> Unit,
     onAutoDetectClick: () -> Unit,
 ) {
-    val haptics = LocalHapticFeedback.current
     var expanded by rememberSaveable { mutableStateOf(initiallyExpanded) }
     val isBodyVisible = !collapsible || expanded
     val summaryText = if (hasHardwareCutout) {
@@ -136,13 +134,13 @@ fun CameraPositionCard(
 
                     CapsuleExpressiveSurface(
                         onClick = {
-                            haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
                             onUpdatePreferences { it.copy(cameraPosition = anchor) }
                         },
                         restCornerDp = 16f,
                         pressedCornerDp = 8f,
                         pressedScale = 0.95f,
                         backgroundColor = containerColor,
+                        releaseConfirmHaptic = HapticFeedbackType.SegmentTick,
                         border = if (selected) {
                             BorderStroke(1.dp, MaterialTheme.colorScheme.primary)
                         } else {

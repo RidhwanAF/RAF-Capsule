@@ -7,6 +7,7 @@ import com.raf.capsuleos.data.hardware.VolumeRepositoryImpl
 import com.raf.capsuleos.data.market.BinanceMarketTickerRepositoryImpl
 import com.raf.capsuleos.data.media.AudioVisualizerRepositoryImpl
 import com.raf.capsuleos.data.media.MediaSessionRepositoryImpl
+import com.raf.capsuleos.data.notification.NotificationHistoryRepositoryImpl
 import com.raf.capsuleos.data.notification.NotificationRepositoryImpl
 import com.raf.capsuleos.data.settings.CapsuleSettingsRepositoryImpl
 import com.raf.capsuleos.data.statusbar.StatusBarIconControllerImpl
@@ -19,6 +20,7 @@ import com.raf.capsuleos.domain.repository.BrightnessRepository
 import com.raf.capsuleos.domain.repository.CapsuleSettingsRepository
 import com.raf.capsuleos.domain.repository.MarketTickerRepository
 import com.raf.capsuleos.domain.repository.MediaSessionRepository
+import com.raf.capsuleos.domain.repository.NotificationHistoryRepository
 import com.raf.capsuleos.domain.repository.NotificationRepository
 import com.raf.capsuleos.domain.repository.StatusBarIconController
 import com.raf.capsuleos.domain.repository.SystemEventsRepository
@@ -66,6 +68,12 @@ abstract class DataModule {
     @Binds
     @Singleton
     abstract fun bindNotificationRepository(impl: NotificationRepositoryImpl): NotificationRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindNotificationHistoryRepository(
+        impl: NotificationHistoryRepositoryImpl,
+    ): NotificationHistoryRepository
 
     @Binds
     @Singleton

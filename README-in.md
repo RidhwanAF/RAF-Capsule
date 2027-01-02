@@ -16,7 +16,7 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/Version-v1.8.0-1976D2" alt="Versi v1.8.0" />
+  <img src="https://img.shields.io/badge/Version-v1.9.0-1976D2" alt="Versi v1.9.0" />
   <img src="https://img.shields.io/badge/Min%20SDK-33%20(Android%2013)-3DDC84?logo=android&logoColor=white" alt="Min SDK 33" />
   <img src="https://img.shields.io/badge/Target%20SDK-37%20(Android%2017)-0078D7?logo=android&logoColor=white" alt="Target SDK 37" />
   <img src="https://img.shields.io/badge/UI-Jetpack%20Compose%20M3%20Expressive-4285F4?logo=jetpackcompose&logoColor=white" alt="Jetpack Compose" />
@@ -121,7 +121,9 @@
 - **Pemutar Media, Lirik LRC & Desain Baru Mixer Volume**: Carousel multi-sesi, lirik sinkron, tombol pindah output audio, serta mixer volume M3 Expressive dengan tombol bisu cepat, persentase langsung, slider haptik super halus, dan bilah Dering/Getar/Hening.
 - **Pusat Izin Layar Penuh + Shizuku + Dukungan Xiaomi HyperOS**: Pemberian `WRITE_SECURE_SETTINGS` satu ketukan lewat **Shizuku** (tanpa PC), panduan **ADB** siap salin, serta perlindungan anti-crash & pintasan AutoStart/Baterai/Pop-up latar belakang khusus perangkat **Xiaomi / Redmi / POCO**.
 
-**Stack Terbaru (v1.8.0)**: Gradle `9.9.4` • AGP `9.5.3` • Kotlin `2.4.21` • KSP `2.3.16` • Compose BOM `2026.12.00` • Material 3 `1.5.0` • Hilt `2.61` • Navigation 3 `1.2.2` • OkHttp `5.5.1` • `kotlinx-serialization-json:1.13.0`
+- **Pembaruan v1.9.0 — Haptik Tunggal, Pintasan Multi-Kategori, Riwayat Notifikasi, Tampilan Kustom & Kompatibilitas HyperOS/OEM China**: Menghilangkan getaran ganda pada tombol/sakelar dan memperbaiki potongan bentuk tombol putar saat berputar; menambah hingga **8 kategori × 10 aplikasi** dengan *drag-and-drop* dan strip chip cair ala YouTube (`HorizontalPager`) di kapsul; menambah **Riwayat Notifikasi 24 jam** lokal yang dapat dicari dan dikelompokkan per aplikasi; menambah **1 slot Tampilan Kustom** (pil + gambar banner + teks + hingga 3 tombol aksi); mengaktifkan overlay langsung `WindowManager.addView` serta validasi runtime HyperOS/OEM China dan panduan *Setelan Terbatas*; menambah **Jadwal Tampilan Horizontal** Ticker Pasar (`Selalu`, `10d`, `15d`, `30d`, `1m`) yang memutus WebSocket saat tidak tampil; serta indikator loading, pratinjau/simulasi lebih tinggi, tata letak lanskap 2 kolom untuk Fitur Pro, bayangan atas gulir seragam, dan kartu navigasi beranda panah kanan.
+
+**Stack Terbaru (v1.9.0)**: Gradle `9.9.4` • AGP `9.5.3` • Kotlin `2.4.21` • KSP `2.3.16` • Compose BOM `2026.12.00` • Material 3 `1.5.0` • Hilt `2.61` • Navigation 3 `1.2.2` • OkHttp `5.5.1` • `kotlinx-serialization-json:1.13.0`
 
 ---
 

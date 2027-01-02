@@ -48,7 +48,10 @@ import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.Layers
 import androidx.compose.material.icons.rounded.LocationOn
 import androidx.compose.material.icons.rounded.NotificationsActive
+import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.PhoneAndroid
+import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.VerifiedUser
 import androidx.compose.material.icons.rounded.Security
 import androidx.compose.material.icons.rounded.Terminal
 import androidx.compose.material3.Card
@@ -75,9 +78,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
@@ -97,7 +98,11 @@ import com.raf.capsuleos.presentation.common.CapsuleTactileOutlinedButton
 import com.raf.capsuleos.presentation.common.CapsuleTactileTonalButton
 import com.raf.capsuleos.presentation.common.HelpGuideItem
 import com.raf.capsuleos.presentation.common.MenuHelpActionButton
+import com.raf.capsuleos.presentation.common.OemCheckState
 import com.raf.capsuleos.presentation.common.OemCompatibilityHelper
+import com.raf.capsuleos.presentation.common.OemValidationReport
+import com.raf.capsuleos.presentation.common.ScrollShadowViewport
+import com.raf.capsuleos.presentation.common.rememberIsScrolled
 import com.raf.capsuleos.presentation.common.ShizukuPermissionHelper
 import com.raf.capsuleos.presentation.common.ShizukuStatus
 import com.raf.capsuleos.presentation.setup.SetupViewModel
@@ -125,10 +130,10 @@ fun PermissionsScreen(
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     val layoutDirection = LocalLayoutDirection.current
-    val haptics = LocalHapticFeedback.current
     val coroutineScope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val oemReport by viewModel.oemValidationReport.collectAsStateWithLifecycle()
 
     var shizukuStatus by remember { mutableStateOf(ShizukuPermissionHelper.getStatus(context)) }
     var isGrantingViaShizuku by remember { mutableStateOf(false) }
@@ -316,16 +321,23 @@ fun PermissionsScreen(
             .widthIn(max = PERMISSIONS_MAX_WIDTH)
             .fillMaxWidth()
 
+        val permissionsScroll = rememberScrollState()
+        ScrollShadowViewport(
+            isScrolled = rememberIsScrolled(permissionsScroll),
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(top = innerPadding.calculateTopPadding()),
+        ) {
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(14.dp),
             modifier = Modifier
                 .fillMaxSize()
-                .verticalScroll(rememberScrollState())
+                .verticalScroll(permissionsScroll)
                 .padding(
                     start = innerPadding.calculateStartPadding(layoutDirection) + 20.dp,
                     end = innerPadding.calculateEndPadding(layoutDirection) + 20.dp,
-                    top = innerPadding.calculateTopPadding() + 10.dp,
+                    top = 10.dp,
                     bottom = innerPadding.calculateBottomPadding() + 24.dp,
                 ),
         ) {
@@ -448,15 +460,20 @@ fun PermissionsScreen(
                 )
             }
 
-            if (OemCompatibilityHelper.isXiaomiDevice) {
-                XiaomiCompatibilityCard(
-                    isBatteryUnrestricted = isXiaomiBatteryUnrestricted,
-                    onOpenAutoStart = { OemCompatibilityHelper.openXiaomiAutoStart(context) },
-                    onOpenBatterySaver = { OemCompatibilityHelper.openBatteryOptimizationSettings(context) },
-                    onOpenOtherPermissions = { OemCompatibilityHelper.openXiaomiOtherPermissions(context) },
-                    modifier = cardWidthModifier,
-                )
-            }
+            OemCompatibilityAndValidationCard(
+                report = oemReport,
+                onReverify = {
+                    viewModel.refreshPermissions()
+                    isXiaomiBatteryUnrestricted = OemCompatibilityHelper.isIgnoringBatteryOptimizations(context)
+                },
+                onRebindListener = { viewModel.requestNotificationListenerRebind() },
+                onOpenAppDetails = { OemCompatibilityHelper.openAppDetails(context) },
+                onOpenAutoStart = { OemCompatibilityHelper.openOemAutoStart(context) },
+                onOpenBatterySaver = { OemCompatibilityHelper.openBatteryOptimizationSettings(context) },
+                onOpenOtherPermissions = { OemCompatibilityHelper.openOemBackgroundPermissions(context) },
+                modifier = cardWidthModifier,
+            )
+        }
         }
     }
 }
@@ -588,7 +605,6 @@ private fun PermissionItemRow(
     actionLabel: String = stringResource(R.string.action_grant),
     onGrantClick: () -> Unit,
 ) {
-    val haptics = LocalHapticFeedback.current
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -652,10 +668,7 @@ private fun PermissionItemRow(
             }
         } else {
             CapsuleTactileTonalButton(
-                onClick = {
-                    haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
-                    onGrantClick()
-                },
+                onClick = onGrantClick,
             ) {
                 Text(
                     text = actionLabel,
@@ -677,7 +690,6 @@ private fun WriteSecureSettingsCard(
     onShizukuAction: () -> Unit,
     onCopyAdbCommand: () -> Unit,
 ) {
-    val haptics = LocalHapticFeedback.current
     val shizukuStatusLabel = when (shizukuStatus) {
         ShizukuStatus.READY -> stringResource(R.string.label_shizuku_ready)
         ShizukuStatus.PERMISSION_REQUIRED -> stringResource(R.string.label_shizuku_needs_auth)
@@ -807,10 +819,7 @@ private fun WriteSecureSettingsCard(
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                         CapsuleTactileButton(
-                            onClick = {
-                                haptics.performHapticFeedback(HapticFeedbackType.Confirm)
-                                onShizukuAction()
-                            },
+                            onClick = onShizukuAction,
                             enabled = !isGrantingViaShizuku,
                             modifier = Modifier.fillMaxWidth(),
                         ) {
@@ -869,10 +878,7 @@ private fun WriteSecureSettingsCard(
                             )
                         }
                         CapsuleTactileOutlinedButton(
-                            onClick = {
-                                haptics.performHapticFeedback(HapticFeedbackType.Confirm)
-                                onCopyAdbCommand()
-                            },
+                            onClick = onCopyAdbCommand,
                             modifier = Modifier.fillMaxWidth(),
                         ) {
                             Icon(
@@ -891,13 +897,21 @@ private fun WriteSecureSettingsCard(
 }
 
 @Composable
-private fun XiaomiCompatibilityCard(
+private fun OemCompatibilityAndValidationCard(
     modifier: Modifier = Modifier,
-    isBatteryUnrestricted: Boolean,
+    report: OemValidationReport,
+    onReverify: () -> Unit,
+    onRebindListener: () -> Unit,
+    onOpenAppDetails: () -> Unit,
     onOpenAutoStart: () -> Unit,
     onOpenBatterySaver: () -> Unit,
     onOpenOtherPermissions: () -> Unit,
 ) {
+    val isChineseOem = OemCompatibilityHelper.isChineseOem
+    val isXiaomi = OemCompatibilityHelper.isXiaomiDevice
+    val needsRestrictedSettingsHelp =
+        !report.isAccessibilityEnabledInSettings || !report.isNotificationListenerEnabledInSettings
+
     Card(
         shape = RoundedCornerShape(22.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
@@ -912,51 +926,275 @@ private fun XiaomiCompatibilityCard(
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.fillMaxWidth(),
             ) {
                 Icon(
-                    imageVector = Icons.Rounded.PhoneAndroid,
+                    imageVector = Icons.Rounded.VerifiedUser,
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.size(18.dp),
                 )
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = stringResource(R.string.section_oem_validation),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.primary,
+                        fontWeight = FontWeight.Bold,
+                    )
+                    Text(
+                        text = report.oemDisplayName,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                CapsuleTactileOutlinedButton(
+                    onClick = onReverify,
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Refresh,
+                        contentDescription = null,
+                        modifier = Modifier.size(15.dp),
+                    )
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Text(stringResource(R.string.action_reverify))
+                }
+            }
+
+            // Live runtime validation checklist
+            ValidationStatusRow(
+                label = stringResource(R.string.label_val_accessibility),
+                statusText = when {
+                    report.isAccessibilityZombie -> stringResource(R.string.status_val_zombie)
+                    report.isAccessibilityServiceBound -> stringResource(R.string.status_val_active)
+                    else -> stringResource(R.string.status_val_off)
+                },
+                isOk = report.isAccessibilityServiceBound && !report.isAccessibilityZombie,
+                isWarning = report.isAccessibilityZombie,
+            )
+            ValidationStatusRow(
+                label = stringResource(R.string.label_val_overlay_window),
+                statusText = if (report.isOverlayWindowAttached) {
+                    stringResource(R.string.status_val_overlay_attached, report.overlayHostModeLabel)
+                } else {
+                    stringResource(R.string.status_val_overlay_detached)
+                },
+                isOk = report.isOverlayWindowAttached,
+                isWarning = report.isAccessibilityServiceBound && !report.isOverlayWindowAttached,
+            )
+            report.overlayLastError?.takeIf { it.isNotBlank() }?.let { err ->
                 Text(
-                    text = stringResource(R.string.section_xiaomi_compatibility),
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.primary,
-                    fontWeight = FontWeight.Bold,
+                    text = err,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.error,
                 )
             }
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                ValidationStatusRow(
+                    label = stringResource(R.string.label_val_notif_listener),
+                    statusText = when {
+                        report.isNotificationListenerZombie -> stringResource(R.string.status_val_disconnected)
+                        report.isNotificationListenerConnected -> stringResource(R.string.status_val_connected)
+                        else -> stringResource(R.string.status_val_off)
+                    },
+                    isOk = report.isNotificationListenerConnected,
+                    isWarning = report.isNotificationListenerZombie,
+                    modifier = Modifier.weight(1f),
+                )
+                if (report.isNotificationListenerZombie) {
+                    CapsuleTactileTonalButton(onClick = onRebindListener) {
+                        Text(stringResource(R.string.action_rebind))
+                    }
+                }
+            }
+            ValidationStatusRow(
+                label = stringResource(R.string.label_xiaomi_battery),
+                statusText = stringResource(
+                    if (report.isBatteryOptimizationIgnored) R.string.status_val_allowed else R.string.status_val_restricted,
+                ),
+                isOk = report.isBatteryOptimizationIgnored,
+                isWarning = !report.isBatteryOptimizationIgnored,
+            )
+
+            if (isXiaomi) {
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
+                Text(
+                    text = stringResource(R.string.label_val_miui_appops),
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                ValidationStatusRow(
+                    label = stringResource(R.string.label_val_miui_bg_popup),
+                    statusText = checkStateLabel(report.miuiBackgroundPopupState),
+                    isOk = report.miuiBackgroundPopupState == OemCheckState.ALLOWED,
+                    isWarning = report.miuiBackgroundPopupState == OemCheckState.DENIED,
+                )
+                ValidationStatusRow(
+                    label = stringResource(R.string.label_val_miui_lock_screen),
+                    statusText = checkStateLabel(report.miuiLockScreenShowState),
+                    isOk = report.miuiLockScreenShowState == OemCheckState.ALLOWED,
+                    isWarning = report.miuiLockScreenShowState == OemCheckState.DENIED,
+                )
+                ValidationStatusRow(
+                    label = stringResource(R.string.label_val_miui_autostart),
+                    statusText = checkStateLabel(report.miuiAutoStartState),
+                    isOk = report.miuiAutoStartState == OemCheckState.ALLOWED,
+                    isWarning = report.miuiAutoStartState == OemCheckState.DENIED,
+                )
+            }
+
+            if (needsRestrictedSettingsHelp) {
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
+                Surface(
+                    shape = RoundedCornerShape(14.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Column(
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier.padding(12.dp),
+                    ) {
+                        Text(
+                            text = stringResource(R.string.title_restricted_settings_guide),
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.Bold,
+                        )
+                        Text(
+                            text = stringResource(R.string.msg_restricted_settings_guide),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        CapsuleTactileOutlinedButton(
+                            onClick = onOpenAppDetails,
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Text(stringResource(R.string.action_open_app_info))
+                        }
+                    }
+                }
+            }
+
+            if (isChineseOem) {
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.PhoneAndroid,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(18.dp),
+                    )
+                    Text(
+                        text = stringResource(R.string.section_xiaomi_compatibility),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.primary,
+                        fontWeight = FontWeight.Bold,
+                    )
+                }
+                Text(
+                    text = stringResource(R.string.msg_oem_compatibility_desc, report.oemDisplayName),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                PermissionItemRow(
+                    icon = Icons.Rounded.Bolt,
+                    title = stringResource(R.string.label_xiaomi_autostart),
+                    description = stringResource(R.string.msg_xiaomi_autostart_desc),
+                    granted = isXiaomi && report.miuiAutoStartState == OemCheckState.ALLOWED,
+                    actionLabel = stringResource(R.string.action_open_settings),
+                    onGrantClick = onOpenAutoStart,
+                )
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
+                PermissionItemRow(
+                    icon = Icons.Rounded.BatteryChargingFull,
+                    title = stringResource(R.string.label_xiaomi_battery),
+                    description = stringResource(R.string.msg_xiaomi_battery_desc),
+                    granted = report.isBatteryOptimizationIgnored,
+                    actionLabel = stringResource(R.string.action_open_settings),
+                    onGrantClick = onOpenBatterySaver,
+                )
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
+                PermissionItemRow(
+                    icon = Icons.Rounded.Layers,
+                    title = stringResource(R.string.label_xiaomi_popup_bg),
+                    description = stringResource(R.string.msg_xiaomi_popup_bg_desc),
+                    granted = isXiaomi && report.miuiBackgroundPopupState == OemCheckState.ALLOWED &&
+                        report.miuiLockScreenShowState == OemCheckState.ALLOWED,
+                    actionLabel = stringResource(R.string.action_open_settings),
+                    onGrantClick = onOpenOtherPermissions,
+                )
+                Text(
+                    text = stringResource(R.string.msg_oem_lock_recents_tip),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun ValidationStatusRow(
+    modifier: Modifier = Modifier,
+    label: String,
+    statusText: String,
+    isOk: Boolean,
+    isWarning: Boolean,
+) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        modifier = modifier.fillMaxWidth(),
+    ) {
+        Icon(
+            imageVector = if (isOk) Icons.Rounded.CheckCircle else Icons.Rounded.ErrorOutline,
+            contentDescription = null,
+            tint = when {
+                isOk -> MaterialTheme.colorScheme.primary
+                isWarning -> MaterialTheme.colorScheme.error
+                else -> MaterialTheme.colorScheme.onSurfaceVariant
+            },
+            modifier = Modifier.size(16.dp),
+        )
+        Text(
+            text = label,
+            style = MaterialTheme.typography.bodySmall,
+            modifier = Modifier.weight(1f),
+        )
+        Surface(
+            shape = RoundedCornerShape(8.dp),
+            color = when {
+                isOk -> MaterialTheme.colorScheme.primaryContainer
+                isWarning -> MaterialTheme.colorScheme.errorContainer
+                else -> MaterialTheme.colorScheme.surfaceContainerHighest
+            },
+        ) {
             Text(
-                text = stringResource(R.string.msg_xiaomi_compatibility_desc),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            PermissionItemRow(
-                icon = Icons.Rounded.Bolt,
-                title = stringResource(R.string.label_xiaomi_autostart),
-                description = stringResource(R.string.msg_xiaomi_autostart_desc),
-                granted = false,
-                actionLabel = stringResource(R.string.action_open_settings),
-                onGrantClick = onOpenAutoStart,
-            )
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
-            PermissionItemRow(
-                icon = Icons.Rounded.BatteryChargingFull,
-                title = stringResource(R.string.label_xiaomi_battery),
-                description = stringResource(R.string.msg_xiaomi_battery_desc),
-                granted = isBatteryUnrestricted,
-                actionLabel = stringResource(R.string.action_open_settings),
-                onGrantClick = onOpenBatterySaver,
-            )
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
-            PermissionItemRow(
-                icon = Icons.Rounded.Layers,
-                title = stringResource(R.string.label_xiaomi_popup_bg),
-                description = stringResource(R.string.msg_xiaomi_popup_bg_desc),
-                granted = false,
-                actionLabel = stringResource(R.string.action_open_settings),
-                onGrantClick = onOpenOtherPermissions,
+                text = statusText,
+                style = MaterialTheme.typography.labelSmall,
+                fontWeight = FontWeight.SemiBold,
+                color = when {
+                    isOk -> MaterialTheme.colorScheme.onPrimaryContainer
+                    isWarning -> MaterialTheme.colorScheme.onErrorContainer
+                    else -> MaterialTheme.colorScheme.onSurfaceVariant
+                },
+                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
             )
         }
     }
 }
+
+@Composable
+private fun checkStateLabel(state: OemCheckState): String = stringResource(
+    when (state) {
+        OemCheckState.ALLOWED -> R.string.status_val_allowed
+        OemCheckState.DENIED -> R.string.status_val_denied
+        OemCheckState.UNKNOWN -> R.string.status_val_unknown
+    },
+)

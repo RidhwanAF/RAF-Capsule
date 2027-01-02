@@ -64,6 +64,16 @@ class NotificationRepositoryImpl @Inject constructor(
     override fun currentActiveNotificationCount(): Int =
         CapsuleNotificationListenerService.activeNotificationCount.value
 
+    override fun isListenerConnected(): Boolean =
+        CapsuleNotificationListenerService.isConnected.value
+
+    override fun observeListenerConnected(): Flow<Boolean> =
+        CapsuleNotificationListenerService.isConnected
+
+    override fun requestListenerRebind() {
+        CapsuleNotificationListenerService.requestRebindIfEnabled(context)
+    }
+
     override fun openNotificationOrApp(key: String?, packageName: String) {
         val optionsBundle = buildBackgroundLaunchOptions()
         val pendingIntent = key?.let { CapsuleNotificationListenerService.pendingIntentFor(it) }
@@ -100,6 +110,10 @@ class NotificationRepositoryImpl @Inject constructor(
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.BAKLAVA) {
             options.setPendingIntentBackgroundActivityStartMode(
                 ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOW_ALWAYS,
+            )
+        } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            options.setPendingIntentBackgroundActivityStartMode(
+                ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED,
             )
         }
         return options.toBundle()

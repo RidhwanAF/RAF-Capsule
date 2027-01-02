@@ -63,6 +63,7 @@ import com.raf.capsuleos.domain.model.CardGestureConfig
 import com.raf.capsuleos.domain.model.GestureActionBinding
 import com.raf.capsuleos.domain.model.GestureCardTarget
 import com.raf.capsuleos.presentation.R
+import com.raf.capsuleos.presentation.common.CapsuleLoadingContent
 import com.raf.capsuleos.presentation.common.CapsuleTactileOutlinedButton
 import com.raf.capsuleos.presentation.common.CapsuleTactileTextButton
 import com.raf.capsuleos.presentation.common.CapsuleTactileTonalButton
@@ -420,9 +421,11 @@ private fun InstalledAppPickerDialog(
     val context = LocalContext.current
     var query by remember { mutableStateOf("") }
     var apps by remember { mutableStateOf<List<InstalledAppItem>>(emptyList()) }
+    var isLoadingApps by remember { mutableStateOf(true) }
 
     LaunchedEffect(context) {
-        apps = withContext(Dispatchers.IO) {
+        try {
+            apps = withContext(Dispatchers.IO) {
             val pm = context.packageManager
             val launcherIntent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
             pm.queryIntentActivities(launcherIntent, 0)
@@ -438,6 +441,9 @@ private fun InstalledAppPickerDialog(
                     InstalledAppItem(packageName = pkg, label = label, icon = bmp)
                 }
                 .sortedBy { it.label.lowercase() }
+            }
+        } finally {
+            isLoadingApps = false
         }
     }
 
@@ -463,7 +469,12 @@ private fun InstalledAppPickerDialog(
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                 )
-                LazyColumn(
+                if (isLoadingApps) {
+                    CapsuleLoadingContent(
+                        message = stringResource(R.string.msg_loading_apps),
+                        modifier = Modifier.heightIn(min = 160.dp, max = 320.dp),
+                    )
+                } else LazyColumn(
                     modifier = Modifier
                         .fillMaxWidth()
                         .heightIn(max = 320.dp),

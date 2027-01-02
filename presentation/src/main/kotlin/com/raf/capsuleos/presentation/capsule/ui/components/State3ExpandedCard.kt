@@ -21,6 +21,7 @@ import androidx.compose.ui.unit.dp
 import com.raf.capsuleos.domain.model.AudioStreamType
 import com.raf.capsuleos.domain.model.CameraAnchorPosition
 import com.raf.capsuleos.domain.model.CapsuleContent
+import com.raf.capsuleos.domain.model.CustomViewActionButton
 import com.raf.capsuleos.domain.model.CutoutGeometry
 import com.raf.capsuleos.domain.model.ExpandedMediaGlowEffect
 import com.raf.capsuleos.domain.model.LandscapeCameraSide
@@ -101,6 +102,7 @@ fun State3ExpandedCard(
     onOpenAppShortcuts: () -> Unit = {},
     onOpenAppShortcutsSettings: () -> Unit = {},
     onOpenVolumeMixer: () -> Unit = {},
+    onExecuteCustomViewAction: (CustomViewActionButton) -> Unit = {},
     sleepTimer: com.raf.capsuleos.domain.model.SleepTimerState = com.raf.capsuleos.domain.model.SleepTimerState(),
     stopwatch: com.raf.capsuleos.domain.model.StopwatchState = com.raf.capsuleos.domain.model.StopwatchState(),
     onStartSleepTimer: (Int) -> Unit = {},
@@ -322,9 +324,18 @@ fun State3ExpandedCard(
                     modifier = sideInsetModifier.padding(top = effectiveTopClearanceDp.dp),
                 )
                 is CapsuleContent.AppShortcuts -> AppShortcutsExpandedContent(
+                    categories = active.effectiveCategories,
                     shortcuts = active.apps,
                     onLaunchApp = onLaunchAppShortcut,
                     onOpenAppShortcutsSettings = { if (interactionsEnabled) onOpenAppShortcutsSettings() },
+                    onUserInteraction = onUserInteraction,
+                    modifier = sideInsetModifier.padding(top = effectiveTopClearanceDp.dp),
+                )
+                is CapsuleContent.CustomView -> CustomViewExpandedContent(
+                    customView = active,
+                    interactionsEnabled = interactionsEnabled,
+                    onUserInteraction = onUserInteraction,
+                    onExecuteAction = onExecuteCustomViewAction,
                     modifier = sideInsetModifier.padding(top = effectiveTopClearanceDp.dp),
                 )
                 is CapsuleContent.LiveActivity -> LiveActivityExpandedContent(
@@ -436,5 +447,6 @@ private fun state3CategoryKey(content: CapsuleContent): String = when (content) 
     is CapsuleContent.NowBrief -> "nowbrief"
     is CapsuleContent.MarketTicker -> "market"
     is CapsuleContent.AppShortcuts -> "shortcuts"
+    is CapsuleContent.CustomView -> "custom_view"
     else -> "other"
 }

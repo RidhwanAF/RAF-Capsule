@@ -209,6 +209,9 @@ class SimulationViewModel @Inject constructor(
                     CapsuleEffect.OpenAppShortcutsSettings -> {
                         recordSandboxAction("Sandbox Open App Shortcuts customization")
                     }
+                    is CapsuleEffect.ExecuteCustomViewAction -> {
+                        recordSandboxAction("Sandbox Custom View [${effect.action.label}] -> ${effect.action.actionType.name}")
+                    }
                 }
             }
         }

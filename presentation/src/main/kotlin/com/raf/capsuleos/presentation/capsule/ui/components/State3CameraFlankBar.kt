@@ -70,8 +70,8 @@ import com.raf.capsuleos.domain.model.SatelliteSource
 import com.raf.capsuleos.domain.model.SystemStatusKind
 import com.raf.capsuleos.presentation.R
 import com.raf.capsuleos.presentation.common.CapsuleExpressiveSurface
+import com.raf.capsuleos.presentation.common.customViewIconVector
 import com.raf.capsuleos.presentation.common.rememberCachedImageBitmap
-import com.raf.capsuleos.presentation.common.rememberCapsuleHaptics
 import kotlinx.coroutines.delay
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -342,7 +342,6 @@ private fun FlankLiveClockAndDate(
     onOpenCalendar: () -> Unit,
 ) {
     val context = LocalContext.current
-    val haptics = rememberCapsuleHaptics()
     var nowMs by remember { mutableLongStateOf(System.currentTimeMillis()) }
 
     LaunchedEffect(Unit) {
@@ -369,10 +368,7 @@ private fun FlankLiveClockAndDate(
 
     CapsuleExpressiveSurface(
         enabled = interactionsEnabled,
-        onClick = {
-            haptics.click()
-            onOpenCalendar()
-        },
+        onClick = onOpenCalendar,
         restCornerDp = 10f,
         pressedCornerDp = 6f,
         backgroundColor = Color.Transparent,
@@ -577,6 +573,14 @@ private fun FlankStartIdentity(
             fallbackIcon = androidx.compose.material.icons.Icons.Rounded.Apps,
             tint = primary,
             label = stringResource(R.string.label_app_shortcuts),
+        )
+        is CapsuleContent.CustomView -> FlankBadgeRow(
+            bitmap = null,
+            fallbackIcon = customViewIconVector(content.pillIcon),
+            tint = primary,
+            label = content.expandedTitle.ifBlank {
+                content.pillText.ifBlank { stringResource(R.string.title_custom_view) }
+            },
         )
         else -> Unit
     }

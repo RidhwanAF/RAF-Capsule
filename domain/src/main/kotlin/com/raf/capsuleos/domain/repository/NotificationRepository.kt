@@ -38,4 +38,13 @@ interface NotificationRepository {
 
     /** Reads the current active notification count synchronously. */
     fun currentActiveNotificationCount(): Int
+
+    /** Returns true while the system NotificationListenerService binder is actively connected. */
+    fun isListenerConnected(): Boolean = false
+
+    /** Emits live connection state changes of the system NotificationListenerService binder. */
+    fun observeListenerConnected(): Flow<Boolean> = kotlinx.coroutines.flow.emptyFlow()
+
+    /** Requests a system rebind if listener access is enabled in Settings but currently disconnected. */
+    fun requestListenerRebind() = Unit
 }

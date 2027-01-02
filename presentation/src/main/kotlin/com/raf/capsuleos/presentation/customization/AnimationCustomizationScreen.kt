@@ -71,6 +71,9 @@ import com.raf.capsuleos.presentation.common.CapsuleTactileTextButton
 import com.raf.capsuleos.presentation.common.CapsuleTactileTonalButton
 import com.raf.capsuleos.presentation.common.HelpGuideItem
 import com.raf.capsuleos.presentation.common.MenuHelpActionButton
+import com.raf.capsuleos.presentation.common.ScrollShadowViewport
+import com.raf.capsuleos.presentation.common.rememberIsScrolled
+import com.raf.capsuleos.presentation.capsule.ui.computeCapsuleLayoutDpSpec
 import com.raf.capsuleos.presentation.common.tactilePress
 import com.raf.capsuleos.presentation.setup.SetupViewModel
 import com.raf.capsuleos.presentation.setup.components.PrecisionTuningSliderRow
@@ -107,8 +110,14 @@ fun AnimationCustomizationScreen(
 
     val isExpandedPreview =
         simUiState.capsuleUiState.visualState == CapsuleVisualState.STATE3_FULL_EXPANDED
+    val previewSpec = computeCapsuleLayoutDpSpec(simUiState.capsuleUiState)
+    val previewTargetDp = if (isExpandedPreview) {
+        (previewSpec.topYDp + previewSpec.heightDp + 46f).coerceIn(396f, 464f)
+    } else {
+        196f
+    }
     val previewHeight by animateDpAsState(
-        targetValue = if (isExpandedPreview) 320.dp else 184.dp,
+        targetValue = previewTargetDp.dp,
         animationSpec = spring(dampingRatio = 0.82f, stiffness = 410f),
         label = "animStudioPreviewHeight",
     )
@@ -124,7 +133,7 @@ fun AnimationCustomizationScreen(
         livePreviewContent = {
             BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
                 val effectiveHeight = if (constraints.hasBoundedHeight) {
-                    maxHeight.coerceIn(184.dp, 320.dp)
+                    maxHeight.coerceIn(196.dp, 520.dp)
                 } else {
                     previewHeight
                 }
@@ -289,25 +298,26 @@ private fun AnimationCustomizationContent(
                     ) {
                         livePreviewContent()
                     }
-                    Column(
-                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                    val landscapeScroll = rememberScrollState()
+                    ScrollShadowViewport(
+                        isScrolled = rememberIsScrolled(landscapeScroll),
+                        clipShape = RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp),
                         modifier = Modifier
                             .weight(0.56f)
                             .fillMaxHeight()
-                            .verticalScroll(rememberScrollState())
-                            .padding(top = topPad, end = endPad, bottom = bottomPad),
+                            .padding(top = topPad, end = endPad),
+                    ) {
+                    Column(
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .verticalScroll(landscapeScroll)
+                            .padding(bottom = bottomPad),
                     ) {
                         AnimationTestActionRow(
-                            onTestEnter = {
-                                haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
-                                onTestEnter()
-                            },
-                            onTestDismiss = {
-                                haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
-                                onTestDismiss()
-                            },
+                            onTestEnter = onTestEnter,
+                            onTestDismiss = onTestDismiss,
                             onReset = {
-                                haptics.performHapticFeedback(HapticFeedbackType.Confirm)
                                 onUpdatePreferences(::resetAnimationPreferences)
                                 onTestEnter()
                             },
@@ -317,6 +327,7 @@ private fun AnimationCustomizationContent(
                             onUpdatePreferences = onUpdatePreferences,
                             onStyleChanged = onTestEnter,
                         )
+                    }
                     }
                 }
             } else {
@@ -333,26 +344,27 @@ private fun AnimationCustomizationContent(
                         livePreviewContent()
                     }
                     Spacer(modifier = Modifier.height(10.dp))
-                    Column(
-                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                    val portraitScroll = rememberScrollState()
+                    ScrollShadowViewport(
+                        isScrolled = rememberIsScrolled(portraitScroll),
+                        clipShape = RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp),
                         modifier = Modifier
                             .weight(1f)
                             .widthIn(max = 1040.dp)
                             .fillMaxWidth()
-                            .verticalScroll(rememberScrollState())
-                            .padding(start = startPad, end = endPad, bottom = bottomPad),
+                            .padding(start = startPad, end = endPad),
+                    ) {
+                    Column(
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .verticalScroll(portraitScroll)
+                            .padding(bottom = bottomPad),
                     ) {
                         AnimationTestActionRow(
-                            onTestEnter = {
-                                haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
-                                onTestEnter()
-                            },
-                            onTestDismiss = {
-                                haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
-                                onTestDismiss()
-                            },
+                            onTestEnter = onTestEnter,
+                            onTestDismiss = onTestDismiss,
                             onReset = {
-                                haptics.performHapticFeedback(HapticFeedbackType.Confirm)
                                 onUpdatePreferences(::resetAnimationPreferences)
                                 onTestEnter()
                             },
@@ -362,6 +374,7 @@ private fun AnimationCustomizationContent(
                             onUpdatePreferences = onUpdatePreferences,
                             onStyleChanged = onTestEnter,
                         )
+                    }
                     }
                 }
             }

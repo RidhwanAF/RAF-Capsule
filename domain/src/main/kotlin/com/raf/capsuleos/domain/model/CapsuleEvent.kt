@@ -144,7 +144,19 @@ sealed interface CapsuleEvent {
     data class SelectMarketSymbol(val symbol: String) : CapsuleEvent
 
     /** Resolved user-selected launcher app shortcuts loaded for the capsule grid. */
-    data class AppShortcutsUpdated(val apps: List<AppShortcutItem>) : CapsuleEvent
+    data class AppShortcutsUpdated(
+        val apps: List<AppShortcutItem>,
+        val categories: List<ResolvedAppShortcutCategory> = emptyList(),
+    ) : CapsuleEvent
+
+    /** User custom view payload updated (or null when disabled). */
+    data class CustomViewUpdated(val customView: CapsuleContent.CustomView?) : CapsuleEvent
+
+    /** Explicitly expands the user's Custom View card into State 3 (e.g. from settings preview). */
+    data object ExpandCustomView : CapsuleEvent
+
+    /** Executes one of the user-defined action buttons inside the expanded Custom View card. */
+    data class ExecuteCustomViewAction(val action: CustomViewActionButton) : CapsuleEvent
 
     /** In-app update download/install Live Activity state pushed by the overlay host. */
     data class AppUpdateLiveActivityUpdated(val liveActivity: CapsuleContent.LiveActivity?) : CapsuleEvent
@@ -195,4 +207,7 @@ sealed interface CapsuleEffect {
 
     /** Opens the RAF Capsule app directly to the App Shortcuts customization screen. */
     data object OpenAppShortcutsSettings : CapsuleEffect
+
+    /** Executes a user-defined Custom View action (open link, open app, copy text, share text). */
+    data class ExecuteCustomViewAction(val action: CustomViewActionButton) : CapsuleEffect
 }

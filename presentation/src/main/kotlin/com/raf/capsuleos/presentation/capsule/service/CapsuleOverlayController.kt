@@ -1,6 +1,12 @@
 package com.raf.capsuleos.presentation.capsule.service
 
 import android.app.Dialog
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import java.io.ByteArrayOutputStream
+import java.io.File
 import android.app.KeyguardManager
 import android.content.BroadcastReceiver
 import android.content.Context
@@ -48,6 +54,7 @@ import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
+import androidx.core.net.toUri
 import androidx.core.view.isVisible
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.setViewTreeLifecycleOwner
@@ -62,8 +69,12 @@ import com.raf.capsuleos.domain.model.CapsuleEffect
 import com.raf.capsuleos.domain.model.CapsuleEvent
 import com.raf.capsuleos.domain.model.CapsuleUiState
 import com.raf.capsuleos.domain.model.CapsuleVisualState
+import com.raf.capsuleos.domain.model.CustomViewActionButton
+import com.raf.capsuleos.domain.model.CustomViewActionType
+import com.raf.capsuleos.domain.model.CustomViewConfig
 import com.raf.capsuleos.domain.model.HorizontalMediaGlowStyle
 import com.raf.capsuleos.domain.model.LandscapeCameraSide
+import com.raf.capsuleos.domain.model.MarketHorizontalDisplayMode
 import com.raf.capsuleos.domain.model.RingerModeState
 import com.raf.capsuleos.domain.model.SystemStatusKind
 import com.raf.capsuleos.domain.repository.AppUpdateRepository
@@ -96,7 +107,8 @@ import com.raf.capsuleos.presentation.capsule.ui.CapsuleSpringAxis
 import com.raf.capsuleos.presentation.capsule.ui.IslandCapsule
 import com.raf.capsuleos.presentation.capsule.ui.computeCapsuleLayoutDpSpec
 import com.raf.capsuleos.presentation.capsule.ui.lerpCapsuleFloat
-import com.raf.capsuleos.presentation.common.resolveAppShortcuts
+import com.raf.capsuleos.presentation.R
+import com.raf.capsuleos.presentation.common.resolveAppShortcutCategories
 import com.raf.capsuleos.presentation.navigation.CAPSULE_EXTRA_START_ROUTE
 import com.raf.capsuleos.presentation.navigation.CAPSULE_ROUTE_APP_SHORTCUTS
 import com.raf.capsuleos.presentation.shader.OuterScreenExpansionAura
@@ -127,11 +139,26 @@ import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 
 /** Supported quick-test actions triggered from the setup calibration dashboard. */
+enum class OverlayHostMode {
+    DETACHED,
+    DIALOG,
+    DIRECT_WM,
+    FAILED,
+}
+
+/** Live runtime attachment status of the capsule overlay window. */
+data class OverlayHealthStatus(
+    val mode: OverlayHostMode = OverlayHostMode.DETACHED,
+    val isWindowAttached: Boolean = false,
+    val lastError: String? = null,
+)
+
 enum class CapsuleTestAction {
     VOLUME,
     ALARM,
     NOW_BRIEF,
     NOTIFICATION,
+    CUSTOM_VIEW,
 }
 
 /**
@@ -186,6 +213,11 @@ class CapsuleOverlayController @Inject constructor(
 
     private var activeDialog: Dialog? = null
     private var activeAuraDialog: Dialog? = null
+    private var activeDirectView: View? = null
+    private var activeDirectAuraView: View? = null
+    private var activeDirectParams: WindowManager.LayoutParams? = null
+    private var activeDirectAuraParams: WindowManager.LayoutParams? = null
+    private var activeHostWindowManager: WindowManager? = null
     private var activeContainer: FrameLayout? = null
     private var activeLifecycleOwner: ComposeOverlayLifecycleOwner? = null
     private var activeHostContext: Context? = null
@@ -237,10 +269,17 @@ class CapsuleOverlayController @Inject constructor(
     /** True when the user temporarily paused the capsule overlay from Setup. */
     val isUserPaused: StateFlow<Boolean> = _isUserPaused.asStateFlow()
 
-    private val _isBlurEnabled = MutableStateFlow(windowManager.isCrossWindowBlurEnabled)
+    private val _overlayHealthStatus = MutableStateFlow(OverlayHealthStatus())
+
+    /** Live diagnostic state tracking how the overlay window is attached. */
+    val overlayHealthStatus: StateFlow<OverlayHealthStatus> = _overlayHealthStatus.asStateFlow()
+
+    private val _isBlurEnabled = MutableStateFlow(
+        !OemCompatibilityHelper.isChineseOem && windowManager.isCrossWindowBlurEnabled,
+    )
 
     private val blurEnabledListener = Consumer<Boolean> { enabled ->
-        _isBlurEnabled.value = enabled
+        _isBlurEnabled.value = !OemCompatibilityHelper.isChineseOem && enabled
         updateSpringTargets()
     }
 
@@ -359,8 +398,9 @@ class CapsuleOverlayController @Inject constructor(
 
     private fun launchSystemIntent(intent: Intent, onFailure: (() -> Unit)? = null) {
         intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        runCatching { appContext.startActivity(intent) }
-            .onFailure { onFailure?.invoke() }
+        runCatching {
+            appContext.startActivity(intent, OemCompatibilityHelper.buildBackgroundLaunchOptions())
+        }.onFailure { onFailure?.invoke() }
     }
 
     /** Dispatches Quick Settings / notification shade open state from the accessibility service. */
@@ -388,28 +428,28 @@ class CapsuleOverlayController @Inject constructor(
     }
 
     private fun syncAuraWindowHeight(hostContext: Context) {
-        activeAuraDialog?.window?.let { auraWin ->
-            val state = coordinator.uiState.value
-            val bounds = windowManager.maximumWindowMetrics.bounds
-            val displayW = bounds.width().takeIf { it > 0 } ?: hostContext.resources.displayMetrics.widthPixels
-            val displayH = bounds.height().takeIf { it > 0 } ?: hostContext.resources.displayMetrics.heightPixels
-            val isLandscape = state.isLandscape
-            val targetW: Int
-            val targetH: Int
-            val targetGravity: Int
-            if (isLandscape) {
-                targetW = (displayW * 0.56f).roundToInt().coerceAtLeast(1)
-                targetH = WindowManager.LayoutParams.MATCH_PARENT
-                targetGravity = if (state.cutout.landscapeCameraSide == LandscapeCameraSide.RIGHT) {
-                    Gravity.RIGHT or Gravity.CENTER_VERTICAL
-                } else {
-                    Gravity.LEFT or Gravity.CENTER_VERTICAL
-                }
+        val state = coordinator.uiState.value
+        val bounds = windowManager.maximumWindowMetrics.bounds
+        val displayW = bounds.width().takeIf { it > 0 } ?: hostContext.resources.displayMetrics.widthPixels
+        val displayH = bounds.height().takeIf { it > 0 } ?: hostContext.resources.displayMetrics.heightPixels
+        val isLandscape = state.isLandscape
+        val targetW: Int
+        val targetH: Int
+        val targetGravity: Int
+        if (isLandscape) {
+            targetW = (displayW * 0.56f).roundToInt().coerceAtLeast(1)
+            targetH = WindowManager.LayoutParams.MATCH_PARENT
+            targetGravity = if (state.cutout.landscapeCameraSide == LandscapeCameraSide.RIGHT) {
+                Gravity.RIGHT or Gravity.CENTER_VERTICAL
             } else {
-                targetW = WindowManager.LayoutParams.MATCH_PARENT
-                targetH = (displayH * 0.52f).roundToInt().coerceAtLeast(1)
-                targetGravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
+                Gravity.LEFT or Gravity.CENTER_VERTICAL
             }
+        } else {
+            targetW = WindowManager.LayoutParams.MATCH_PARENT
+            targetH = (displayH * 0.52f).roundToInt().coerceAtLeast(1)
+            targetGravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
+        }
+        activeAuraDialog?.window?.let { auraWin ->
             val current = auraWin.attributes
             if (current.width != targetW || current.height != targetH || current.gravity != targetGravity) {
                 auraWin.attributes = WindowManager.LayoutParams().apply {
@@ -418,6 +458,17 @@ class CapsuleOverlayController @Inject constructor(
                     height = targetH
                     gravity = targetGravity
                 }
+            }
+        }
+        val directAura = activeDirectAuraView
+        val directAuraLp = activeDirectAuraParams
+        val hostWm = activeHostWindowManager
+        if (directAura != null && directAuraLp != null && hostWm != null) {
+            if (directAuraLp.width != targetW || directAuraLp.height != targetH || directAuraLp.gravity != targetGravity) {
+                directAuraLp.width = targetW
+                directAuraLp.height = targetH
+                directAuraLp.gravity = targetGravity
+                runCatching { hostWm.updateViewLayout(directAura, directAuraLp) }
             }
         }
     }
@@ -439,6 +490,7 @@ class CapsuleOverlayController @Inject constructor(
                 ),
             )
             CapsuleTestAction.NOW_BRIEF -> coordinator.onEvent(CapsuleEvent.ExpandNowBrief)
+            CapsuleTestAction.CUSTOM_VIEW -> coordinator.onEvent(CapsuleEvent.ExpandCustomView)
             CapsuleTestAction.NOTIFICATION -> coordinator.onEvent(
                 CapsuleEvent.NotificationPosted(
                     CapsuleContent.NotificationAlert(
@@ -472,8 +524,9 @@ class CapsuleOverlayController @Inject constructor(
         val blurDrawable = CapsuleBlurDrawable()
         cardBlurDrawable = blurDrawable
 
-        val dialog = Dialog(hostContext, android.R.style.Theme_Translucent_NoTitleBar)
-        dialog.requestWindowFeature(Window.FEATURE_NO_TITLE)
+        val hostWm = (hostContext.getSystemService(Context.WINDOW_SERVICE) as? WindowManager) ?: windowManager
+        activeHostWindowManager = hostWm
+        val useDirectWm = OemCompatibilityHelper.isChineseOem
 
         val composeView = ComposeView(hostContext).apply {
             setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnDetachedFromWindow)
@@ -562,9 +615,7 @@ class CapsuleOverlayController @Inject constructor(
                             val density = hostContext.resources.displayMetrics.density.coerceAtLeast(1f)
                             notifSwipeOffsetXPx = offsetXDp * density * 1.15f
                             notifSwipePullFraction = pullFraction
-                            activeDialog?.window?.let { win ->
-                                applySpringsToWindow(hostContext, win)
-                            }
+                            applySpringsToActiveHost(hostContext)
                         },
                         onReplyFocusChanged = ::setOverlayKeyboardFocus,
                         onOpenMediaApp = { pkg ->
@@ -778,6 +829,9 @@ class CapsuleOverlayController @Inject constructor(
                         onOpenVolumeMixer = {
                             coordinator.onEvent(CapsuleEvent.ExpandVolumeMixer)
                         },
+                        onExecuteCustomViewAction = { action ->
+                            coordinator.onEvent(CapsuleEvent.ExecuteCustomViewAction(action))
+                        },
                         onStartSleepTimer = { mins ->
                             coordinator.onEvent(CapsuleEvent.StartSleepTimer(mins))
                         },
@@ -841,9 +895,7 @@ class CapsuleOverlayController @Inject constructor(
         }
         activeContainer = container
 
-        val auraDialog = Dialog(hostContext, android.R.style.Theme_Translucent_NoTitleBar).apply {
-            requestWindowFeature(Window.FEATURE_NO_TITLE)
-            val auraComposeView = ComposeView(hostContext).apply {
+        val auraComposeView = ComposeView(hostContext).apply {
                 setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnDetachedFromWindow)
                 setContent {
                     val auraState by coordinator.uiState.collectAsStateWithLifecycle()
@@ -934,45 +986,17 @@ class CapsuleOverlayController @Inject constructor(
                     }
                 }
             }
-            val auraContainer = FrameLayout(hostContext).apply {
-                setViewTreeLifecycleOwner(lifecycleOwner)
-                setViewTreeViewModelStoreOwner(lifecycleOwner)
-                setViewTreeSavedStateRegistryOwner(lifecycleOwner)
-                addView(
-                    auraComposeView,
-                    FrameLayout.LayoutParams(
-                        FrameLayout.LayoutParams.MATCH_PARENT,
-                        FrameLayout.LayoutParams.MATCH_PARENT,
-                    ),
-                )
-            }
-            setContentView(auraContainer)
-            window?.let { auraWin ->
-                auraWin.decorView.setPadding(0, 0, 0, 0)
-                auraWin.setDimAmount(0f)
-                auraWin.clearFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
-                val auraHeightPx = (hostContext.resources.displayMetrics.heightPixels * 0.52f)
-                    .roundToInt()
-                    .coerceAtLeast(1)
-                val auraParams = WindowManager.LayoutParams().apply {
-                    copyFrom(auraWin.attributes)
-                    type = WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY
-                    width = WindowManager.LayoutParams.MATCH_PARENT
-                    height = auraHeightPx
-                    gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
-                    x = 0
-                    y = 0
-                    format = PixelFormat.TRANSLUCENT
-                    flags = WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
-                        WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
-                        WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
-                        WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
-                        WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS
-                    layoutInDisplayCutoutMode =
-                        WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
-                }
-                auraWin.attributes = auraParams
-            }
+        val auraContainer = FrameLayout(hostContext).apply {
+            setViewTreeLifecycleOwner(lifecycleOwner)
+            setViewTreeViewModelStoreOwner(lifecycleOwner)
+            setViewTreeSavedStateRegistryOwner(lifecycleOwner)
+            addView(
+                auraComposeView,
+                FrameLayout.LayoutParams(
+                    FrameLayout.LayoutParams.MATCH_PARENT,
+                    FrameLayout.LayoutParams.MATCH_PARENT,
+                ),
+            )
         }
 
         val state = coordinator.uiState.value
@@ -985,41 +1009,125 @@ class CapsuleOverlayController @Inject constructor(
         snapSpringsTo(spec)
         blurDrawable.setCornerRadiusPx(spec.cornerDp * initialDensity)
 
-        dialog.setContentView(container)
-        dialog.window?.let { win ->
-            win.decorView.setPadding(0, 0, 0, 0)
-            win.setBackgroundDrawable(blurDrawable)
-            win.setDimAmount(0f)
-            win.clearFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
-            val initParams = WindowManager.LayoutParams().apply {
-                copyFrom(win.attributes)
-                type = WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY
-                width = spec.widthPx.roundToInt().coerceAtLeast(1)
-                height = spec.heightPx.roundToInt().coerceAtLeast(1)
-                gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
-                x = spec.offsetXPx.roundToInt()
-                y = spec.topYPx.roundToInt()
-                format = PixelFormat.TRANSLUCENT
-                flags = WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
-                    WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
-                    WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
-                    WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS or
-                    WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH
-                layoutInDisplayCutoutMode =
-                    WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
-            }
-            win.attributes = initParams
+        val auraHeightPx = (hostContext.resources.displayMetrics.heightPixels * 0.52f)
+            .roundToInt()
+            .coerceAtLeast(1)
+        val baseAuraParams = WindowManager.LayoutParams().apply {
+            type = WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY
+            width = WindowManager.LayoutParams.MATCH_PARENT
+            height = auraHeightPx
+            gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
+            x = 0
+            y = 0
+            format = PixelFormat.TRANSLUCENT
+            flags = WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
+                WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
+                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
+                WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS
+            layoutInDisplayCutoutMode =
+                WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
+        }
+        val baseMainParams = WindowManager.LayoutParams().apply {
+            type = WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY
+            width = spec.widthPx.roundToInt().coerceAtLeast(1)
+            height = spec.heightPx.roundToInt().coerceAtLeast(1)
+            gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
+            x = spec.offsetXPx.roundToInt()
+            y = spec.topYPx.roundToInt()
+            format = PixelFormat.TRANSLUCENT
+            flags = WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
+                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
+                WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS or
+                WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH
+            layoutInDisplayCutoutMode =
+                WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
         }
 
-        runCatching {
-            auraDialog.show()
-            activeAuraDialog = auraDialog
-            syncAuraWindowHeight(hostContext)
+        fun attachDirectWindowHost(priorError: String? = null) {
+            runCatching {
+                hostWm.addView(auraContainer, baseAuraParams)
+                activeDirectAuraView = auraContainer
+                activeDirectAuraParams = baseAuraParams
+            }
+            val mainAttach = runCatching {
+                hostWm.addView(container, baseMainParams)
+                activeDirectView = container
+                activeDirectParams = baseMainParams
+                syncAuraWindowHeight(hostContext)
+                startObservingWindowState()
+            }
+            if (mainAttach.isSuccess) {
+                _overlayHealthStatus.value = OverlayHealthStatus(
+                    mode = OverlayHostMode.DIRECT_WM,
+                    isWindowAttached = true,
+                    lastError = priorError,
+                )
+            } else {
+                _overlayHealthStatus.value = OverlayHealthStatus(
+                    mode = OverlayHostMode.FAILED,
+                    isWindowAttached = false,
+                    lastError = mainAttach.exceptionOrNull()?.message ?: priorError ?: "addView failed",
+                )
+            }
         }
-        runCatching {
-            dialog.show()
-            activeDialog = dialog
-            startObservingWindowState()
+
+        if (useDirectWm) {
+            // Chinese OEM skins (HyperOS, ColorOS, OriginOS, HarmonyOS) can kill or corrupt Dialog windows.
+            attachDirectWindowHost()
+        } else {
+            val auraDialog = Dialog(hostContext, android.R.style.Theme_Translucent_NoTitleBar).apply {
+                requestWindowFeature(Window.FEATURE_NO_TITLE)
+                setContentView(auraContainer)
+                window?.let { auraWin ->
+                    auraWin.decorView.setPadding(0, 0, 0, 0)
+                    auraWin.setDimAmount(0f)
+                    auraWin.clearFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
+                    auraWin.attributes = WindowManager.LayoutParams().apply {
+                        copyFrom(auraWin.attributes)
+                        copyFrom(baseAuraParams)
+                    }
+                }
+            }
+            val dialog = Dialog(hostContext, android.R.style.Theme_Translucent_NoTitleBar).apply {
+                requestWindowFeature(Window.FEATURE_NO_TITLE)
+                setContentView(container)
+                window?.let { win ->
+                    win.decorView.setPadding(0, 0, 0, 0)
+                    win.setBackgroundDrawable(blurDrawable)
+                    win.setDimAmount(0f)
+                    win.clearFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
+                    win.attributes = WindowManager.LayoutParams().apply {
+                        copyFrom(win.attributes)
+                        copyFrom(baseMainParams)
+                    }
+                }
+            }
+            runCatching {
+                auraDialog.show()
+                activeAuraDialog = auraDialog
+                syncAuraWindowHeight(hostContext)
+            }
+            val dialogResult = runCatching {
+                dialog.show()
+                activeDialog = dialog
+                startObservingWindowState()
+            }
+            if (dialogResult.isSuccess) {
+                _overlayHealthStatus.value = OverlayHealthStatus(
+                    mode = OverlayHostMode.DIALOG,
+                    isWindowAttached = true,
+                    lastError = null,
+                )
+            } else {
+                val errMsg = dialogResult.exceptionOrNull()?.message ?: "Dialog.show failed"
+                runCatching { activeAuraDialog?.dismiss() }
+                activeAuraDialog = null
+                runCatching { (auraContainer.parent as? android.view.ViewGroup)?.removeView(auraContainer) }
+                runCatching { (container.parent as? android.view.ViewGroup)?.removeView(container) }
+                attachDirectWindowHost(priorError = errMsg)
+            }
         }
     }
 
@@ -1048,11 +1156,24 @@ class CapsuleOverlayController @Inject constructor(
         activeDialog = null
         runCatching { activeAuraDialog?.dismiss() }
         activeAuraDialog = null
+        val hostWm = activeHostWindowManager ?: windowManager
+        activeDirectView?.let { direct ->
+            runCatching { hostWm.removeViewImmediate(direct) }
+        }
+        activeDirectAuraView?.let { directAura ->
+            runCatching { hostWm.removeViewImmediate(directAura) }
+        }
+        activeDirectView = null
+        activeDirectAuraView = null
+        activeDirectParams = null
+        activeDirectAuraParams = null
+        activeHostWindowManager = null
         activeContainer = null
         activeLifecycleOwner?.onDestroy()
         activeLifecycleOwner = null
         activeHostContext = null
         cardBlurDrawable = null
+        _overlayHealthStatus.value = OverlayHealthStatus()
     }
 
     private fun applyEffectiveAudioSyncConfig(
@@ -1079,11 +1200,43 @@ class CapsuleOverlayController @Inject constructor(
         }
         scope.launch {
             settingsRepository.observePreferences()
-                .map { it.shortcutAppPackages }
+                .map { prefs -> prefs.effectiveShortcutCategories(appContext.getString(R.string.label_shortcut_category_default, 1)) }
                 .distinctUntilChanged()
-                .collectLatest { packages ->
-                    val resolved = resolveAppShortcuts(appContext, packages)
-                    coordinator.onEvent(CapsuleEvent.AppShortcutsUpdated(resolved))
+                .collectLatest { categories ->
+                    val resolvedCategories = resolveAppShortcutCategories(appContext, categories)
+                    val firstApps = resolvedCategories.firstOrNull()?.apps.orEmpty()
+                    coordinator.onEvent(
+                        CapsuleEvent.AppShortcutsUpdated(
+                            apps = firstApps,
+                            categories = resolvedCategories,
+                        ),
+                    )
+                }
+        }
+        scope.launch {
+            settingsRepository.observePreferences()
+                .map { it.customView }
+                .distinctUntilChanged()
+                .collectLatest { config ->
+                    if (!config.enabled) {
+                        coordinator.onEvent(CapsuleEvent.CustomViewUpdated(null))
+                    } else {
+                        val imageBytes = kotlinx.coroutines.withContext(Dispatchers.IO) {
+                            loadCustomViewImageBytes(config.imagePath)
+                        }
+                        coordinator.onEvent(
+                            CapsuleEvent.CustomViewUpdated(
+                                CapsuleContent.CustomView(
+                                    pillIcon = config.pillIcon,
+                                    pillText = config.pillText,
+                                    expandedTitle = config.expandedTitle,
+                                    expandedBody = config.expandedBody,
+                                    imageBytes = imageBytes,
+                                    actions = config.actions.take(CustomViewConfig.MAX_ACTION_BUTTONS),
+                                ),
+                            ),
+                        )
+                    }
                 }
         }
         scope.launch {
@@ -1242,7 +1395,69 @@ class CapsuleOverlayController @Inject constructor(
                         mediaSessionRepository.selectMediaSession(effect.sessionTokenKey)
                     }
                     CapsuleEffect.OpenAppShortcutsSettings -> openAppShortcutsSettingsScreen()
+                    is CapsuleEffect.ExecuteCustomViewAction -> executeCustomViewAction(effect.action)
                 }
+            }
+        }
+    }
+
+    private fun loadCustomViewImageBytes(imagePath: String?): ByteArray? {
+        val path = imagePath?.takeIf(String::isNotBlank) ?: return null
+        val file = File(path)
+        if (!file.exists() || !file.isFile) return null
+        return runCatching {
+            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            BitmapFactory.decodeFile(file.absolutePath, bounds)
+            val maxDim = maxOf(bounds.outWidth, bounds.outHeight)
+            if (maxDim <= 0) return@runCatching file.readBytes()
+            var sample = 1
+            while (maxDim / sample > 960) {
+                sample *= 2
+            }
+            val bitmap = BitmapFactory.decodeFile(
+                file.absolutePath,
+                BitmapFactory.Options().apply { inSampleSize = sample },
+            ) ?: return@runCatching null
+            val bytes = ByteArrayOutputStream().use { out ->
+                bitmap.compress(Bitmap.CompressFormat.JPEG, 88, out)
+                out.toByteArray()
+            }
+            bitmap.recycle()
+            bytes
+        }.getOrNull()
+    }
+
+    private fun executeCustomViewAction(action: CustomViewActionButton) {
+        val target = action.targetValue.trim()
+        val bal = OemCompatibilityHelper.buildBackgroundLaunchOptions()
+        when (action.actionType) {
+            CustomViewActionType.OPEN_LINK -> {
+                if (target.isEmpty()) return
+                val uriString = if (target.contains("://")) target else "https://$target"
+                val intent = Intent(Intent.ACTION_VIEW, uriString.toUri()).apply {
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                }
+                runCatching { appContext.startActivity(intent, bal) }
+            }
+            CustomViewActionType.OPEN_APP -> {
+                if (target.isEmpty()) return
+                notificationRepository.openNotificationOrApp(null, target)
+            }
+            CustomViewActionType.COPY_TEXT -> {
+                if (target.isEmpty()) return
+                val clipboard = appContext.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                clipboard?.setPrimaryClip(ClipData.newPlainText(action.label.ifBlank { "RAF Capsule" }, target))
+            }
+            CustomViewActionType.SHARE_TEXT -> {
+                if (target.isEmpty()) return
+                val share = Intent(Intent.ACTION_SEND).apply {
+                    type = "text/plain"
+                    putExtra(Intent.EXTRA_TEXT, target)
+                }
+                val chooser = Intent.createChooser(share, action.label.ifBlank { null }).apply {
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                }
+                runCatching { appContext.startActivity(chooser, bal) }
             }
         }
     }
@@ -1256,7 +1471,9 @@ class CapsuleOverlayController @Inject constructor(
                 Intent.FLAG_ACTIVITY_SINGLE_TOP or
                 Intent.FLAG_ACTIVITY_CLEAR_TOP,
         )
-        runCatching { appContext.startActivity(launchIntent) }
+        runCatching {
+            appContext.startActivity(launchIntent, OemCompatibilityHelper.buildBackgroundLaunchOptions())
+        }
     }
 
     private fun startObservingWindowState() {
@@ -1285,12 +1502,18 @@ class CapsuleOverlayController @Inject constructor(
                     !state.isQsRingOnlyActive &&
                     !state.isFullscreen &&
                     !isBatterySaverThrottled
+                val isMarketActivelyDisplayed = state.content is CapsuleContent.MarketTicker && (
+                    state.visualState == CapsuleVisualState.STATE2_HORIZONTAL_PILL ||
+                        state.visualState == CapsuleVisualState.STATE3_FULL_EXPANDED
+                    )
+                val isPeriodicMarketMode =
+                    state.preferences.marketHorizontalDisplayMode != MarketHorizontalDisplayMode.ALWAYS
                 if (!isMarketEligible) {
                     marketIdleDisconnectJob?.cancel()
                     marketIdleDisconnectJob = null
                     marketIdlePaused = false
                     marketTickerRepository.setSubscription(enabled = false, symbols = emptyList())
-                } else if (state.content is CapsuleContent.MarketTicker) {
+                } else if (isMarketActivelyDisplayed) {
                     marketIdleDisconnectJob?.cancel()
                     marketIdleDisconnectJob = null
                     marketIdlePaused = false
@@ -1298,6 +1521,11 @@ class CapsuleOverlayController @Inject constructor(
                         enabled = true,
                         symbols = state.preferences.selectedMarketSymbols,
                     )
+                } else if (isPeriodicMarketMode || state.visualState == CapsuleVisualState.STATE1_CUTOUT_ANCHOR) {
+                    marketIdleDisconnectJob?.cancel()
+                    marketIdleDisconnectJob = null
+                    marketIdlePaused = true
+                    marketTickerRepository.setSubscription(enabled = false, symbols = emptyList())
                 } else if (!marketIdlePaused) {
                     marketTickerRepository.setSubscription(
                         enabled = true,
@@ -1305,7 +1533,7 @@ class CapsuleOverlayController @Inject constructor(
                     )
                     if (marketIdleDisconnectJob?.isActive != true) {
                         marketIdleDisconnectJob = scope.launch {
-                            delay(30.seconds)
+                            delay(10.seconds)
                             marketIdlePaused = true
                             marketTickerRepository.setSubscription(enabled = false, symbols = emptyList())
                         }
@@ -1330,8 +1558,9 @@ class CapsuleOverlayController @Inject constructor(
                 )
 
                 val container = activeContainer ?: return@collect
-                val dialog = activeDialog ?: return@collect
-                val win = dialog.window ?: return@collect
+                val win = activeDialog?.window
+                val directView = activeDirectView
+                if (win == null && directView == null) return@collect
                 val host = activeHostContext ?: return@collect
 
                 if (state.isLandscape != lastAuraLandscape || state.cutout.landscapeCameraSide != lastAuraSide) {
@@ -1340,15 +1569,16 @@ class CapsuleOverlayController @Inject constructor(
                     syncAuraWindowHeight(host)
                 }
 
-                setOverlayNotTouchableForQs(win, state.isQsRingOnlyActive)
+                setOverlayNotTouchableForQs(state.isQsRingOnlyActive)
 
                 val isVisible = state.visualState != CapsuleVisualState.HIDDEN_SYSTEM
-                val auraDecor = activeAuraDialog?.window?.decorView
+                val rootDecor = win?.decorView ?: directView
+                val auraDecor = activeAuraDialog?.window?.decorView ?: activeDirectAuraView
                 if (isVisible) {
                     container.animate().cancel()
                     auraDecor?.animate()?.cancel()
-                    if (win.decorView.visibility != View.VISIBLE) {
-                        win.decorView.visibility = View.VISIBLE
+                    if (rootDecor != null && rootDecor.visibility != View.VISIBLE) {
+                        rootDecor.visibility = View.VISIBLE
                     }
                     if (auraDecor != null && auraDecor.visibility != View.VISIBLE) {
                         auraDecor.visibility = View.VISIBLE
@@ -1407,7 +1637,7 @@ class CapsuleOverlayController @Inject constructor(
                     skipNextCollapseStaging = false
                     activeMotionStiffness = CAPSULE_SPRING_STIFFNESS
                     activeMotionDamping = CAPSULE_SPRING_DAMPING
-                    if (win.decorView.isVisible || container.isVisible) {
+                    if (rootDecor?.isVisible == true || container.isVisible) {
                         container.animate().cancel()
                         auraDecor?.animate()?.cancel()
                         auraDecor?.animate()?.alpha(0f)?.setDuration(130L)?.start()
@@ -1416,8 +1646,8 @@ class CapsuleOverlayController @Inject constructor(
                             .setDuration(130L)
                             .withEndAction {
                                 if (coordinator.uiState.value.visualState == CapsuleVisualState.HIDDEN_SYSTEM) {
-                                    win.decorView.visibility = View.GONE
-                                    activeAuraDialog?.window?.decorView?.visibility = View.GONE
+                                    rootDecor?.visibility = View.GONE
+                                    (activeAuraDialog?.window?.decorView ?: activeDirectAuraView)?.visibility = View.GONE
                                     container.visibility = View.GONE
                                 }
                             }
@@ -1437,7 +1667,7 @@ class CapsuleOverlayController @Inject constructor(
                     activeMotionDamping = CAPSULE_SPRING_DAMPING
                     val spec = computeTargetWindowSpec(host, state)
                     snapSpringsTo(spec)
-                    applySpringsToWindow(host, win)
+                    applySpringsToActiveHost(host)
                     container.animate().cancel()
                     container.alpha = 0f
                     container.animate().alpha(1f).setDuration(160L).start()
@@ -1617,8 +1847,7 @@ class CapsuleOverlayController @Inject constructor(
     private fun stepWindowSprings(frameTimeNanos: Long) {
         if (!isSpringLoopRunning) return
         val host = activeHostContext
-        val win = activeDialog?.window
-        if (host == null || win == null) {
+        if (host == null || (activeDialog?.window == null && activeDirectView == null)) {
             isSpringLoopRunning = false
             return
         }
@@ -1646,7 +1875,7 @@ class CapsuleOverlayController @Inject constructor(
             active = wMoving || hMoving || xMoving || yMoving || cMoving || bMoving
         }
 
-        applySpringsToWindow(host, win)
+        applySpringsToActiveHost(host)
 
         val session = activeScrubSession
         if (session != null && !session.isFingerDown) {
@@ -1751,14 +1980,14 @@ class CapsuleOverlayController @Inject constructor(
         minClampWPx = compactSpec.minWidthPx
         minClampHPx = compactSpec.minHeightPx
 
-        applyScrubFrame(session, initialFraction, host, win)
+        applyScrubFrame(session, initialFraction, host)
         return travelPx to initialFraction
     }
 
     private fun updateVerticalScrub(fraction: Float) {
         val session = activeScrubSession ?: return
         val host = activeHostContext ?: return
-        applyScrubFrame(session, fraction, host, activeDialog?.window)
+        applyScrubFrame(session, fraction, host)
     }
 
     private fun endVerticalScrub(
@@ -1838,7 +2067,6 @@ class CapsuleOverlayController @Inject constructor(
         session: ScrubSession,
         fraction: Float,
         host: Context,
-        window: Window?,
     ) {
         val t = fraction.coerceIn(0f, 1f)
         val overFraction = (fraction - 1f).coerceAtLeast(0f)
@@ -1888,7 +2116,7 @@ class CapsuleOverlayController @Inject constructor(
         cornerDpSpring.snapTo(cornerDp)
         blurRadiusSpring.snapTo(blurPx)
 
-        window?.let { applySpringsToWindow(host, it) }
+        applySpringsToActiveHost(host)
 
         scrubPresentationState.value = CapsuleScrubPresentation(
             fraction = fraction,
@@ -1943,30 +2171,63 @@ class CapsuleOverlayController @Inject constructor(
         var expectedCoastVisualState: CapsuleVisualState,
     )
 
-    private fun setOverlayNotTouchableForQs(window: Window, notTouchable: Boolean) {
-        val currentFlags = window.attributes.flags
-        val isCurrentlyNotTouchable = (currentFlags and WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE) != 0
-        if (isCurrentlyNotTouchable == notTouchable) return
-        if (notTouchable) {
-            window.addFlags(WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE)
-        } else {
-            window.clearFlags(WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE)
+    private fun setOverlayNotTouchableForQs(notTouchable: Boolean) {
+        activeDialog?.window?.let { window ->
+            val currentFlags = window.attributes.flags
+            val isCurrentlyNotTouchable = (currentFlags and WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE) != 0
+            if (isCurrentlyNotTouchable != notTouchable) {
+                if (notTouchable) {
+                    window.addFlags(WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE)
+                } else {
+                    window.clearFlags(WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE)
+                }
+            }
+        }
+        val directView = activeDirectView
+        val directLp = activeDirectParams
+        val hostWm = activeHostWindowManager
+        if (directView != null && directLp != null && hostWm != null) {
+            val isCurrentlyNotTouchable = (directLp.flags and WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE) != 0
+            if (isCurrentlyNotTouchable != notTouchable) {
+                directLp.flags = if (notTouchable) {
+                    directLp.flags or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
+                } else {
+                    directLp.flags and WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE.inv()
+                }
+                runCatching { hostWm.updateViewLayout(directView, directLp) }
+            }
         }
     }
 
     private fun setOverlayKeyboardFocus(focused: Boolean) {
         isReplyInputFocused = focused
         coordinator.onEvent(CapsuleEvent.ReplyFocusChanged(focused))
-        val win = activeDialog?.window ?: return
-        if (focused) {
-            win.clearFlags(WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE)
-            win.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING)
-        } else {
-            win.addFlags(WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE)
+        activeDialog?.window?.let { win ->
+            if (focused) {
+                win.clearFlags(WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE)
+                win.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING)
+            } else {
+                win.addFlags(WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE)
+            }
+            return
+        }
+        val directView = activeDirectView
+        val directLp = activeDirectParams
+        val hostWm = activeHostWindowManager
+        if (directView != null && directLp != null && hostWm != null) {
+            directLp.flags = if (focused) {
+                directLp.flags and WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE.inv()
+            } else {
+                directLp.flags or WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
+            }
+            if (focused) {
+                directLp.softInputMode = WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING
+            }
+            runCatching { hostWm.updateViewLayout(directView, directLp) }
         }
     }
 
-    private fun applySpringsToWindow(context: Context, window: Window) {
+    private fun applySpringsToActiveHost(context: Context) {
         val density = context.resources.displayMetrics.density.coerceAtLeast(1f)
         val clampedW = widthSpring.value.coerceAtLeast(minClampWPx).roundToInt().coerceAtLeast(1)
         val clampedH = heightSpring.value.coerceAtLeast(minClampHPx).roundToInt().coerceAtLeast(1)
@@ -1975,22 +2236,46 @@ class CapsuleOverlayController @Inject constructor(
         val cornerDp = cornerDpSpring.value.coerceAtLeast(8f)
         val cornerPx = cornerDp * density
         val blurScale = (1f - notifSwipePullFraction * 4.5f).coerceIn(0f, 1f)
-        val blurPx = (blurRadiusSpring.value * blurScale).roundToInt().coerceIn(0, 80)
+        val blurPx = if (_isBlurEnabled.value) {
+            (blurRadiusSpring.value * blurScale).roundToInt().coerceIn(0, 80)
+        } else {
+            0
+        }
 
         animatedCornerDpState.floatValue = cornerDp
         cardBlurDrawable?.setCornerRadiusPx(cornerPx)
-        runCatching { window.setBackgroundBlurRadius(blurPx) }
 
-        val current = window.attributes
-        if (current.width != clampedW || current.height != clampedH ||
-            current.x != targetX || current.y != targetY
-        ) {
-            reusableWindowParams.copyFrom(current)
-            reusableWindowParams.x = targetX
-            reusableWindowParams.y = targetY
-            reusableWindowParams.width = clampedW
-            reusableWindowParams.height = clampedH
-            runCatching { window.attributes = reusableWindowParams }
+        activeDialog?.window?.let { window ->
+            if (!OemCompatibilityHelper.isChineseOem) {
+                runCatching { window.setBackgroundBlurRadius(blurPx) }
+            }
+            val current = window.attributes
+            if (current.width != clampedW || current.height != clampedH ||
+                current.x != targetX || current.y != targetY
+            ) {
+                reusableWindowParams.copyFrom(current)
+                reusableWindowParams.x = targetX
+                reusableWindowParams.y = targetY
+                reusableWindowParams.width = clampedW
+                reusableWindowParams.height = clampedH
+                runCatching { window.attributes = reusableWindowParams }
+            }
+            return
+        }
+
+        val directView = activeDirectView
+        val directLp = activeDirectParams
+        val hostWm = activeHostWindowManager
+        if (directView != null && directLp != null && hostWm != null) {
+            if (directLp.width != clampedW || directLp.height != clampedH ||
+                directLp.x != targetX || directLp.y != targetY
+            ) {
+                directLp.x = targetX
+                directLp.y = targetY
+                directLp.width = clampedW
+                directLp.height = clampedH
+                runCatching { hostWm.updateViewLayout(directView, directLp) }
+            }
         }
     }
 
@@ -2037,7 +2322,8 @@ class CapsuleOverlayController @Inject constructor(
 
         val displayState = defaultDisplay?.state ?: Display.STATE_OFF
         val isInteractive = powerManager.isInteractive
-        val isScreenOffOrAod = !isInteractive || displayState != Display.STATE_ON || _isUserPaused.value
+        val isDisplayActive = displayState == Display.STATE_ON || displayState == Display.STATE_ON_SUSPEND
+        val isScreenOffOrAod = !isInteractive || !isDisplayActive || _isUserPaused.value
 
         coordinator.onEvent(CapsuleEvent.OrientationChanged(isConfigLandscape || isRotatedLandscape))
         coordinator.onEvent(CapsuleEvent.ScreenInactiveChanged(isScreenOffOrAod))

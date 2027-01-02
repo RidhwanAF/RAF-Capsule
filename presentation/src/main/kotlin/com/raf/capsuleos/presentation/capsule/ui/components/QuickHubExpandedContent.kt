@@ -76,7 +76,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -121,7 +120,6 @@ fun QuickHubExpandedContent(
     onOpenAppShortcuts: () -> Unit = {},
     onOpenVolumeMixer: () -> Unit = {},
 ) {
-    val localHapticFeedback = LocalHapticFeedback.current
     val primary = MaterialTheme.colorScheme.primary
     val activeStream = brief.volume.streams.firstOrNull { it.streamType == brief.volume.activeStream }
         ?: brief.volume.streams.firstOrNull { it.streamType == AudioStreamType.MEDIA }
@@ -183,7 +181,6 @@ fun QuickHubExpandedContent(
                 CapsuleExpressiveSurface(
                     enabled = interactionsEnabled,
                     onClick = {
-                        localHapticFeedback.performHapticFeedback(HapticFeedbackType.SegmentTick)
                         onUserInteraction()
                         onOpenVolumeMixer()
                     },
@@ -224,7 +221,6 @@ fun QuickHubExpandedContent(
                 CapsuleExpressiveSurface(
                     enabled = interactionsEnabled,
                     onClick = {
-                        localHapticFeedback.performHapticFeedback(HapticFeedbackType.SegmentTick)
                         onUserInteraction()
                         onOpenVolumeMixer()
                     },
@@ -246,7 +242,6 @@ fun QuickHubExpandedContent(
                 CapsuleExpressiveSurface(
                     enabled = interactionsEnabled,
                     onClick = {
-                        localHapticFeedback.performHapticFeedback(HapticFeedbackType.SegmentTick)
                         onUserInteraction()
                         onCycleRingerMode()
                     },
@@ -318,9 +313,6 @@ fun QuickHubExpandedContent(
             CapsuleExpressiveSurface(
                 enabled = interactionsEnabled,
                 onClick = {
-                    localHapticFeedback.performHapticFeedback(
-                        if (autoActive) HapticFeedbackType.ToggleOff else HapticFeedbackType.ToggleOn,
-                    )
                     autoSpinCycles += 1
                     onUserInteraction()
                     onToggleAutoBrightness()
@@ -328,6 +320,7 @@ fun QuickHubExpandedContent(
                 restCornerDp = 17f,
                 pressedCornerDp = 8f,
                 backgroundColor = autoBtnBg,
+                releaseConfirmHaptic = if (autoActive) HapticFeedbackType.ToggleOff else HapticFeedbackType.ToggleOn,
                 modifier = Modifier
                     .width(42.dp)
                     .height(34.dp),
@@ -440,10 +433,7 @@ fun QuickHubExpandedContent(
                     if (brief.activeNotificationCount > 0) {
                         CapsuleExpressiveSurface(
                             enabled = interactionsEnabled,
-                            onClick = {
-                                localHapticFeedback.performHapticFeedback(HapticFeedbackType.Confirm)
-                                onOpenNotificationShade()
-                            },
+                            onClick = onOpenNotificationShade,
                             restCornerDp = 12f,
                             pressedCornerDp = 7f,
                             backgroundColor = primary.copy(alpha = 0.18f),
@@ -479,10 +469,7 @@ fun QuickHubExpandedContent(
 
                     CapsuleExpressiveSurface(
                         enabled = interactionsEnabled,
-                        onClick = {
-                            localHapticFeedback.performHapticFeedback(HapticFeedbackType.Confirm)
-                            onOpenClock()
-                        },
+                        onClick = onOpenClock,
                         restCornerDp = 12f,
                         pressedCornerDp = 7f,
                         backgroundColor = Color.White.copy(alpha = 0.08f),
@@ -522,15 +509,13 @@ fun QuickHubExpandedContent(
             ) {
                 CapsuleExpressiveSurface(
                     onClick = {
-                        localHapticFeedback.performHapticFeedback(
-                            if (brief.torch.isEnabled) HapticFeedbackType.ToggleOff else HapticFeedbackType.ToggleOn,
-                        )
                         onUserInteraction()
                         onToggleTorch(!brief.torch.isEnabled)
                     },
                     restCornerDp = 22f,
                     pressedCornerDp = 10f,
                     backgroundColor = torchTileBg,
+                    releaseConfirmHaptic = if (brief.torch.isEnabled) HapticFeedbackType.ToggleOff else HapticFeedbackType.ToggleOn,
                     contentAlignment = Alignment.CenterStart,
                     modifier = Modifier
                         .fillMaxWidth()
@@ -598,10 +583,7 @@ fun QuickHubExpandedContent(
 
                 CapsuleExpressiveSurface(
                     enabled = interactionsEnabled,
-                    onClick = {
-                        localHapticFeedback.performHapticFeedback(HapticFeedbackType.Confirm)
-                        onLockScreen()
-                    },
+                    onClick = onLockScreen,
                     restCornerDp = 22f,
                     pressedCornerDp = 10f,
                     backgroundColor = Color.White.copy(alpha = 0.10f),
@@ -657,7 +639,6 @@ fun QuickHubExpandedContent(
                     primary = primary,
                     enabled = interactionsEnabled,
                     onClick = {
-                        localHapticFeedback.performHapticFeedback(HapticFeedbackType.Confirm)
                         onUserInteraction()
                         onOpenAppShortcuts()
                     },
@@ -691,18 +672,12 @@ fun QuickHubExpandedContent(
                         brief = brief,
                         primary = primary,
                         interactionsEnabled = interactionsEnabled,
-                        onOpenNotificationShade = {
-                            localHapticFeedback.performHapticFeedback(HapticFeedbackType.Confirm)
-                            onOpenNotificationShade()
-                        },
+                        onOpenNotificationShade = onOpenNotificationShade,
                     )
                 }
                 CapsuleExpressiveSurface(
                     enabled = interactionsEnabled,
-                    onClick = {
-                        localHapticFeedback.performHapticFeedback(HapticFeedbackType.Confirm)
-                        onOpenClock()
-                    },
+                    onClick = onOpenClock,
                     restCornerDp = 12f,
                     pressedCornerDp = 7f,
                     backgroundColor = Color.White.copy(alpha = 0.08f),
@@ -740,15 +715,13 @@ fun QuickHubExpandedContent(
             ) {
                 CapsuleExpressiveSurface(
                     onClick = {
-                        localHapticFeedback.performHapticFeedback(
-                            if (brief.torch.isEnabled) HapticFeedbackType.ToggleOff else HapticFeedbackType.ToggleOn,
-                        )
                         onUserInteraction()
                         onToggleTorch(!brief.torch.isEnabled)
                     },
                     restCornerDp = 22f,
                     pressedCornerDp = 10f,
                     backgroundColor = torchTileBg,
+                    releaseConfirmHaptic = if (brief.torch.isEnabled) HapticFeedbackType.ToggleOff else HapticFeedbackType.ToggleOn,
                     contentAlignment = Alignment.CenterStart,
                     modifier = Modifier
                         .weight(1f)
@@ -805,10 +778,7 @@ fun QuickHubExpandedContent(
 
                 CapsuleExpressiveSurface(
                     enabled = interactionsEnabled,
-                    onClick = {
-                        localHapticFeedback.performHapticFeedback(HapticFeedbackType.Confirm)
-                        onLockScreen()
-                    },
+                    onClick = onLockScreen,
                     restCornerDp = 22f,
                     pressedCornerDp = 10f,
                     backgroundColor = Color.White.copy(alpha = 0.10f),
@@ -853,7 +823,6 @@ fun QuickHubExpandedContent(
                     primary = primary,
                     enabled = interactionsEnabled,
                     onClick = {
-                        localHapticFeedback.performHapticFeedback(HapticFeedbackType.Confirm)
                         onUserInteraction()
                         onOpenAppShortcuts()
                     },

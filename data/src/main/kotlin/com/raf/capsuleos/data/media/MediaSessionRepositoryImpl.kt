@@ -5,6 +5,8 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import androidx.core.net.toUri
 import android.media.AudioAttributes
 import android.media.AudioDeviceInfo
 import android.media.AudioManager
@@ -204,7 +206,16 @@ class MediaSessionRepositoryImpl @Inject constructor(
         val bridgeJob = launch {
             CapsuleNotificationListenerService.isConnected.collectLatest { connected ->
                 if (connected) {
-                    tryRegisterSessionListener()
+                    if (listenerRegistered) {
+                        runCatching {
+                            syncControllers(mediaSessionManager.getActiveSessions(listenerComponent))
+                        }
+                    } else {
+                        tryRegisterSessionListener()
+                    }
+                } else if (listenerRegistered) {
+                    runCatching { mediaSessionManager.removeOnActiveSessionsChangedListener(sessionListener) }
+                    listenerRegistered = false
                 }
             }
         }
@@ -327,21 +338,34 @@ class MediaSessionRepositoryImpl @Inject constructor(
 
     private fun MediaController.toDomainMedia(): CapsuleContent.Media? {
         val meta = metadata ?: return null
-        val title = meta.getString(MediaMetadata.METADATA_KEY_TITLE)
-            ?: meta.getString(MediaMetadata.METADATA_KEY_DISPLAY_TITLE)
-            ?: return null
+        val playback = playbackState
+        val isPlaying = playback?.state == PlaybackState.STATE_PLAYING ||
+            playback?.state == PlaybackState.STATE_BUFFERING
+        val title = meta.getString(MediaMetadata.METADATA_KEY_TITLE)?.takeIf(String::isNotBlank)
+            ?: meta.getString(MediaMetadata.METADATA_KEY_DISPLAY_TITLE)?.takeIf(String::isNotBlank)
+            ?: meta.getString(MediaMetadata.METADATA_KEY_ALBUM)?.takeIf(String::isNotBlank)
+            ?: if (isPlaying) {
+                runCatching {
+                    val info = context.packageManager.getApplicationInfo(packageName, 0)
+                    context.packageManager.getApplicationLabel(info).toString()
+                }.getOrNull()?.takeIf(String::isNotBlank) ?: return null
+            } else {
+                return null
+            }
         val artist = meta.getString(MediaMetadata.METADATA_KEY_ARTIST)
             ?: meta.getString(MediaMetadata.METADATA_KEY_ALBUM_ARTIST)
             ?: ""
         val duration = max(0L, meta.getLong(MediaMetadata.METADATA_KEY_DURATION))
-        val playback = playbackState
-        val isPlaying = playback?.state == PlaybackState.STATE_PLAYING ||
-            playback?.state == PlaybackState.STATE_BUFFERING
         val computedPosition = computePosition(playback, duration)
         val tokenId = tokenKey()
 
         val bitmap = meta.getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART)
             ?: meta.getBitmap(MediaMetadata.METADATA_KEY_ART)
+            ?: meta.getBitmap(MediaMetadata.METADATA_KEY_DISPLAY_ICON)
+            ?: decodeArtworkFromUri(
+                meta.getString(MediaMetadata.METADATA_KEY_ALBUM_ART_URI)
+                    ?: meta.getString(MediaMetadata.METADATA_KEY_ART_URI),
+            )
         val rawLyrics = extractRawLyrics(meta, extras)
         val localLyrics = LrcLyricsParser.parse(rawLyrics)
         val lyricsKey = OnlineLyricsFetcher.cacheKey(title, artist)
@@ -397,6 +421,31 @@ class MediaSessionRepositoryImpl @Inject constructor(
             audioOutputKind = outputKind,
             lyrics = cachedArt.lyrics,
         )
+    }
+
+    private fun decodeArtworkFromUri(rawUri: String?): Bitmap? {
+        val uriString = rawUri?.trim()?.takeIf(String::isNotEmpty) ?: return null
+        val uri = runCatching { uriString.toUri() }.getOrNull() ?: return null
+        if (uri.scheme != "content" && uri.scheme != "file") return null
+        return runCatching {
+            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            context.contentResolver.openInputStream(uri)?.use { stream ->
+                BitmapFactory.decodeStream(stream, null, bounds)
+            }
+            val maxDim = maxOf(bounds.outWidth, bounds.outHeight)
+            if (maxDim <= 0) return@runCatching null
+            var sample = 1
+            while (maxDim / sample > 512) {
+                sample *= 2
+            }
+            context.contentResolver.openInputStream(uri)?.use { stream ->
+                BitmapFactory.decodeStream(
+                    stream,
+                    null,
+                    BitmapFactory.Options().apply { inSampleSize = sample },
+                )
+            }
+        }.getOrNull()
     }
 
     private fun extractRawLyrics(meta: MediaMetadata, controllerExtras: Bundle?): String? {
@@ -493,6 +542,8 @@ class MediaSessionRepositoryImpl @Inject constructor(
             "lrc",
             "com.spotify.music.extra.LYRICS",
             "com.apple.android.music.LYRICS",
+            "com.tencent.qqmusic.LYRICS",
+            "com.netease.cloudmusic.LYRICS",
         )
         val LYRICS_EXTRAS_KEYS = listOf(
             "lyrics",

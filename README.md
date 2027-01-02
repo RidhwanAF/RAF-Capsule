@@ -16,7 +16,7 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/Version-v1.8.0-1976D2" alt="Version v1.8.0" />
+  <img src="https://img.shields.io/badge/Version-v1.9.0-1976D2" alt="Version v1.9.0" />
   <img src="https://img.shields.io/badge/Min%20SDK-33%20(Android%2013)-3DDC84?logo=android&logoColor=white" alt="Min SDK 33" />
   <img src="https://img.shields.io/badge/Target%20SDK-37%20(Android%2017)-0078D7?logo=android&logoColor=white" alt="Target SDK 37" />
   <img src="https://img.shields.io/badge/UI-Jetpack%20Compose%20M3%20Expressive-4285F4?logo=jetpackcompose&logoColor=white" alt="Jetpack Compose" />
@@ -160,6 +160,16 @@
 - **Live Market Categories & Validation**: Added category filter tabs (`All`, `Metals`, `Crypto`, `US Stocks`, `Indices & FX`), pre-populated **Gold (`GC=F`)** and **Silver (`SI=F`)** defaults (while staying **OFF** by default), and added live symbol verification that rejects unavailable tickers with an on-screen explanation instead of blank rows.
 - **Contextual `"?"` Help Guides**: Every screen menu now includes a TopAppBar `"?"` button opening a concise visual guide.
 
+### Tactile Controls, Multi-Category Shortcuts, Notification History, Custom View & OEM Compatibility (v1.9.0)
+
+- **Single-Haptic Tactile Controls & Clean Rotating Play Cookie**: Deduplicated press/release interactions (`60 ms` release dedup + `35 ms` press-to-release cooldown) eliminate double haptics across buttons and switches, switched media Previous/Next controls to `CapsuleTactileFilledTonalIconButton`, and moved cookie clipping onto the inner rotating layer so play/pause lobes never clip while rotating.
+- **Multi-Category Drag-and-Drop App Shortcuts**: Organize up to **8 editable categories × 10 apps** with long-press drag-and-drop reordering in settings. When `> 1` category exists, the expanded capsule renders a `HorizontalPager` paired with a transparent YouTube-style chip strip and a draw-phase frosted liquid pill wrapping text width and tracking finger drag 1:1.
+- **24-Hour Searchable Notification History**: Toggleable on-device history stored privately for up to 24 hours (`5 s` dedup, max `500` records), organized by app with timestamps, search, filter chips, Copy/Open/Delete actions, and Clear All confirmation.
+- **Custom View (1 Slot)**: Configure a personalized horizontal pill (16 icons + short label) and expanded card (optional `PickVisualMedia` banner image, title, body, and up to **3 action buttons**: open link, open app, copy text, share text) with live preview.
+- **HyperOS / Chinese OEM & Chinese Apps Compatibility**: Added direct `WindowManager.addView` overlay host on Chinese ROMs, `android:exported="true"` on services, Chinese app `<queries>`, NLS auto-rebind & zombie-binder detection, Xiaomi AppOps checks (`10021`/`10020`/`10008`), Android 13+ Restricted Settings guide, and Recents lock tips inside the upgraded `PermissionsScreen`.
+- **Battery-Saving Live Market Schedule**: Added **Horizontal Display Schedule** (`Always`, `Every 10s`, `Every 15s`, `Every 30s`, `Every 1m`; default `Always`) that disconnects the WebSocket immediately whenever a periodic ticker is not actively shown.
+- **UI Polish**: Added async loading indicators (`CapsuleLoadingContent`), taller live simulation & preview capsule containers, landscape 2-column Pro Feature screens, uniform top scroll-edge shadow gradients (`ScrollShadowViewport`), and arrow-right-only homescreen **Capsule Configuration** navigation cards.
+
 ### Idle Gestures, App Shortcuts Deep-Link, Media Glow & Animation Studio (v1.8.0)
 
 - **Tap-to-Now Brief & Horizontal Carousel**: Tapping the idle camera-hole ring now opens **Now Brief** immediately. Short-holding or swiping horizontally enters the State 2 carousel starting on **Battery** first, then **App Shortcuts** (even when empty), followed by active items — auto-dismissing cleanly after your configured horizontal auto-collapse delay.
@@ -289,8 +299,8 @@ CapsuleOS/
 │   └── update/     # AppUpdateRepositoryImpl (GitHub Releases manifest, SHA-256 & cert pinning)
 └── presentation/   # Jetpack Compose UI, Navigation 3, AGSL Shaders & Accessibility Overlay host
     ├── capsule/      # CapsuleAccessibilityService, CapsuleOverlayController, Portrait & Landscape cards
-    ├── profeatures/  # Notification Rules, Market Ticker & App Shortcuts screens
-    ├── permissions/  # Full-screen PermissionsScreen with Shizuku, ADB & Xiaomi HyperOS shortcuts
+    ├── profeatures/  # Notification Rules, Market Ticker, App Shortcuts, Notification History & Custom View screens
+    ├── permissions/  # Full-screen PermissionsScreen with Shizuku, ADB & HyperOS/Chinese OEM validation
     ├── shader/       # Upgraded AGSL shaders (simplex noise, analytical dot neurons, dithering)
     ├── setup/        # Home Dashboard & modular M3 Expressive configuration cards
     ├── customization/# Dedicated section screens with real-time interactive mockup
@@ -299,7 +309,7 @@ CapsuleOS/
     └── preview/      # Jetpack Compose @Preview showcase definitions
 ```
 
-### Toolchain & Libraries (v1.8.0)
+### Toolchain & Libraries (v1.9.0)
 - **Gradle `9.9.4`** • **AGP `9.5.3`** • **Kotlin `2.4.21`** • **KSP `2.3.16`**
 - **Compose BOM `2026.12.00`** • **Material 3 `1.5.0`** • **Navigation 3 `1.2.2`**
 - **Dagger Hilt `2.61`** • **OkHttp `5.5.1`** • **`kotlinx-serialization-json:1.13.0`**

@@ -18,8 +18,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -41,7 +39,6 @@ fun CapsuleBehaviorCard(
     onOpenDedicatedScreen: (() -> Unit)? = null,
     onUpdatePreferences: ((CapsulePreferences) -> CapsulePreferences) -> Unit,
 ) {
-    val haptics = LocalHapticFeedback.current
     var expanded by rememberSaveable { mutableStateOf(initiallyExpanded) }
     val isBodyVisible = !collapsible || expanded
 
@@ -72,9 +69,6 @@ fun CapsuleBehaviorCard(
                     checked = preferences.showOnLockScreen,
                     enabled = true,
                     onCheckedChange = { checked ->
-                        haptics.performHapticFeedback(
-                            if (checked) HapticFeedbackType.ToggleOn else HapticFeedbackType.ToggleOff,
-                        )
                         onUpdatePreferences { it.copy(showOnLockScreen = checked) }
                     },
                     modifier = itemMod,
@@ -85,9 +79,6 @@ fun CapsuleBehaviorCard(
                     checked = preferences.enableLandscapeMode,
                     enabled = true,
                     onCheckedChange = { checked ->
-                        haptics.performHapticFeedback(
-                            if (checked) HapticFeedbackType.ToggleOn else HapticFeedbackType.ToggleOff,
-                        )
                         onUpdatePreferences { it.copy(enableLandscapeMode = checked) }
                     },
                     modifier = itemMod,
@@ -98,9 +89,6 @@ fun CapsuleBehaviorCard(
                     checked = preferences.belowStatusBar,
                     enabled = true,
                     onCheckedChange = { checked ->
-                        haptics.performHapticFeedback(
-                            if (checked) HapticFeedbackType.ToggleOn else HapticFeedbackType.ToggleOff,
-                        )
                         onUpdatePreferences { it.copy(belowStatusBar = checked) }
                     },
                     modifier = itemMod,
@@ -111,9 +99,6 @@ fun CapsuleBehaviorCard(
                     checked = preferences.hideOnQsOpen,
                     enabled = true,
                     onCheckedChange = { checked ->
-                        haptics.performHapticFeedback(
-                            if (checked) HapticFeedbackType.ToggleOn else HapticFeedbackType.ToggleOff,
-                        )
                         onUpdatePreferences { it.copy(hideOnQsOpen = checked) }
                     },
                     modifier = itemMod,
@@ -124,9 +109,6 @@ fun CapsuleBehaviorCard(
                     checked = preferences.suppressSystemHeadsUp,
                     enabled = true,
                     onCheckedChange = { checked ->
-                        haptics.performHapticFeedback(
-                            if (checked) HapticFeedbackType.ToggleOn else HapticFeedbackType.ToggleOff,
-                        )
                         onUpdatePreferences { it.copy(suppressSystemHeadsUp = checked) }
                     },
                     modifier = itemMod,
@@ -137,9 +119,6 @@ fun CapsuleBehaviorCard(
                     checked = preferences.throttleShadersOnBatterySaver,
                     enabled = true,
                     onCheckedChange = { checked ->
-                        haptics.performHapticFeedback(
-                            if (checked) HapticFeedbackType.ToggleOn else HapticFeedbackType.ToggleOff,
-                        )
                         onUpdatePreferences { it.copy(throttleShadersOnBatterySaver = checked) }
                     },
                     modifier = itemMod,

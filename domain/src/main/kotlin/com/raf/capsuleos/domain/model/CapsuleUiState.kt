@@ -204,7 +204,11 @@ data class CapsulePreferences(
     val notificationAppRules: Map<String, NotificationRuleMode> = emptyMap(),
     val enableLiveMarketTicker: Boolean = false,
     val selectedMarketSymbols: List<String> = BinancePopularSymbols.DEFAULT_SELECTED_SYMBOLS,
+    val marketHorizontalDisplayMode: MarketHorizontalDisplayMode = MarketHorizontalDisplayMode.ALWAYS,
     val shortcutAppPackages: List<String> = emptyList(),
+    val shortcutCategories: List<AppShortcutCategoryConfig> = emptyList(),
+    val enableNotificationHistory: Boolean = true,
+    val customView: CustomViewConfig = CustomViewConfig(),
     val autoCheckAppUpdates: Boolean = true,
     val animationStyle: CapsuleAnimationStyle = CapsuleAnimationStyle.GEMINI_FLOW,
     val animationSpeed: Float = 1.0f,
@@ -226,6 +230,43 @@ data class CapsulePreferences(
             } else {
                 NotificationRuleMode.DEFAULT
             }
+
+    /**
+     * Resolves normalized shortcut categories, seamlessly migrating legacy [shortcutAppPackages]
+     * into a single default category when [shortcutCategories] is empty.
+     */
+    fun effectiveShortcutCategories(defaultCategoryName: String = "Category 1"): List<AppShortcutCategoryConfig> {
+        if (shortcutCategories.isNotEmpty()) {
+            val seenIds = mutableSetOf<String>()
+            val normalized = shortcutCategories.mapIndexedNotNull { idx, raw ->
+                val baseId = raw.id.trim().ifEmpty { "cat_${idx + 1}" }
+                val uniqueId = if (seenIds.add(baseId)) baseId else "${baseId}_${idx + 1}".also(seenIds::add)
+                val name = raw.name.trim().ifEmpty { "Category ${idx + 1}" }
+                val pkgs = raw.appPackages
+                    .map { it.trim() }
+                    .filter(String::isNotEmpty)
+                    .distinct()
+                    .take(MAX_SHORTCUT_APPS_PER_CATEGORY)
+                AppShortcutCategoryConfig(
+                    id = uniqueId,
+                    name = name,
+                    appPackages = pkgs,
+                )
+            }.take(MAX_SHORTCUT_CATEGORIES)
+            if (normalized.isNotEmpty()) return normalized
+        }
+        return listOf(
+            AppShortcutCategoryConfig(
+                id = "cat_1",
+                name = defaultCategoryName.ifBlank { "Category 1" },
+                appPackages = shortcutAppPackages
+                    .map { it.trim() }
+                    .filter(String::isNotEmpty)
+                    .distinct()
+                    .take(MAX_SHORTCUT_APPS_PER_CATEGORY),
+            ),
+        )
+    }
 }
 
 /**

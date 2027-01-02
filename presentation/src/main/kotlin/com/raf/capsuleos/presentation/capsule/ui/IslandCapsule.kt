@@ -63,6 +63,7 @@ import com.raf.capsuleos.domain.model.CapsuleContent
 import com.raf.capsuleos.domain.model.CapsuleGestureAction
 import com.raf.capsuleos.domain.model.CapsuleUiState
 import com.raf.capsuleos.domain.model.CapsuleVisualState
+import com.raf.capsuleos.domain.model.CustomViewActionButton
 import com.raf.capsuleos.domain.model.ExpandedMediaGlowEffect
 import com.raf.capsuleos.domain.model.HorizontalMediaGlowStyle
 import com.raf.capsuleos.domain.model.LandscapeCameraSide
@@ -199,6 +200,7 @@ fun IslandCapsule(
     onOpenAppShortcuts: () -> Unit = {},
     onOpenAppShortcutsSettings: () -> Unit = {},
     onOpenVolumeMixer: () -> Unit = {},
+    onExecuteCustomViewAction: (CustomViewActionButton) -> Unit = {},
     onStartSleepTimer: (Int) -> Unit = {},
     onCancelSleepTimer: () -> Unit = {},
     onToggleStopwatch: () -> Unit = {},
@@ -1414,6 +1416,7 @@ fun IslandCapsule(
                                         onOpenAppShortcuts = onOpenAppShortcuts,
                                         onOpenAppShortcutsSettings = onOpenAppShortcutsSettings,
                                         onOpenVolumeMixer = onOpenVolumeMixer,
+                                        onExecuteCustomViewAction = onExecuteCustomViewAction,
                                         sleepTimer = uiState.sleepTimer,
                                         stopwatch = uiState.stopwatch,
                                         onStartSleepTimer = onStartSleepTimer,
@@ -1583,6 +1586,7 @@ fun IslandCapsule(
                                     onOpenAppShortcuts = onOpenAppShortcuts,
                                     onOpenAppShortcutsSettings = onOpenAppShortcutsSettings,
                                     onOpenVolumeMixer = onOpenVolumeMixer,
+                                        onExecuteCustomViewAction = onExecuteCustomViewAction,
                                     sleepTimer = uiState.sleepTimer,
                                     stopwatch = uiState.stopwatch,
                                     onStartSleepTimer = onStartSleepTimer,
